@@ -62,13 +62,15 @@ jobs:
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone") and x["name"].endswith(" Pro")][-1])')
           # A plain Pro model: folding iPhones have two displays, which the screenshot command rejects.
           xcrun simctl bootstatus "$DEVICE" -b > /dev/null
-          # After its first start, iOS has sometimes listed no apps at all: Settings > Apps was empty
-          # and the Health permission sheet never opened. So start it a second time.
-          echo "Apps after the first start: $(xcrun simctl listapps "$DEVICE" | grep -c 'CFBundleIdentifier =' || true)"
-          xcrun simctl shutdown "$DEVICE"
-          xcrun simctl bootstatus "$DEVICE" -b > /dev/null
-          echo "Apps after the second start: $(xcrun simctl listapps "$DEVICE" | grep -c 'CFBundleIdentifier =' || true)"
-          echo "Cores: $(sysctl -n hw.ncpu), memory: $(($(sysctl -n hw.memsize) / 1073741824)) GB, $(uptime)"
+          # A fresh simulator keeps the machine busy for minutes after it reports that it has started.
+          echo "Cores: $(sysctl -n hw.ncpu), memory: $(($(sysctl -n hw.memsize) / 1073741824)) GB"
+          for _ in $(seq 40); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            [ "$LOAD" -lt 8 ] && break
+            sleep 15
+          done
+          uptime
+          top -l 1 -o cpu -n 12 -stats pid,command,cpu,mem | tail -13
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Test the buttons
         env:
@@ -91,6 +93,16 @@ jobs:
             done
           fi
           exit "$STATUS"
+      - name: Look into a failed button test
+        if: ${{ failure() && env.DEVICE != '' }}
+        run: |
+          uptime; sysctl vm.swapusage
+          top -l 1 -o cpu -n 12 -stats pid,command,cpu,mem | tail -13
+          ls -t ~/Library/Logs/DiagnosticReports 2> /dev/null | head -20 || true
+          xcrun simctl spawn "$DEVICE" log show --last 25m --style compact \
+            --predicate '(process IN {"Preferences", "lsd", "installcoordinationd", "installd", "healthd", "PulseMood", "HealthPrivacyService", "runningboardd"}) AND (messageType == error OR messageType == fault)' > system.log 2>&1 || true
+          wc -l system.log
+          cut -c25- system.log | sed -E 's/0x[0-9a-f]+|[0-9A-F-]{36}|[0-9]+/N/g' | cut -c1-260 | sort | uniq -c | sort -rn | head -70
       - name: Open each screen with made-up data
         # Also when a button test failed: the pictures help explain why.
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
