@@ -91,12 +91,17 @@ public struct HealthKitReader: Sendable {
 
     /// iOS 27 lets people share only recent history. Types with full or no access are absent from
     /// the answer, and HealthKit does not say which of the two it is.
+    /// Xcode 26 doesn't know this call. A build made with it only runs tests and leaves the answer out.
     private func readableFrom() async throws -> [MetricType: Date] {
+        #if compiler(>=6.4)
         guard #available(iOS 27.0, watchOS 27.0, *) else { return [:] }
         let dates = try await store.earliestAuthorizedSampleDate(for: Set(MetricType.allCases.map(Self.objectType)))
         var out: [MetricType: Date] = [:]
         for metric in MetricType.allCases { out[metric] = dates[Self.objectType(metric)] }
         return out
+        #else
+        return [:]
+        #endif
     }
 
     private func categories(_ id: HKCategoryTypeIdentifier, _ from: Date, _ to: Date) async throws -> [HKCategorySample] {

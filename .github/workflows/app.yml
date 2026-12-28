@@ -42,8 +42,9 @@ jobs:
     name: Build and button tests
     needs: changes
     if: needs.changes.outputs.needed == 'true'
-    # A standard runner, free for public repositories. xcode-27-xlarge is a paid one.
-    runs-on: xcode-27
+    # A standard runner, free for public repositories, with Xcode 26 and iOS 26. The simulator can't
+    # run on the xcode-27 one for now: https://github.com/actions/runner-images/issues/15553
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,14 +64,12 @@ jobs:
           # A plain Pro model: folding iPhones have two displays, which the screenshot command rejects.
           xcrun simctl bootstatus "$DEVICE" -b > /dev/null
           # A fresh simulator keeps the machine busy for minutes after it reports that it has started.
-          echo "Cores: $(sysctl -n hw.ncpu), memory: $(($(sysctl -n hw.memsize) / 1073741824)) GB"
           for _ in $(seq 40); do
             LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             [ "$LOAD" -lt 8 ] && break
             sleep 15
           done
           uptime
-          top -l 1 -o cpu -n 12 -stats pid,command,cpu,mem | tail -13
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Test the buttons
         env:
@@ -93,16 +92,6 @@ jobs:
             done
           fi
           exit "$STATUS"
-      - name: Look into a failed button test
-        if: ${{ failure() && env.DEVICE != '' }}
-        run: |
-          uptime; sysctl vm.swapusage
-          top -l 1 -o cpu -n 12 -stats pid,command,cpu,mem | tail -13
-          ls -t ~/Library/Logs/DiagnosticReports 2> /dev/null | head -20 || true
-          xcrun simctl spawn "$DEVICE" log show --last 25m --style compact \
-            --predicate '(process IN {"Preferences", "lsd", "installcoordinationd", "installd", "healthd", "PulseMood", "HealthPrivacyService", "runningboardd"}) AND (messageType == error OR messageType == fault)' > system.log 2>&1 || true
-          wc -l system.log
-          cut -c25- system.log | sed -E 's/0x[0-9a-f]+|[0-9A-F-]{36}|[0-9]+/N/g' | cut -c1-260 | sort | uniq -c | sort -rn | head -70
       - name: Open each screen with made-up data
         # Also when a button test failed: the pictures help explain why.
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
@@ -147,6 +136,25 @@ jobs:
           name: screenshots
           path: screenshots
           retention-days: 7
+  xcode27:
+    # The app is released with Xcode 27, so check that it builds there. Not part of the required
+    # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
+    name: Build with Xcode 27
+    needs: changes
+    if: needs.changes.outputs.needed == 'true' && !inputs.only
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project PulseMood.xcodeproj -scheme PulseMood \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
   result:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
     name: App result
