@@ -86,4 +86,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Never post real health data, in c
 
 ## License
 
-No license has been chosen yet. Until one is added, you may read the code here, but no permission to reuse it is given.
+Copyright 2026 jinxyo8. Licensed under the [Apache License 2.0](LICENSE): you may use, change and share the code if you keep the notices and say what you changed. It comes without any warranty.

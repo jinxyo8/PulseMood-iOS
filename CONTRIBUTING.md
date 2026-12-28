@@ -4,7 +4,7 @@
 
 Thanks for looking. Bug reports, questions and corrections to the methods are welcome as issues.
 
-**Code contributions are on hold until a license is chosen.** Without one, it isn't clear on what terms your code could be used. Please open an issue first.
+The project uses the [Apache License 2.0](LICENSE). Unless you say otherwise, anything you submit for inclusion is under the same license. For a larger change, please open an issue first.
 
 ## Never post health data
 
