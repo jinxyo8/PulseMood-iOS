@@ -1,0 +1,77 @@
+name: Core tests
+# Starts on every pull request, so its result can be a required check, but runs the tests only
+# when the calculations changed. A documentation-only pull request passes in a few seconds.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  changes:
+    name: Core changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.filter.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Look for private files
+        # A guard against accidents, not a full scan. See CONTRIBUTING.md.
+        run: |
+          set -euo pipefail
+          FILES=$(git ls-files | grep -iE '\.snapshot\.json$|\.mobileprovision$|\.p12$|\.p8$|\.cer$|(^|/)\.env|(^|/)xcuserdata/|(^|/)test-results/|(^|/)PulseMood (audit|calibration)' || true)
+          TEAM=$(git grep -nE 'DEVELOPMENT_TEAM = "?[A-Z0-9]{10}' -- '*.pbxproj' '*.xcconfig' | cut -d: -f1,2 || true)
+          if [ -n "$FILES$TEAM" ]; then
+            echo "::error::Remove these before merging: $FILES $TEAM"
+            exit 1
+          fi
+      - name: See what changed
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ] || ! git rev-parse -q --verify 'HEAD^1' > /dev/null; then
+            NEEDED=true
+          elif git diff --name-only 'HEAD^1' HEAD | grep -E '^(Packages/PulseMoodCore/|\.github/workflows/core\.yml$)' > /dev/null; then
+            NEEDED=true
+          else
+            NEEDED=false
+          fi
+          echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
+  test:
+    name: Swift tests
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    container: swift:6.2.3-noble@sha256:6dd90eb2359663a2cde8f03e9951f488b23134b3b8fce20e9dcb6cada75dd803
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path Packages/PulseMoodCore
+  result:
+    # The required check. Skipped tests pass, failed or cancelled ones don't.
+    name: Core result
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.needed }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "changes: $CHANGES, needed: $NEEDED, test: $TEST"
+          [ "$CHANGES" = success ] || exit 1
+          if [ "$NEEDED" = true ]; then [ "$TEST" = success ]; else [ "$TEST" = skipped ]; fi

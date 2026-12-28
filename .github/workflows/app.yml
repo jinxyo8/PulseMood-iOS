@@ -1,0 +1,143 @@
+name: iPhone app
+# Starts on every pull request, so its result can be a required check, but uses a Mac only
+# when app code changed. All data on screen is made up. Nothing here is signed.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: One button test to run, such as test4_LanguageFromSettings. Skips the pictures.
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  changes:
+    name: App changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.filter.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: See what changed
+        id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ] || ! git rev-parse -q --verify 'HEAD^1' > /dev/null; then
+            NEEDED=true
+          elif git diff --name-only 'HEAD^1' HEAD | grep -E '^(App/|Packages/.*/Sources/|Packages/[^/]+/Package\.swift$|PulseMood\.xcodeproj/|\.github/workflows/app\.yml$)' > /dev/null; then
+            NEEDED=true
+          else
+            NEEDED=false
+          fi
+          echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
+  build:
+    name: Build and button tests
+    needs: changes
+    if: needs.changes.outputs.needed == 'true'
+    # A standard runner, free for public repositories. xcode-27-xlarge is a paid one.
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project PulseMood.xcodeproj -scheme PulseMood \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
+      - name: Start a simulated iPhone
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone") and x["name"].endswith(" Pro")][-1])')
+          # A plain Pro model: folding iPhones have two displays, which the screenshot command rejects.
+          xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+      - name: Test the buttons
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
+            set -- "-only-testing:PulseMoodUITests/ButtonTests/$ONLY"
+          fi
+          STATUS=0
+          xcodebuild test-without-building -project PulseMood.xcodeproj -scheme PulseMood "$@" \
+            -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO > test.log 2>&1 || STATUS=$?
+          grep -E "^Test Case|Executed|Restarting|^Failing| error: " test.log | cut -c1-600 || true
+          if [ "$STATUS" != 0 ]; then
+            # The steps before the first failure, and what was on screen.
+            LINE=$(grep -nE " error: |Restarting" test.log | head -1 | cut -d: -f1)
+            sed -n "$((${LINE:-1} > 60 ? LINE - 60 : 1)),$((${LINE:-1} + 250))p" test.log | cut -c1-400
+          fi
+          exit "$STATUS"
+      - name: Open each screen with made-up data
+        # Also when a button test failed: the pictures help explain why.
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        run: |
+          set -euo pipefail
+          APP=build/Build/Products/Debug-iphonesimulator/PulseMood.app
+          ID=io.github.jinxyo8.PulseMood
+          xcrun simctl install "$DEVICE" "$APP"
+          mkdir -p screenshots
+          for SCREEN in overview sampling coverage feasibility; do
+            PID=$(xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen "$SCREEN" | awk '{print $NF}')
+            sleep 7
+            kill -0 "$PID" || { echo "::error::The app stopped on the $SCREEN screen"; exit 1; }
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$SCREEN.png"
+          done
+          for CARD in "restingHeartRate en" "maturity zh-Hans"; do
+            set -- $CARD
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -explain "$1" -AppleLanguages "($2)" > /dev/null
+            sleep 7
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
+          done
+          for SCREEN in overview feasibility; do
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen "$SCREEN" -AppleLanguages "(zh-Hans)" > /dev/null
+            sleep 7
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$SCREEN-zh.png"
+          done
+          for LANGUAGE in en zh-Hans; do
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen feasibility -calibration YES -AppleLanguages "($LANGUAGE)" > /dev/null
+            sleep 7
+            xcrun simctl io "$DEVICE" screenshot "screenshots/calibration-$LANGUAGE.png"
+          done
+          # What a read that found nothing, and one that lost types, leave behind.
+          for STATE in "lastReport full,none overview" "partialData full,partial feasibility"; do
+            set -- $STATE
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -fakeReads "$2" -autoRead 2 -screen "$3" > /dev/null
+            sleep 12
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        with:
+          name: screenshots
+          path: screenshots
+          retention-days: 7
+  result:
+    # The required check. A skipped build passes, a failed or cancelled one doesn't.
+    name: App result
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.needed }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD"
+          [ "$CHANGES" = success ] || exit 1
+          if [ "$NEEDED" = true ]; then [ "$BUILD" = success ]; else [ "$BUILD" = skipped ]; fi

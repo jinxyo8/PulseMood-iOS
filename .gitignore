@@ -1,0 +1,22 @@
+.build/
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+
+# Never commit health data, reports made from it, or test results from a real iPhone
+*.snapshot.json
+PulseMood audit*
+PulseMood calibration*
+PulseMood 数据审计*
+Exports/
+test-results/
+
+# Never commit secrets or signing files
+.env
+.env.*
+*.p8
+*.p12
+*.cer
+*.mobileprovision

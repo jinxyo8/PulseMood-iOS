@@ -1,0 +1,27 @@
+import Foundation
+import PulseMoodCore
+
+/// The saved audit on disk: encrypted while the phone is locked, never backed up.
+struct LocalStore: Sendable {
+    private var folder: URL { URL.applicationSupportDirectory.appending(path: "Audit", directoryHint: .isDirectory) }
+    private var file: URL { folder.appending(path: "current.snapshot.json") }
+
+    func save(_ audit: SavedAudit) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var folder = folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        try audit.encoded().write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    func load() throws -> SavedAudit? {
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let written = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+        return try SavedAudit.decode(Data(contentsOf: file), fileDate: written ?? .now)
+    }
+
+    func deleteAll() throws {
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+    }
+}

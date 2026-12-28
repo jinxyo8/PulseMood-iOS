@@ -1,0 +1,89 @@
+# PulseMood
+
+[简体中文](README.zh-CN.md)
+
+A privacy-first iPhone app that works out what your own Apple Health history can and can't tell you. Everything is calculated on the phone.
+
+> **Not a medical device.** PulseMood doesn't diagnose, treat or monitor any condition. If you're worried about your health, talk to a doctor.
+
+| Overview | Coverage | Feasibility | Calibration summary |
+| --- | --- | --- | --- |
+| ![Overview screen](docs/images/overview.en.jpg) | ![Coverage screen](docs/images/coverage.en.jpg) | ![Feasibility screen](docs/images/feasibility.en.jpg) | ![Calibration summary](docs/images/calibration.en.jpg) |
+
+All screenshots show made-up data.
+
+## Why
+
+An Apple Watch records heart rate variability (HRV) only now and then. Many apps turn those few readings into a confident daily score. PulseMood starts one step earlier: how often is your data really recorded, how much of it is usable, and what could it honestly support? Later features are built only on what that check allows.
+
+## Where it is now
+
+The current release is a **data audit and calibration tool**. It doesn't score recovery, detect stress or send alerts.
+
+| | Status |
+| --- | --- |
+| Reads 90, 180 or 365 days of Health history, read-only | Works |
+| Reports sampling, gaps, coverage and what they could support | Works |
+| Explains every row and section when tapped | Works |
+| Marks old and incomplete reports, and keeps the last good one | Works |
+| Previews a small calibration summary you can choose to share | Works in the simulator, not yet checked on a real iPhone |
+| English and Simplified Chinese | Works |
+| Personal baselines and trends | Planned for v0.2 |
+| Recovery, mood logging, daytime load, alerts, Apple Watch app, widgets | Planned later. No code yet |
+
+The first version (0.1) has been run on a real iPhone. Everything added since has been tested only on a simulated one. See the [roadmap](docs/roadmap/README.md).
+
+## What it reads
+
+HRV (SDNN), heart rate, resting heart rate, sleep, workouts, sleeping wrist temperature, respiratory rate, steps, caffeine, water and mindful sessions. You choose which types to allow, and the app never asks to write. HealthKit doesn't tell apps whether you refused access, so PulseMood says "no readable data" and never guesses why.
+
+## Run it
+
+You need a Mac with Apple silicon and Xcode 27, and an iPhone with iOS 18 or later.
+
+1. Clone the repository and open `PulseMood.xcodeproj`.
+2. To try it without an iPhone, choose a simulator, run, and tap **Use sample data**. The simulator has no health history.
+3. To use your own iPhone, select the PulseMood target, open **Signing & Capabilities** and choose your team. Change the bundle identifier to one of your own, because the one in the project belongs to its owner.
+4. Run, then tap **Read Health data**.
+
+With a free Apple Account, the app stops opening after 7 days and has to be installed again. Xcode writes your team into the project file, so leave that change out of your commits.
+
+The calculations also run on Linux with Swift 6:
+
+    swift test --package-path Packages/PulseMoodCore
+    swift run --package-path Packages/PulseMoodCore pulsemood-audit --days 365
+
+The second command prints a report from made-up data. Add `--format zh` for Chinese or `json` for data, and `--summary plain` for the calibration summary.
+
+## How it's built
+
+| Part | What it does |
+| --- | --- |
+| `Packages/PulseMoodCore` | All calculations, in plain Swift. No Apple frameworks, so it's tested on Linux. |
+| `Packages/PulseMoodIngestion` | Reads HealthKit into a frozen snapshot. |
+| `App/PulseMood` | The SwiftUI app: Overview, Sampling, Coverage and Feasibility. |
+
+There are no third-party libraries. More in [architecture](docs/architecture/README.md).
+
+## Open about its methods
+
+Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md) and the [planned baselines](docs/algorithms/baselines-and-trends.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
+
+## Privacy
+
+The app has no server, account, analytics or network code. Your data stays on the iPhone, encrypted while it's locked and left out of backups. Nothing leaves unless you share a report yourself. See [PRIVACY.md](PRIVACY.md).
+
+## Limits
+
+- It describes how much data you have, not whether your readings are good or bad.
+- HRV from a watch is recorded irregularly, so continuous stress monitoring is ruled out for good.
+- Thresholds are reasoned defaults, not clinically validated ones.
+- Older watches record no sleep stages, which leaves gaps in older nights.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Never post real health data, in code, issues or screenshots. Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+No license has been chosen yet. Until one is added, you may read the code here, but no permission to reuse it is given.

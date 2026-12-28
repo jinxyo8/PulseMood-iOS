@@ -1,0 +1,47 @@
+# Contributing
+
+[简体中文](CONTRIBUTING.zh-CN.md)
+
+Thanks for looking. Bug reports, questions and corrections to the methods are welcome as issues.
+
+**Code contributions are on hold until a license is chosen.** Without one, it isn't clear on what terms your code could be used. Please open an issue first.
+
+## Never post health data
+
+Git and GitHub keep old versions, so deleting something later doesn't remove it.
+
+- No real readings, reports, calibration summaries, Health exports or screenshots of your own results. This covers code, issues, pull requests and logs.
+- Use made-up data. In the app, tap **Use sample data**. In code, use `SyntheticData`.
+- Every screenshot must show "This is made-up sample data, not yours." or come from the automated tests.
+- No signing teams, certificates, provisioning profiles, keys or `.env` files.
+
+`.gitignore` and a small check in the Core workflow catch the most likely accidents. They don't replace looking at your own changes.
+
+## Branches
+
+| Branch | For |
+| --- | --- |
+| `main` | Always builds and passes the tests. Changed only through pull requests |
+| `feature/*` | New work |
+| `fix/*` | Bug fixes |
+| `spec/*` | Algorithm and design documents |
+| `qa/*` | Test plans and tests, with made-up data only |
+
+Keep each pull request to one thing that can be reviewed alone. The owner decides what is merged.
+
+## Tests
+
+    swift test --package-path Packages/PulseMoodCore
+
+| Check | Runs on | When |
+| --- | --- | --- |
+| Core result | `ubuntu-24.04` | `Packages/PulseMoodCore` or its workflow changed |
+| App result | `xcode-27` | App code, package sources, the project or its workflow changed |
+
+Both start on every pull request and pass quickly when their part didn't change. New rules need a test, including one on each side of any threshold. What needs a real iPhone is listed in the [iPhone checklist](docs/testing/iphone-checklist.md).
+
+## Changing a method
+
+Thresholds and formulas are documented in `docs/algorithms`. Change the document in the same pull request as the code. A larger change needs a decision record in `docs/decisions`.
+
+Wording in the app stays neutral: it describes data and never diagnoses. All text exists in English and Simplified Chinese.

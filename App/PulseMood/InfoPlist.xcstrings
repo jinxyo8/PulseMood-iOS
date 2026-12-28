@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Nothing leaves this iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 会读取你的心脏、睡眠和活动历史，检查其中有多少能用于了解个人健康趋势。任何内容都不会离开这台 iPhone。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

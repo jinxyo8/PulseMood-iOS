@@ -1,0 +1,52 @@
+import PulseMoodCore
+import SwiftUI
+
+@main
+struct PulseMoodApp: App {
+    enum Screen: String { case overview, sampling, coverage, feasibility }
+
+    @State private var model = AuditModel()
+    @State private var screen = PulseMoodApp.startScreen
+
+    var body: some Scene {
+        WindowGroup {
+            TabView(selection: $screen) {
+                Tab("Overview", systemImage: "heart.text.square", value: Screen.overview) { OverviewView() }
+                Tab("Sampling", systemImage: "waveform.path.ecg", value: Screen.sampling) { SamplingView() }
+                Tab("Coverage", systemImage: "clock", value: Screen.coverage) { CoverageView() }
+                Tab("Feasibility", systemImage: "checklist", value: Screen.feasibility) { FeasibilityView() }
+            }
+            .sheet(item: $model.explaining) { topic in
+                if let report = model.report {
+                    ExplanationView(topic: topic, report: report, isSampleData: model.isSampleData)
+                }
+            }
+            .environment(model)
+            .task { await start() }
+        }
+    }
+
+    private func start() async {
+        #if DEBUG
+        // Set by the screenshot step in .github/workflows/app.yml.
+        if UserDefaults.standard.bool(forKey: "sampleData") {
+            await model.useSampleData()
+            model.explaining = UserDefaults.standard.string(forKey: "explain").flatMap(ExplanationTopic.init)
+            model.previewingCalibration = UserDefaults.standard.bool(forKey: "calibration")
+            return
+        }
+        #endif
+        await model.loadSaved()
+        #if DEBUG && targetEnvironment(simulator)
+        // Runs the first few `-fakeReads` without taps, for the same screenshot step.
+        for _ in 0..<UserDefaults.standard.integer(forKey: "autoRead") { await model.readHealth() }
+        #endif
+    }
+
+    private static var startScreen: Screen {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "screen"), let screen = Screen(rawValue: name) { return screen }
+        #endif
+        return .overview
+    }
+}

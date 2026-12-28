@@ -1,0 +1,84 @@
+# iPhone checklist
+
+[简体中文](iphone-checklist.zh-CN.md)
+
+For anyone who tests PulseMood on their own iPhone. Automated tests can't check real Health data, permissions or network silence.
+
+## Before you share anything
+
+| Fine to share | Keep on your own devices |
+| --- | --- |
+| Pass or fail, error messages, iPhone model, iOS and Xcode versions | Screenshots of real results |
+| Screenshots that say "This is made-up sample data, not yours." | Shared reports, calibration summaries, Health screens and exports |
+
+Never put a health value in an issue or pull request. Git keeps old versions, so deleting a file later doesn't remove it. If a layout problem shows up with real data, tap **Use sample data** and take the screenshot there.
+
+## Set up
+
+Follow "Run it" in the [README](../../README.md). Then:
+
+- Before you first open the app, turn on **Settings > Privacy & Security > App Privacy Report**. It records only what happens afterwards.
+- Once the app is installed, press Stop in Xcode and open PulseMood from its icon.
+- Reports differ on whether a free Apple Account can sign an app that uses Health. If Xcode refuses, note its exact message.
+
+## With made-up data
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| B1 | Open the app and look at all four tabs | Overview offers **Read Health data**. The others say "No audit yet" |
+| B2 | Tap **Use sample data** | Results appear, every tab says the data is made up, and no Health permission is asked for |
+| B3 | Scroll each tab to the end | Nothing is cut off, overlapping or hidden behind the tab bar |
+| B4 | Repeat with 180 and 365 days | Both finish, and the dates get longer |
+| B5 | Tap several rows and section titles | Each opens an explanation that matches the row |
+| B6 | Use dark mode, then the largest ordinary text size | Everything stays readable |
+| B7 | Switch the app to Chinese in **Settings > Apps > PulseMood > Language** | All screens, explanations and shared reports follow |
+| B8 | In Feasibility, share each report to Files and open it | Each file opens and isn't empty |
+
+## With your own Health data
+
+Note only pass or fail.
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| C1 | Choose 90 days and tap **Read Health data**. Read the permission screen first | It asks to **read** only |
+| C2 | Allow all types, and all history if asked | Results appear and the made-up data notice goes away |
+| C3 | Compare types, dates and devices with the Health app | They match what you know. Types you never recorded say that there is no readable data |
+| C4 | Compare a recent night with Health | It counts once, even across midnight |
+| C5 | Read 365 days | It finishes without a crash |
+| C6 | Close the app fully and reopen it | The last report is there |
+| C7 | Start reading 365 days, lock the iPhone at once, and unlock after 30 seconds | The read finishes or shows a clear message. **Read again** works |
+| C8 | Turn off Heart Rate for PulseMood in the Health permissions, then read again | The report says that heart rate is no longer readable, lowers results that need it, and doesn't guess why |
+| C9 | Turn off every type, then read again | The last report stays and is marked as old, also after reopening the app |
+| C10 | Allow everything again and read again | The old and missing notices go away |
+| C11 | If two watches are listed, tap the other one | It becomes the main watch and the results update |
+
+## Calibration summary
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| S1 | In Feasibility, open **Calibration summary** | Every line is shown. No date, device name or health value appears |
+| S2 | Compare the conclusions with the Feasibility tab | Each one shown is the same |
+| S3 | Turn on "Include night-to-night HRV variation", then off again | Its lines appear, labelled as coming from health data, then go away |
+| S4 | Open the share menu and cancel | Nothing is sent |
+
+## No network use
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| D1 | Open a website in Safari, then check **App Network Activity** in the App Privacy Report | Safari is listed, so the report is recording |
+| D2 | Look for PulseMood in the full list | It isn't there. If it is, note each domain. That is a failure |
+| D3 | Turn on Airplane Mode with Wi-Fi off, then read 90 days | Everything works the same |
+
+## Deleting
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| E1 | Tap **Delete saved data** and cancel | Nothing changes |
+| E2 | Tap it again and confirm | All results are gone |
+| E3 | Reopen the app, and check Health | PulseMood is still empty, and nothing in Health has changed |
+
+Delete the files you saved during the test.
+
+## Report the result
+
+Open an issue with the commit you tested, iPhone model, iOS and Xcode versions, and pass, fail, blocked or skipped for each ID. For a failure, add the steps, what you expected and the exact words on the screen. Security problems go through [SECURITY.md](../../SECURITY.md) instead.

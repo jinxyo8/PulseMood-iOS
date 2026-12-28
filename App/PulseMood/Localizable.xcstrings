@@ -1,0 +1,1206 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ all, %@ usable" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部 %1$@，可用 %2$@"
+          }
+        }
+      }
+    },
+    "%@ days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 天"
+          }
+        }
+      }
+    },
+    "%@ measured, %@ needed. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实测 %1$@，要求 %2$@。%3$@"
+          }
+        }
+      }
+    },
+    "%@ min" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 分钟"
+          }
+        }
+      }
+    },
+    "%@ ms" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 毫秒"
+          }
+        }
+      }
+    },
+    "%@ records, %@ to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 条记录，%2$@ 至 %3$@"
+          }
+        }
+      }
+    },
+    "%@ to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 至 %2$@"
+          }
+        }
+      }
+    },
+    "%@, %lld days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$lld 天"
+          }
+        }
+      }
+    },
+    "%@, %lld samples" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，%2$lld 个样本"
+          }
+        }
+      }
+    },
+    "%@, watchOS %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@，watchOS %2$@"
+          }
+        }
+      }
+    },
+    "%@. Access is under Settings > Privacy & Security > Health." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。权限位于“设置”>“隐私与安全性”>“健康”。"
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天"
+          }
+        }
+      }
+    },
+    "%lld earlier days aren't shared with PulseMood." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "较早的 %lld 天没有共享给 PulseMood。"
+          }
+        }
+      }
+    },
+    "%lld of %lld days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld 天中的 %1$lld 天"
+          }
+        }
+      }
+    },
+    "%lld–%lld min" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld–%2$lld 分钟"
+          }
+        }
+      }
+    },
+    "75% are within" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "75% 不超过"
+          }
+        }
+      }
+    },
+    "90% are within" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90% 不超过"
+          }
+        }
+      }
+    },
+    "95% are within" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "95% 不超过"
+          }
+        }
+      }
+    },
+    "A smaller summary for setting up the next version. It has no health readings, dates or device names." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于设置下一版本的简短摘要。不含健康读数、日期或设备名称。"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
+    "Analyzing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在分析"
+          }
+        }
+      }
+    },
+    "Asking for Health access" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在请求健康权限"
+          }
+        }
+      }
+    },
+    "Baseline maturity" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基线成熟度"
+          }
+        }
+      }
+    },
+    "Both files contain only what's shown here. Nothing leaves this iPhone until you share it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两种文件都只包含此处显示的内容。在你分享之前，任何内容都不会离开这台 iPhone。"
+          }
+        }
+      }
+    },
+    "Calibration summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校准摘要"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "Chance" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概率"
+          }
+        }
+      }
+    },
+    "Chance of a sample, by hour of day" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各时段出现样本的概率"
+          }
+        }
+      }
+    },
+    "Compare days by" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期对齐方式"
+          }
+        }
+      }
+    },
+    "Couldn't delete the saved data. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除已保存的数据。%@"
+          }
+        }
+      }
+    },
+    "Coverage" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "覆盖"
+          }
+        }
+      }
+    },
+    "Covered" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "覆盖率"
+          }
+        }
+      }
+    },
+    "Data as JSON" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JSON 数据"
+          }
+        }
+      }
+    },
+    "Data, %@ to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据，%1$@ 至 %2$@"
+          }
+        }
+      }
+    },
+    "Days without any" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有样本的天数"
+          }
+        }
+      }
+    },
+    "Daytime samples left out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未采用的日间样本"
+          }
+        }
+      }
+    },
+    "Delete saved data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除已保存的数据"
+          }
+        }
+      }
+    },
+    "Delete the saved copy of your Health data?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除已保存的健康数据副本吗？"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
+    },
+    "During a mindful session" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正念训练期间"
+          }
+        }
+      }
+    },
+    "Explain %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说明：%@"
+          }
+        }
+      }
+    },
+    "Explains what this means" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "说明这是什么意思"
+          }
+        }
+      }
+    },
+    "Fairly fresh up to" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "较新读数上限"
+          }
+        }
+      }
+    },
+    "Feasibility" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可行性"
+          }
+        }
+      }
+    },
+    "Fresh up to" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新读数上限"
+          }
+        }
+      }
+    },
+    "From %lld days with clear sleep times. %lld other days are left out. Usable samples exclude workouts, mindful sessions and suspect readings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "基于 %1$lld 个睡眠时间明确的日子，另有 %2$lld 天未计入。可用样本不包括运动后、正念训练期间和可疑的读数。"
+          }
+        }
+      }
+    },
+    "General tips" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一般建议"
+          }
+        }
+      }
+    },
+    "HRV after a workout, compared with rest" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动后的 HRV（与静息时相比）"
+          }
+        }
+      }
+    },
+    "HRV by situation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各情境的 HRV"
+          }
+        }
+      }
+    },
+    "Half are within" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一半不超过"
+          }
+        }
+      }
+    },
+    "Health data isn't available on this device." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备不支持健康数据。"
+          }
+        }
+      }
+    },
+    "Heart rate variability" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心率变异性"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "历史范围"
+          }
+        }
+      }
+    },
+    "Hour" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小时"
+          }
+        }
+      }
+    },
+    "In this made-up data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这份虚构数据中"
+          }
+        }
+      }
+    },
+    "Include night-to-night HRV variation" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含夜间心率变异性的波动"
+          }
+        }
+      }
+    },
+    "Keep in mind" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请注意"
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "类型"
+          }
+        }
+      }
+    },
+    "L0 shows raw readings only. L4 allows every kind of analysis." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L0 只显示原始读数，L4 可以进行所有分析。"
+          }
+        }
+      }
+    },
+    "Last report, not new results" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一份报告，不是新结果"
+          }
+        }
+      }
+    },
+    "Left out after a workout" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动后忽略"
+          }
+        }
+      }
+    },
+    "Longest gap" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长间隔"
+          }
+        }
+      }
+    },
+    "Main watch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主手表"
+          }
+        }
+      }
+    },
+    "Making sample data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在生成虚构数据"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分钟"
+          }
+        }
+      }
+    },
+    "No audit yet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有报告"
+          }
+        }
+      }
+    },
+    "No samples" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有样本"
+          }
+        }
+      }
+    },
+    "Opening the last audit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开上一份报告"
+          }
+        }
+      }
+    },
+    "Out of date after" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "过期时间"
+          }
+        }
+      }
+    },
+    "Overview" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概览"
+          }
+        }
+      }
+    },
+    "Paced breathing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节奏呼吸"
+          }
+        }
+      }
+    },
+    "Preview calibration summary" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览校准摘要"
+          }
+        }
+      }
+    },
+    "Proposed settings for the next phase" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一阶段的建议设置"
+          }
+        }
+      }
+    },
+    "PulseMood calibration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 校准摘要"
+          }
+        }
+      }
+    },
+    "PulseMood calibration.json" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood calibration.json"
+          }
+        }
+      }
+    },
+    "PulseMood only reads. Your data stays on this iPhone and isn't backed up." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 只读取数据。你的数据只保存在这台 iPhone 上，不会备份。"
+          }
+        }
+      }
+    },
+    "Read Health data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取健康数据"
+          }
+        }
+      }
+    },
+    "Read again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新读取"
+          }
+        }
+      }
+    },
+    "Read from Health on %@, but not everything." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@从“健康”读取，但不完整。"
+          }
+        }
+      }
+    },
+    "Read from Health on %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@从“健康”读取。"
+          }
+        }
+      }
+    },
+    "Read your Health data from the Overview tab first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在“概览”页面读取健康数据。"
+          }
+        }
+      }
+    },
+    "Reading %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取%@"
+          }
+        }
+      }
+    },
+    "Readings before and after a change may not be directly comparable." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "变更前后的读数可能不可直接比较。"
+          }
+        }
+      }
+    },
+    "Report in Chinese" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中文报告"
+          }
+        }
+      }
+    },
+    "Report in English" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "英文报告"
+          }
+        }
+      }
+    },
+    "Reports include dates, device names and average HRV, but no individual readings. The calibration summary below shares less. Nothing leaves this iPhone until you share it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "报告包含日期、设备名称和心率变异性平均值，但不包含单次读数。下方的校准摘要分享的内容更少。在你分享之前，任何内容都不会离开这台 iPhone。"
+          }
+        }
+      }
+    },
+    "Sample data can't be shared, because it could be mistaken for yours." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚构数据不能分享，以免被误认为是你的数据。"
+          }
+        }
+      }
+    },
+    "Samples on a typical day" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常每天样本数"
+          }
+        }
+      }
+    },
+    "Samples on a typical night" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常每晚样本数"
+          }
+        }
+      }
+    },
+    "Sampling" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采样"
+          }
+        }
+      }
+    },
+    "Saved report, read from Health on %@. Read again to update it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的报告，%@从“健康”读取。重新读取即可更新。"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享"
+          }
+        }
+      }
+    },
+    "Share as JSON" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 JSON 分享"
+          }
+        }
+      }
+    },
+    "Share as text" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以文本分享"
+          }
+        }
+      }
+    },
+    "Soon after a workout" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动后不久"
+          }
+        }
+      }
+    },
+    "Suspect reading" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可疑读数"
+          }
+        }
+      }
+    },
+    "Tap any row to see what it means." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点任意一行查看说明。"
+          }
+        }
+      }
+    },
+    "The last read was missing some data, so these numbers may be too low." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次读取缺少部分数据，因此这些数字可能偏低。"
+          }
+        }
+      }
+    },
+    "The originals stay in the Health app." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“健康”应用中的原始数据会保留。"
+          }
+        }
+      }
+    },
+    "The read on %@ didn't finish." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的读取未完成。"
+          }
+        }
+      }
+    },
+    "The read on %@ found no readable data." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的读取没有找到可读数据。"
+          }
+        }
+      }
+    },
+    "There isn't enough data, or not enough variation in it. This needs at least 30 nights with HRV, and 20 pairs of nights in a row." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据不足，或数据的变化太小。需要至少 30 个有心率变异性数据的夜晚，以及 20 对相邻夜晚。"
+          }
+        }
+      }
+    },
+    "These are proposals. Nothing is locked until you decide." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以上均为建议，在你决定之前不会锁定。"
+          }
+        }
+      }
+    },
+    "This is from your last report, not a new read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下内容来自上一次的报告，不是新读取的数据。"
+          }
+        }
+      }
+    },
+    "This is made-up sample data, not yours." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是虚构数据，不是你的数据。"
+          }
+        }
+      }
+    },
+    "This shows how often your data is recorded, so the next version can be set up for you. It has no health readings, dates or device names." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里显示你的数据多久记录一次，以便为你设置下一版本。不含健康读数、日期或设备名称。"
+          }
+        }
+      }
+    },
+    "Time between samples, asleep" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "样本间隔（睡眠时）"
+          }
+        }
+      }
+    },
+    "Time between samples, awake" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "样本间隔（清醒时）"
+          }
+        }
+      }
+    },
+    "Too few samples to judge within 60 days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60 天内样本不足以判断"
+          }
+        }
+      }
+    },
+    "Two numbers calculated from your HRV. They show how much it varies, not how high it is. They help spot slow changes, but they are health information, so this is your choice." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由你的心率变异性算出的两个数字。它们说明波动有多大，而不是数值有多高。它们有助于发现缓慢变化，但属于健康信息，因此由你决定。"
+          }
+        }
+      }
+    },
+    "Usable" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用"
+          }
+        }
+      }
+    },
+    "Use sample data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用虚构数据"
+          }
+        }
+      }
+    },
+    "Waking time with a recent HRV sample" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清醒时有较新 HRV 样本的时间"
+          }
+        }
+      }
+    },
+    "Watch changes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表变更"
+          }
+        }
+      }
+    },
+    "What each part means" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各项含义"
+          }
+        }
+      }
+    },
+    "What your data can support" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的数据能支持什么"
+          }
+        }
+      }
+    },
+    "When devices overlap, the main watch wins. Tap another watch to use it instead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备数据重叠时，以主手表为准。点另一块手表可改用它。"
+          }
+        }
+      }
+    },
+    "Within %lld min" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 分钟内"
+          }
+        }
+      }
+    },
+    "Your data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的数据"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

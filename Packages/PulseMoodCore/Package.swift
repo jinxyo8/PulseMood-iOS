@@ -1,0 +1,16 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "PulseMoodCore",
+    platforms: [.iOS(.v18), .watchOS(.v11), .macOS(.v15)],
+    products: [
+        .library(name: "PulseMoodCore", targets: ["PulseMoodCore"]),
+        .executable(name: "pulsemood-audit", targets: ["pulsemood-audit"]),
+    ],
+    targets: [
+        .target(name: "PulseMoodCore"),
+        .executableTarget(name: "pulsemood-audit", dependencies: ["PulseMoodCore"]),
+        .testTarget(name: "PulseMoodCoreTests", dependencies: ["PulseMoodCore"]),
+    ]
+)
