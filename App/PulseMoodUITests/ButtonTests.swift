@@ -118,7 +118,11 @@ final class ButtonTests: XCTestCase {
                 .matching(NSPredicate(format: "label IN %@ AND elementType IN %@", labels,
                                       [XCUIElement.ElementType.button, .cell, .staticText].map(\.rawValue))).firstMatch
             _ = row.waitForExistence(timeout: 5)
-            for _ in 0..<12 where !(row.exists && row.isHittable) { settings.swipeUp() }
+            // On a slow machine the list can fill in after the first pass, so go back to the top and look again.
+            for pass in 0..<3 where !(row.exists && row.isHittable) {
+                if pass > 0 { for _ in 0..<12 { settings.swipeDown() } }
+                for _ in 0..<12 where !(row.exists && row.isHittable) { settings.swipeUp() }
+            }
             XCTAssert(row.exists, "No \(labels) in Settings. " + settings.debugDescription)
             row.tap()
         }
@@ -273,7 +277,8 @@ final class ButtonTests: XCTestCase {
     /// On iOS 27 "Don't Allow" is a row at the end of the Health sheet's long list.
     private func refuseHealthAccess() {
         let sheet = app.navigationBars["Health Access"]
-        XCTAssert(sheet.waitForExistence(timeout: 30), app.debugDescription)
+        // iOS makes this sheet, and the first one can take a while on a slow machine.
+        XCTAssert(sheet.waitForExistence(timeout: 120), app.debugDescription)
         let refuse = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")).firstMatch
         for _ in 0..<8 where !(refuse.exists && refuse.isHittable) { app.swipeUp() }
         refuse.tap()

@@ -76,9 +76,12 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO > test.log 2>&1 || STATUS=$?
           grep -E "^Test Case|Executed|Restarting|^Failing| error: " test.log | cut -c1-600 || true
           if [ "$STATUS" != 0 ]; then
-            # The steps before the first failure, and what was on screen.
-            LINE=$(grep -nE " error: |Restarting" test.log | head -1 | cut -d: -f1)
-            sed -n "$((${LINE:-1} > 60 ? LINE - 60 : 1)),$((${LINE:-1} + 250))p" test.log | cut -c1-400
+            # For each failure, the steps before it and what was on screen.
+            for LINE in $(grep -nE " error: " test.log | cut -d: -f1 | head -4); do
+              echo "::group::Around line $LINE of the test log"
+              sed -n "$((LINE > 40 ? LINE - 40 : 1)),$((LINE + 220))p" test.log | cut -c1-400
+              echo "::endgroup::"
+            done
           fi
           exit "$STATUS"
       - name: Open each screen with made-up data
