@@ -36,9 +36,10 @@ Keep each pull request to one thing that can be reviewed alone. The owner decide
 | Check | Runs on | When |
 | --- | --- | --- |
 | Core result | `ubuntu-24.04` | `Packages/PulseMoodCore` or its workflow changed |
-| App result | `xcode-27` | App code, package sources, the project or its workflow changed |
+| App result | `macos-26` | App code, package sources, the project or its workflow changed |
+| Build with Xcode 27 | `xcode-27` | The same. Not required, because these machines are often all taken |
 
-Both start on every pull request and pass quickly when their part didn't change. New rules need a test, including one on each side of any threshold. What needs a real iPhone is listed in the [iPhone checklist](docs/testing/iphone-checklist.md).
+The first two start on every pull request and pass quickly when their part didn't change. The button tests use Xcode 26 and iOS 26 for now, because of [a problem with GitHub's Xcode 27 machines](https://github.com/actions/runner-images/issues/15553). If GitHub has no Mac free, run the job again later. New rules need a test, including one on each side of any threshold. What needs a real iPhone is listed in the [iPhone checklist](docs/testing/iphone-checklist.md).
 
 ## Changing a method
 
