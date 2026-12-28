@@ -62,6 +62,13 @@ jobs:
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone") and x["name"].endswith(" Pro")][-1])')
           # A plain Pro model: folding iPhones have two displays, which the screenshot command rejects.
           xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+          # After its first start, iOS has sometimes listed no apps at all: Settings > Apps was empty
+          # and the Health permission sheet never opened. So start it a second time.
+          echo "Apps after the first start: $(xcrun simctl listapps "$DEVICE" | grep -c 'CFBundleIdentifier =' || true)"
+          xcrun simctl shutdown "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+          echo "Apps after the second start: $(xcrun simctl listapps "$DEVICE" | grep -c 'CFBundleIdentifier =' || true)"
+          echo "Cores: $(sysctl -n hw.ncpu), memory: $(($(sysctl -n hw.memsize) / 1073741824)) GB, $(uptime)"
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Test the buttons
         env:
