@@ -1,12 +1,8 @@
 name: Measure reading
 # How long reading a year of the on-device record takes, and how much memory. On a Mac, with made-up
-# data. The numbers are for comparing two versions of the code; an iPhone will differ.
+# data. The numbers are for comparing two versions of the code; an iPhone will differ. Started by hand.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - Packages/PulseMoodStore/Sources/**
-      - .github/workflows/measure.yml
 permissions:
   contents: read
 concurrency:
@@ -15,7 +11,10 @@ concurrency:
 jobs:
   measure:
     name: Measure reading
-    runs-on: macos-26
+    # There are more free machines with macOS 15 than with 26.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,5 +27,3 @@ jobs:
           TOOL=Packages/PulseMoodStore/.build/release/pulsemood-measure
           "$TOOL" write "$RUNNER_TEMP/record"
           for _ in 1 2 3; do "$TOOL" read "$RUNNER_TEMP/record"; done
-          echo "=== the old way"
-          for _ in 1 2 3; do OLD=1 "$TOOL" read "$RUNNER_TEMP/record"; done
