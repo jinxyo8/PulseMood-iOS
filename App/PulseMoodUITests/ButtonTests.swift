@@ -338,10 +338,21 @@ final class ButtonTests: XCTestCase {
         launch(reads: "twoWatches")
         read(keepingRecord: true)
         expectWatch("Watch7,5", "Main watch, automatic")
+
+        // A choice that can't be saved says so, and isn't there after a restart.
+        app.terminate()
+        app.launchArguments = ["-fakeReads", "error", "-failNotes", "YES"]
+        app.launch()
         tapRow("Watch6,1")
         expectWatch("Watch6,1", "Main watch, chosen by you")
-        sleep(1)
+        XCTAssert(text(containing: "Your choice of watch isn't saved yet.").waitForExistence(timeout: 10), app.debugDescription)
+        launch(reads: "error")
+        expectWatch("Watch7,5", "Main watch, automatic")
 
+        // Once it is on screen without that notice, it is saved.
+        tapRow("Watch6,1")
+        expectWatch("Watch6,1", "Main watch, chosen by you")
+        XCTAssertFalse(text(containing: "isn't saved yet").exists)
         launch(reads: "full")
         expectWatch("Watch6,1", "Main watch, chosen by you")
         // The new report has nothing from it. The choice stays, and another watch steps in.
@@ -361,7 +372,6 @@ final class ButtonTests: XCTestCase {
         expectWatch("Watch6,1", "Main watch, chosen by you")
         tapRow("Choose the main watch automatically")
         expectWatch("Watch7,5", "Main watch, automatic")
-        sleep(1)
         launch(reads: "error")
         expectWatch("Watch7,5", "Main watch, automatic")
         XCTAssertFalse(app.buttons["Choose the main watch automatically"].exists)

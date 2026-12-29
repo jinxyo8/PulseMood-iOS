@@ -1341,6 +1341,16 @@
         }
       }
     },
+    "Your choice of watch isn't saved yet. PulseMood tries again when you come back to the app. If you close the app before that, choose again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选择的手表尚未保存。回到应用时，PulseMood 会再试一次。如果在此之前关闭了应用，请重新选择。"
+          }
+        }
+      }
+    },
     "Your main watch, %@, has no data in this period." : {
       "localizations" : {
         "zh-Hans" : {

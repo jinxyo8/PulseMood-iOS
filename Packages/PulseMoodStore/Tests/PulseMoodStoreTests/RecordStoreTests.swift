@@ -150,6 +150,33 @@ import Testing
         try await store.deleteAll()
     }
 
+    /// Watch A is chosen and can't be saved, then watch B, and then saving works again.
+    @Test func choicesSurviveAFailedSave() async throws {
+        var store = RecordStore(folder: folder), unsaved = UnsavedChoices()
+        try await store.begin(at: Self.start, zone: Self.utc)
+        func time(_ minute: Double) -> Date { Self.start.addingTimeInterval(minute * 60) }
+        unsaved.add(.chosen("a"), at: time(10))
+        let made = unsaved.changes, saving = store
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await saving.note(made)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await store.settingLog().filter { $0.name == .mainWatchChoice }.isEmpty)
+        unsaved.add(.chosen("b"), at: time(15))
+        try await store.note(unsaved.changes)
+
+        // Also no watch for a while, between two.
+        for (watch, minute) in [(WatchInUse.watch("a"), 20.0), (.noWatch, 30), (.watch("b"), 40)] {
+            try await store.note([.mainWatch: watch.note!], at: time(minute))
+        }
+        store = RecordStore(folder: folder)
+        let log = try await store.settingLog()
+        #expect([9, 10, 14, 15].map { WatchChoice(asOf: time($0), in: log) } == [.automatic, .chosen("a"), .chosen("a"), .chosen("b")])
+        #expect([19, 25, 35, 45].map { WatchInUse(asOf: time($0), in: log) } == [.unknown, .watch("a"), .noWatch, .watch("b")])
+        try await store.deleteAll()
+    }
+
     /// Something else still reads the store, so its log can't be emptied yet.
     @Test func unfinishedCleaningIsNoticedAndRepeated() async throws {
         let planted = 87.123456789, gone = reading(planted, daysAgo: 3)

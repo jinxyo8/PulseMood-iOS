@@ -445,12 +445,15 @@ actor MemoryStorage: RecordStorage {
     }
 
     @Test func settingsAreNotedOnlyWhenTheyChange() {
+        func settings(_ watch: String, at date: Date) -> [SettingChange] {
+            [.init(name: .mainWatch, value: watch, date: date), .init(name: .timeZone, value: "UTC", date: date)]
+        }
         var log: [SettingChange] = []
-        log += SettingChange.changes(to: [.mainWatch: "A", .timeZone: "UTC"], after: log, at: Self.start)
+        log += SettingChange.missing(from: log, of: settings("A", at: Self.start))
         #expect(log.count == 2)
         let later = Self.start.addingTimeInterval(60)
-        #expect(SettingChange.changes(to: [.mainWatch: "A", .timeZone: "UTC"], after: log, at: later).isEmpty)
-        log += SettingChange.changes(to: [.mainWatch: "B", .timeZone: "UTC"], after: log, at: later)
+        #expect(SettingChange.missing(from: log, of: settings("A", at: later)).isEmpty)
+        log += SettingChange.missing(from: log, of: settings("B", at: later))
         #expect(log.count == 3)
         #expect(SettingChange.value(of: .mainWatch, asOf: later.addingTimeInterval(-1), in: log) == "A")
         #expect(SettingChange.value(of: .mainWatch, asOf: later, in: log) == "B")

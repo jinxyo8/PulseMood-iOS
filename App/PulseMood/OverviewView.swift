@@ -97,6 +97,10 @@ private struct DevicesSection: View {
                     Image(systemName: "exclamationmark.triangle")
                 }
             }
+            if model.choiceSaveFailed {
+                Label("Your choice of watch isn't saved yet. PulseMood tries again when you come back to the app. If you close the app before that, choose again.",
+                      systemImage: "exclamationmark.triangle")
+            }
             Group {
                 ForEach(report.sources, id: \.self) { source in
                     SourceRow(source: source, isChosen: report.parameters.primaryWatchKey == source.key) {

@@ -17,8 +17,8 @@ Baselines need to know what the app knew on a given day. Health only shows today
 5. **A full comparison every seven days, for each type.** Health keeps its deletion notices only for a while, so the record is also compared with the full list. Seven days is provisional. Nothing is removed until the whole list has been read, and only for the period the app is sure it can see.
 6. **Missing isn't deleted.** If nothing of a type can be read any more, or only its recent part, HealthKit doesn't say why. The records stay but are marked as not to be used, until they can be read again. Looking back leaves them out and calls the answer incomplete.
 7. **Settings are noted too.** Changes of main watch, parameter version and time zone are added to a log with their dates.
-   - The main watch has two notes: the one the user asked for, or "automatic", and the one really in use. They differ when the chosen watch has no data.
-   - A choice counts from the moment it is made and never changes earlier days. It stays until the user picks another watch or goes back to automatic.
+   - The main watch has two notes: the one the user asked for, or "automatic", and the one really in use. They differ when the chosen watch has no data. A time without any watch is noted too.
+   - A choice counts from the moment it is made and never changes earlier days. It stays until the user picks another watch or goes back to automatic. If it can't be saved, the app says so and tries again, keeping the time of each choice.
    - The time zone is saved in the same step that starts the record.
 8. **SwiftData, in its own package.** `PulseMoodStore` keeps the files encrypted while the iPhone is locked and out of backups. The rules stay in `PulseMoodCore`, so they are tested on Linux.
 

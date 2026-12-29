@@ -39,6 +39,38 @@ import Testing
         #expect(choice([note(.mainWatch, oldWatch.key, hour: 0)], hour: 9) == .automatic)
     }
 
+    /// A failed save must not lose the first of two choices.
+    @Test func everyUnsavedChoiceKeepsItsTime() {
+        var unsaved = UnsavedChoices()
+        unsaved.add(.chosen("a"), at: start)
+        let first = unsaved.changes
+        unsaved.add(.chosen("b"), at: start.addingTimeInterval(300))
+        let log = SettingChange.missing(from: [note(.mainWatch, "a", hour: -1)], of: unsaved.changes)
+        #expect(choice(log, hour: -0.5) == .automatic)
+        #expect(choice(log, hour: 0.05) == .chosen("a"))
+        #expect(choice(log, hour: 0.1) == .chosen("b"))
+        // One made while the first was being saved stays.
+        unsaved.remove(first)
+        #expect(unsaved.changes.map(\.value) == ["b"])
+        // Saving the same again adds nothing.
+        #expect(SettingChange.missing(from: log, of: log.suffix(1)).isEmpty)
+    }
+
+    @Test func aTimeWithoutAnyWatchIsNoted() {
+        func inUse(_ s: HealthSnapshot) -> WatchInUse { WatchInUse(report(s, nil)) }
+        var onlyPhone = bothWatches, onlyOld = bothWatches
+        onlyPhone.quantities.removeAll { $0.source.isAppleWatchHardware }
+        onlyOld.quantities.removeAll { $0.source == watch }
+        let days = [onlyOld, onlyPhone, bothWatches].enumerated().map { day, s in
+            note(.mainWatch, inUse(s).note!, hour: Double(day) * 24)
+        }
+        let log = SettingChange.missing(from: [], of: days)
+        #expect(log.count == 3)
+        func at(_ hour: Double) -> WatchInUse { WatchInUse(asOf: start.addingTimeInterval(hour * 3600), in: log) }
+        #expect(at(-1) == .unknown && WatchInUse.unknown.note == nil)
+        #expect(at(1) == .watch(oldWatch.key) && at(30) == .noWatch && at(50) == .watch(watch.key))
+    }
+
     @Test func startingZone() {
         let sure = StartingZone(startedAt: start, log: [note(.timeZone, "Asia/Tokyo", hour: 0), note(.timeZone, "UTC", hour: 5)])
         #expect(sure.identifier == "Asia/Tokyo" && sure.isCertain)

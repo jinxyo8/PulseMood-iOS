@@ -60,8 +60,9 @@ final class AuditModel {
     private var watchChoice = WatchChoice.automatic
     /// Read from the record once. After that, or after a tap, the value above is the newest.
     private var isChoiceRestored = false
-    /// A choice that isn't in the record yet, with the time it was made.
-    private var unnotedChoice: SettingChange?
+    private var unsavedChoices = UnsavedChoices()
+    /// The record couldn't take the last choice of a main watch. The next update tries again.
+    private(set) var choiceSaveFailed = false
     private let reader = HealthKitReader()
     private let store = LocalStore()
     private let records = RecordStore(folder: .applicationSupportDirectory.appending(path: "Record", directoryHint: .isDirectory))
@@ -183,7 +184,7 @@ final class AuditModel {
         do {
             try await records.begin(at: .now, zone: .current)
             startsRecord = false
-            try await noteWatchChoice()
+            await saveWatchChoices()
         } catch {
             recordFailed = true
         }
@@ -293,11 +294,11 @@ final class AuditModel {
     }
 
     private func noteSettings() async throws {
-        try await noteWatchChoice()
+        await saveWatchChoices()
         guard updates.mayRun, !isDeletionPending, !isSampleData, let report else { return }
         var settings: [SettingChange.Name: String] = [.parameterVersion: parameters.parameterVersion,
                                                       .timeZone: TimeZone.current.identifier]
-        settings[.mainWatch] = report.mainWatch?.key
+        settings[.mainWatch] = WatchInUse(report).note
         try await records.note(settings, at: .now)
     }
 
@@ -311,11 +312,22 @@ final class AuditModel {
         isChoiceRestored = true
     }
 
-    /// Notes the choice with the time it was made. If that isn't possible now, the next update does it.
-    private func noteWatchChoice() async throws {
-        guard let made = unnotedChoice, updates.mayRun, !isDeletionPending, try await records.info() != nil else { return }
-        try await records.note([made.name: made.value], at: made.date)
-        if unnotedChoice == made { unnotedChoice = nil }
+    /// Notes every choice with the time it was made. If that fails, they are kept and the user is told.
+    private func saveWatchChoices() async {
+        let made = unsavedChoices.changes
+        guard !made.isEmpty, !isDeletionPending else { return }
+        do {
+            guard try await records.info() != nil else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "failNotes") { throw CocoaError(.fileWriteUnknown) }
+            #endif
+            guard updates.mayRun else { throw CancellationError() }
+            try await records.note(made)
+            unsavedChoices.remove(made)
+            choiceSaveFailed = false
+        } catch {
+            choiceSaveFailed = !unsavedChoices.isEmpty
+        }
     }
 
     /// Runs again on the same frozen data with another main watch.
@@ -325,10 +337,14 @@ final class AuditModel {
         if !isSampleData {
             watchChoice = choice
             isChoiceRestored = true
-            unnotedChoice = SettingChange(name: .mainWatchChoice, value: choice.note, date: .now)
+            unsavedChoices.add(choice, at: .now)
         }
         let audit = isSampleData ? nil : saved
-        await perform(String(localized: "Analyzing")) { await self.analyze(snapshot, saved: audit, choice: choice) }
+        await perform(String(localized: "Analyzing")) {
+            // First, so that a choice on screen is a saved one, or marked as not saved.
+            await self.saveWatchChoices()
+            await self.analyze(snapshot, saved: audit, choice: choice)
+        }
         try? await noteSettings()
     }
 
@@ -363,7 +379,8 @@ final class AuditModel {
         }
         watchChoice = .automatic
         isChoiceRestored = false
-        unnotedChoice = nil
+        unsavedChoices = UnsavedChoices()
+        choiceSaveFailed = false
         isSharingPaused = false
         isDeletionPending = false
     }

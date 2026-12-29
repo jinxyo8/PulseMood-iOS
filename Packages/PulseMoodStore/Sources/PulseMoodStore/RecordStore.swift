@@ -142,9 +142,14 @@ public actor RecordStore: RecordStorage {
 
     /// Notes the settings that changed since the last note. Writes nothing if the update was cancelled.
     public func note(_ settings: [SettingChange.Name: String], at date: Date) throws {
+        try note(settings.map { SettingChange(name: $0.key, value: $0.value, date: date) })
+    }
+
+    /// The same for changes made earlier. All of them are saved, or none.
+    public func note(_ made: [SettingChange]) throws {
         try Task.checkCancellation()
         guard let context = try context(), try infoRow(context) != nil else { return }
-        let changes = SettingChange.changes(to: settings, after: try settingLog(), at: date)
+        let changes = SettingChange.missing(from: try settingLog(), of: made)
         guard !changes.isEmpty else { return }
         changes.forEach { context.insert(SettingRow($0)) }
         try save(context)
