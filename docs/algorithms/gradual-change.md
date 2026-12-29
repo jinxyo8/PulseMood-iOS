@@ -9,9 +9,10 @@
 A note appears when the median of the last 30 days differs from the median of the 60 days before them by at least **0.9** of the earlier spread, on 14 nights within 21 days. Both sides need enough values: 20 of 30, and 30 of 60. HRV is compared as ln.
 
 - A valid night below the limit, or a change in the other direction, starts the count again and ends the change.
-- Up to three missing nights in a row pause the count. The fourth starts it again, but a change that was already noted stays noted, so a gap doesn't tell it twice.
+- Up to three missing nights in a row pause the count. The fourth starts it again, but a change that was already noted stays noted, so a gap doesn't tell it twice. The price: a new change in the same direction after a long gap can stay unnoticed.
 - Regularity gets no notes, because neighbouring values share 13 of their 14 nights.
-- If more than one watch made the values of those 90 days, or it isn't clear which did, the note says that this may explain it.
+- If more than one watch made the values of those 90 days, or it isn't sure that the main one did, the note says that this may explain it.
+- Counting starts with the first record. The days someone looks at never change when a note was made. Days before the record count as missing.
 
 ## How it was tested
 
@@ -74,11 +75,11 @@ A slow change takes 60 days to reach its size. Its delay counts from the start, 
 | 21 nights: also noted the other way later | 1% | 5% | 23% |
 | Two nights a week 1 spread higher: notes a year | 0.01 | 0.03 | 0.35 |
 
-**Three weeks away from the usual are often told as a change**, for example during a long illness. That is a weakness of comparing 30 days, and the wording must not say "lasting" or "permanent".
+**Three weeks away from the usual are often told as a change**, for example during a long illness. That is a weakness of comparing 30 days. The app only says that the last month was higher or lower than the two before, never that a change is lasting or permanent.
 
 ### A new watch
 
-A watch that reads 1 spread higher is noted in 44% of histories within 120 days, and one that reads 1.5 higher in 87% (correlation 0.3). In 99% or more of these notes, both watches are in the 90 days, so the note can say so. Without any difference between the watches, 3% are noted, in one direction or the other.
+A watch that reads 1 spread higher is noted in 44% of histories within 120 days, and one that reads 1.5 higher in 87% (correlation 0.3). In 99% or more of these notes, the 90 days reach back to before the change of watch, so the note can point it out. This was checked by date only, as made-up numbers have no source. Without any difference between the watches, 3% are noted, in one direction or the other.
 
 ### Missing nights
 

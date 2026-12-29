@@ -53,11 +53,12 @@ public struct ChangeDetector: Hashable, Sendable {
     public init(_ parameters: ChangeParameters = .init()) { p = parameters }
 
     /// Nil if this day has no value, either side has too few, or the earlier days hardly differ.
+    /// Days before the row count as missing, so it doesn't matter how many of them the row starts with.
     public static func shift(_ x: [Double?], at day: Int, _ p: ChangeParameters = .init(),
                              spread: ([Double]) -> RobustScale?) -> Shift? {
-        guard x[day] != nil, day + 1 >= p.recentDays + p.earlierDays else { return nil }
         let middle = day + 1 - p.recentDays
-        let recent = x[middle...day].compactMap { $0 }, earlier = x[(middle - p.earlierDays)..<middle].compactMap { $0 }
+        guard x[day] != nil, middle > 0 else { return nil }
+        let recent = x[middle...day].compactMap { $0 }, earlier = x[max(0, middle - p.earlierDays)..<middle].compactMap { $0 }
         guard recent.count >= p.minRecent, earlier.count >= p.minEarlier, let scale = spread(earlier),
               let median = Stats.median(recent) else { return nil }
         return Shift(recent: median, earlier: scale.median, size: scale.z(median))
@@ -84,7 +85,8 @@ public struct ChangeDetector: Hashable, Sendable {
     }
 }
 
-/// A note that one signal has moved and stayed there. It never says why or whether that is good.
+/// A note that one signal was higher or lower in the last 30 days than in the 60 before. It doesn't say why, whether
+/// that is good, or that it will last.
 public struct GradualChange: Hashable, Sendable {
     public var signal: Signal
     /// The day it was noted. It doesn't change afterwards.
@@ -97,7 +99,7 @@ public struct GradualChange: Hashable, Sendable {
     public var earlier: Double
     /// The difference in spreads of the earlier days. For HRV, on the scale of its natural logarithm.
     public var size: Double
-    /// Another watch made some of the values, or it isn't sure which one did. That may explain the change.
+    /// More than one watch made the values, or it isn't sure that the main one did. That may explain the change.
     public var mayBeWatch: Bool
 }
 
@@ -119,16 +121,18 @@ public struct GradualChanges: Hashable, Sendable {
     private static func notes(_ signal: Signal, _ baselines: Baselines, _ p: ChangeParameters) -> [GradualChange] {
         let all = baselines.series(signal), isLog = signal == .overnightHRV
         let x = all.map { v in v.flatMap(\.value).map { isLog ? log($0) : $0 } }
+        // From the first record on, whatever days were asked for. Otherwise an old change could look new.
         var detector = ChangeDetector(p)
         return all.indices.compactMap { i in
             let shift = ChangeDetector.shift(x, at: i, p) { baselines.parameters.spread($0, signal) }
             guard let note = detector.add(shift, on: i) else { return nil }
-            let makers = all[(i + 1 - p.recentDays - p.earlierDays)...i].compactMap { $0 }.map(\.maker)
+            let used = all[max(0, i + 1 - p.recentDays - p.earlierDays)...i].compactMap { $0 }
+            let watches = Set(used.flatMap(\.sources).filter(SampleSource.isAppleWatch(key:)))
             let first = baselines.daily.values[0].day
             return GradualChange(signal: signal, day: first.advanced(by: note.day), since: first.advanced(by: note.since),
                                  isRise: note.isRise, recent: isLog ? exp(note.shift.recent) : note.shift.recent,
                                  earlier: isLog ? exp(note.shift.earlier) : note.shift.earlier, size: note.shift.size,
-                                 mayBeWatch: Set(makers).count > 1 || makers.contains(nil))
+                                 mayBeWatch: watches.count > 1 || used.contains { $0.maker == nil })
         }
     }
 }

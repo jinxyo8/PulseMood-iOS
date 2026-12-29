@@ -60,6 +60,9 @@ public struct SampleSource: Codable, Hashable, Sendable {
 
     /// Identity of the source, ignoring the OS version so an update is not a new device.
     public var key: String { bundleId + "|" + deviceModel }
+
+    /// The same as `isAppleWatchHardware`, where only the key is left.
+    static func isAppleWatch(key: String) -> Bool { key.hasPrefix("com.apple.") && key.contains("|Watch") }
 }
 
 /// A timed numeric reading. Units: ms (HRV), bpm, °C, breaths/min, steps, mg, mL.

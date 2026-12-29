@@ -62,7 +62,12 @@ import Testing
         let full = result(recent: 30, earlier: 60)!
         #expect(full.recent == 12 && full.earlier == 2 && abs(full.size - 10 / 1.4826) < 1e-12)
         let x: [Double?] = (0..<90).map { Double($0 % 5) }
-        #expect(ChangeDetector.shift(Array(x.dropFirst()), at: 88) { RobustScale($0) } == nil, "Not 90 days yet")
+        // Days before the row are the same as missing ones.
+        for start in [0, 1, 20, 30, 31, 59, 60, 61, 89] {
+            let short = ChangeDetector.shift(Array(x.dropFirst(start)), at: 89 - start) { RobustScale($0) }
+            #expect(short == ChangeDetector.shift(days(nil, start) + x.dropFirst(start), at: 89) { RobustScale($0) })
+            #expect((short != nil) == (start <= 30))
+        }
         #expect(ChangeDetector.shift(x.dropLast() + [nil], at: 89) { RobustScale($0) } == nil, "No value that day")
         #expect(ChangeDetector.shift(days(5, 90), at: 89) { RobustScale($0) } == nil, "No spread")
     }
@@ -109,6 +114,11 @@ import Testing
         #expect(GradualChanges(changed).notes.map(\.mayBeWatch) == [true])
         let phoneOnce = baselines(.restingHeartRate) { i, v in if i == 125 { v.sources = [phone.key] } }
         #expect(GradualChanges(phoneOnce).notes.map(\.mayBeWatch) == [true])
+        // The main watch stays the same, but another one adds readings to some nights.
+        func added(_ source: SampleSource) -> [Bool] {
+            GradualChanges(baselines(.overnightHRV) { i, v in if i >= 120, i % 3 == 0 { v.sources = [watch.key, source.key] } }).notes.map(\.mayBeWatch)
+        }
+        #expect(added(oldWatch) == [true] && added(phone) == [false] && added(thirdParty) == [false])
         let longAgo = baselines(.restingHeartRate) { i, v in if i < 20 { v.sources = [phone.key] } }
         #expect(GradualChanges(longAgo).notes.map(\.mayBeWatch) == [false])
     }
@@ -120,6 +130,34 @@ import Testing
             #expect(GradualChanges(baselines(.sleepDuration, days: count, step: 24)).notes == all.filter { $0.day < first.advanced(by: count) })
         }
         #expect(all.count == 1)
+    }
+
+    /// The days asked for only choose which notes are returned.
+    @Test(arguments: [[], [70, 71, 72, 80], Array(74...79)]) func theDaysAskedForDontMatter(missing: [Int]) throws {
+        let start = at("2026-01-01 00:00"), now = at("2026-12-01 00:00")
+        // 59 and 61 in turn, and 20 more from day 60 on.
+        let entries = (0...120).filter { !missing.contains($0) }.map { i in
+            let day = start.addingTimeInterval(Double(i) * 86_400)
+            let value = 59 + Double(i % 2) * 2 + (i >= 60 ? 20 : 0)
+            return SampleLedger.Entry(record: HealthRecord(q(.restingHeartRate, value, day, day.addingTimeInterval(80_000))),
+                                      firstObservedAt: day.addingTimeInterval(81_000))
+        }
+        let begin = start.addingTimeInterval(-86_400)
+        let history = RecordHistory(info: RecordInfo(startedAt: begin), entries: entries,
+                                    settings: [.init(name: .timeZone, value: "UTC", date: begin), .init(name: .firstImport, value: "done", date: begin)])
+        for mode in [DailyValues.Mode.rebuilt, .asKnown] {
+            func notes(_ range: ClosedRange<Int>) throws -> [GradualChange] {
+                let days = first.advanced(by: range.lowerBound)...first.advanced(by: range.upperBound)
+                return GradualChanges(mode == .rebuilt ? try .rebuilt(history, days: days, now: now) : try .asKnown(history, days: days, at: now)).notes
+            }
+            let all = try notes(0...120)
+            #expect(all.map(\.isRise) == [true])
+            if missing.isEmpty { #expect(all.map(\.day) == [first.advanced(by: 87)]) }
+            for from in Array(stride(from: 0, through: 120, by: 10)) + [87, 88, 89, 101] {
+                #expect(try notes(from...120) == all.filter { $0.day >= first.advanced(by: from) })
+                #expect(try notes(0...from) == all.filter { $0.day <= first.advanced(by: from) })
+            }
+        }
     }
 
     /// Values that aren't certain any more don't make a note in what was known then.

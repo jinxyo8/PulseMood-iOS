@@ -127,9 +127,9 @@ The last 30 days are compared with the 60 days before them. A note appears when 
 - Up to three missing nights in a row pause the count, and the fourth resets it. A change that was already noted stays noted.
 - One change normally gives one note. If a night dips below the limit, the same change can be noted again.
 - Regularity gets no notes. Its neighbouring values share 13 of their 14 nights.
-- The 14 nights share most of their data. They show that a change lasts, and aren't 14 separate confirmations.
+- The 14 nights share most of their data. They aren't 14 separate confirmations, and three unusual weeks can also give a note.
 
-The limit was chosen in [simulations](gradual-change.md), which also show what the rule misses and where it is wrong. It hasn't been checked on real data. Wording stays neutral, such as "lower than in the two months before", never "worse". If more than one watch made the values, or it isn't clear which did, the note says that this may explain it. A new watchOS version isn't noticed.
+The limit was chosen in [simulations](gradual-change.md), which also show what the rule misses and where it is wrong. It hasn't been checked on real data. Wording stays neutral, such as "lower than in the two months before", never "worse". If more than one watch made the values, or it isn't sure that the main one did, the note says that this may explain it. A new watchOS version isn't noticed.
 
 ## Quality and confidence
 

@@ -43,7 +43,7 @@ The record notes what was read and when it was first seen. It exists only after 
 3. **Compare.** Every seven days, it looks for records that Health no longer has.
 4. **Clean the report.** What was deleted also leaves the saved report, before that is shown again.
 
-`DailyValues` calculates one value per night or day from the record, or the reason there is none ([rules](../algorithms/baselines-and-trends.md)). It reads the record once and works through the days in order. `Baselines` then says what is usual for each signal before a day, and how the day compares. `Assessments` rates the value and the comparison, with reasons. `GradualChanges` finds signals that moved and stayed there. The app shows none of this yet.
+`DailyValues` calculates one value per night or day from the record, or the reason there is none ([rules](../algorithms/baselines-and-trends.md)). It reads the record once and works through the days in order. `Baselines` then says what is usual for each signal before a day, and how the day compares. `Assessments` rates the value and the comparison, with reasons. `GradualChanges` notes signals whose last month was higher or lower than the two before. The app shows none of this yet.
 
 The core sees Health and the storage only through two protocols, so the tests can stop a sync at every step without a Mac. The reasons are in [ADR-0004](../decisions/ADR-0004-on-device-record.md).
 
