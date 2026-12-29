@@ -25,4 +25,4 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 124 tests of the calculations and rules, 15 of the storage, and 11 button tests on a simulated iPhone.
+- 126 tests of the calculations and rules, 15 of the storage, and 11 button tests on a simulated iPhone.

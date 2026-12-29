@@ -190,8 +190,9 @@ struct DailyCalculation {
     /// For each watch: when its readings ended, in order, and the last one on each day.
     private let watchTimes: [String: [Date]]
     private let watchDays: [String: [LocalDay: Date]]
-    /// Every watch the readings or the settings mention.
-    private let knownWatches: Set<String>
+    /// The first day the record or the settings mention each watch, also in readings that can't be used now.
+    /// Only says how sure a result is.
+    private let knownWatches: [String: LocalDay]
     private let gaps: [MetricType: Set<LocalDay>]
 
     // Filled in day by day.
@@ -244,10 +245,16 @@ struct DailyCalculation {
         self.firstDay = firstDay
         self.watchTimes = watchTimes.mapValues { $0.sorted() }
         self.watchDays = watchDays
-        knownWatches = settings.reduce(into: Set(watchTimes.keys)) { known, change in
-            if change.name == .mainWatchChoice, let key = WatchChoice(note: change.value).key { known.insert(key) }
-            if change.name == .mainWatch, case .watch(let key) = WatchInUse(asOf: change.date, in: settings) { known.insert(key) }
+        var known: [SampleSource: Date] = [:]
+        for e in history.entries where e.record.source.isAppleWatchHardware && e.firstObservedAt <= asOf {
+            known[e.record.source] = min(known[e.record.source] ?? .distantFuture, e.record.start)
         }
+        let noted = settings.compactMap { change -> (String, Date)? in
+            if change.name == .mainWatchChoice { return WatchChoice(note: change.value).key.map { ($0, change.date) } }
+            guard change.name == .mainWatch, case .watch(let key) = WatchInUse(asOf: change.date, in: settings) else { return nil }
+            return (key, change.date)
+        }
+        knownWatches = Dictionary(known.map { ($0.key.key, $0.value) } + noted, uniquingKeysWith: min).mapValues { zones.day($0) }
         self.sleep = sleep
         workouts = WorkoutIndex(active)
         self.mindful = IntervalSet(mindful)
@@ -413,7 +420,8 @@ struct DailyCalculation {
         }
         guard let since = pick.openSince else { return false }
         // With only one watch around, losing access to a type can't have hidden another one.
-        return Self.watchTypes.contains { hasGap($0, since, day) || (knownWatches.count != 1 && !isReadable($0, since)) }
+        let isOnlyWatch = knownWatches.values.count { $0 <= day } == 1
+        return Self.watchTypes.contains { hasGap($0, since, day) || (!isOnlyWatch && !isReadable($0, since)) }
     }
 
     private func hasGap(_ metric: MetricType, _ from: LocalDay, _ to: LocalDay) -> Bool {
@@ -515,8 +523,9 @@ struct DailyCalculation {
             guard s.value >= p.audit.minSDNN, s.value <= p.audit.maxSDNN else { continue }
             if let m = workouts.minutesSince(s.start), m < p.audit.workoutExclusionMinutes { continue }
             guard mindful.overlap(s.start, max(s.end, s.start.addingTimeInterval(1))) == 0 else { continue }
-            // Cut off first: a better source's later reading must not push out an earlier one.
-            let heart = deduplicated(.heartRate, from: s.start.addingTimeInterval(-before), to: s.start, priority)
+            // As it was at that moment: later readings neither push out an earlier one nor decide which watch comes first.
+            let then = SourcePriority(primaryWatchKey: pickWatch(at: s.start).watch.inUse)
+            let heart = deduplicated(.heartRate, from: s.start.addingTimeInterval(-before), to: s.start, then)
             let reading = UsableHRV(ln: log(s.value), heartRate: Stats.median(heart.map(\.value)))
             if let scale, scale.z(reading.ln) > p.audit.upperSpikeZ {
                 // A real spike comes with a low heart rate. Without one it stays suspect.

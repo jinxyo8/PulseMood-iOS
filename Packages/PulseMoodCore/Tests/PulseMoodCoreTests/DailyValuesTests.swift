@@ -176,6 +176,18 @@ import Testing
         #expect(try value(.overnightHRV, 21, records + [later]).value == 125)
     }
 
+    /// Another watch becomes the main one of the night, but only by a reading after the high one.
+    @Test func aLaterMainWatchDoesntJudgeAnEarlierReading() throws {
+        var records = (1...20).flatMap { fullNight($0, hrv: [47, 50, 53]) }
+        records += [sleep(time(21, 0), time(21, 7), .core, phone), reading(.hrvSDNN, 200, time(21, 3)), reading(.hrvSDNN, 50, time(21, 5)),
+                    reading(.heartRate, 75, time(21, 3).addingTimeInterval(-10), oldWatch),
+                    reading(.heartRate, 45, time(21, 3).addingTimeInterval(-5))]
+        let before = try value(.overnightHRV, 21, records)
+        #expect(before.value == 125 && before.watch.inUse == watch.key)
+        let after = try value(.overnightHRV, 21, records + [reading(.heartRate, 60, time(21, 6), oldWatch)])
+        #expect(after.value == 125 && after.watch.inUse == oldWatch.key)
+    }
+
     @Test func fixedLimitsAndOtherExclusions() throws {
         let limits = try value(.overnightHRV, 1, fullNight(1, hrv: [4.9, 5, 300, 300.1]))
         #expect(limits.used == 2 && limits.excluded == 2 && limits.value == 152.5)
@@ -374,6 +386,21 @@ import Testing
         #expect(try run(.workouts, 10).isIncomplete == false)
         #expect(try run(.heartRate, 10, chosen: false).isIncomplete == false)
         #expect(try run(.heartRate, 50, chosen: false).isIncomplete)
+    }
+
+    /// The second watch only has heart rate and resting heart rate. Without access to heart rate, it no longer wins.
+    @Test func aWatchHiddenByLostAccessStillCounts() throws {
+        let records = fullNight(1) + [reading(.restingHeartRate, 60, time(1, 1)), reading(.restingHeartRate, 70, time(1, 1), oldWatch),
+                                      reading(.heartRate, 65, time(1, 20), oldWatch)]
+        let all = try value(.restingHeartRate, 1, records)
+        #expect(all.value == 70 && !all.isIncomplete)
+        var state = RecordState(metric: .heartRate)
+        state.unavailableSince = time(4, 0)
+        let some = try value(.restingHeartRate, 1, records, states: [state])
+        #expect(some.value == 60 && some.isIncomplete)
+        // Also when the second watch is only known by readings that can't be used.
+        let one = try value(.restingHeartRate, 1, records.filter { $0.metric != .restingHeartRate || $0.source == watch }, states: [state])
+        #expect(one.value == 60 && one.isIncomplete)
     }
 
     /// Only the last week can be read, so there is too little to judge the high reading by.

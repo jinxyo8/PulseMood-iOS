@@ -36,7 +36,7 @@ Grouping, the 3 hours and the window from 03:00 to 15:00 are the same as in the 
 
 ### Which readings count
 
-- **HRV:** 5 to 300 ms, not within 90 minutes after a workout and not during a mindful session. A reading is also left out if its Z-score is above 3.5 against the usable overnight readings of the 90 days before, unless the heart rate in the 15 minutes before it is at or below its median on those nights. This needs 30 readings from 14 nights and some spread. Otherwise only the fixed limits apply. Heart rate recorded after the reading never counts for or against it.
+- **HRV:** 5 to 300 ms, not within 90 minutes after a workout and not during a mindful session. A reading is also left out if its Z-score is above 3.5 against the usable overnight readings of the 90 days before, unless the heart rate in the 15 minutes before it is at or below its median on those nights. This needs 30 readings from 14 nights and some spread. Otherwise only the fixed limits apply. That heart rate is taken as it was at that moment: nothing recorded later counts for or against the reading, also not by making another watch the main one.
 - **HRV while awake:** the whole night counts, from falling asleep to finally waking up, also short times awake in between. The audit does the same. Calibration will compare this with sleep only, and any change will get a new version.
 - **Main watch:** the one the user had chosen when the night ended, if it recorded anything in the 90 days before. Otherwise the watch with the newest heart rate, HRV or sleep at that moment. For resting heart rate, the end of the day takes the place of the end of the night. The other sources still fill in where the main watch has nothing.
 - **When sources disagree about the end of the night:** the earliest end decides which watch was the main one, so a choice made after waking up never counts. If a later end would have given another watch, the value is marked as ambiguous.
@@ -66,7 +66,7 @@ A value, or a missing one, can also be marked `incomplete_replay`: something it 
 | Resting heart rate | That day's value |
 | Regularity | All 14 nights |
 
-Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known. Effects of effects aren't followed further, such as the nights that judged the nights before.
+Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known by that day. For this question alone, the sources of readings that can't be used now count too, but never their values. Effects of effects aren't followed further, such as the nights that judged the nights before.
 
 ## Calculation
 
