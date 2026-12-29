@@ -163,7 +163,7 @@ For regularity, the nights it is made of are judged together: stages and watches
 | --- | --- | --- |
 | `device_change` | Another watch in the 30 days, and fewer than 14 values made by today's | Another watch, and 14 or more made by today's |
 | `incomplete_reference` | A third or more of the values are incomplete or gone | Fewer |
-| `early_baseline` | | Fewer than 30 values so far (L2) |
+| `early_baseline` | | Maturity is only L2: fewer than 30 values in the last 90 days, in a new or an old record |
 | `limited_reference` | | 14 to 20 values in the 30 days |
 | `iqr_fallback` | | The spread comes from the middle half of the values |
 | `time_zone_change` | | A step of two hours or more between one value and the next, or to today |
@@ -173,7 +173,7 @@ For regularity, the nights it is made of are judged together: stages and watches
 - A watch counts only if it made the readings. Being the main one isn't enough. A history without any watch is uncertain, but not a change.
 - Time zones are compared by their distance from UTC when each value was made. A new name or a one-hour clock change doesn't count. Missing days don't hide a step, and uncertain zones are left out of it.
 - The share of incomplete values is taken from the values used and those that are gone. For what was known that day, the ones left out count as well.
-- For regularity, watches and time zones are those of the nights behind the median, and the newest night takes the place of today.
+- For regularity, watches and time zones are those of the nights that really made the values in the median, each counted once. The newest of them takes the place of today.
 
 ## Looking back
 

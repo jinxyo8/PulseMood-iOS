@@ -104,7 +104,7 @@ public struct DailyValue: Hashable, Sendable {
     /// For regularity, true only if it is for every night that counts.
     public var isTimeZoneCertain: Bool
     /// Seconds from UTC when the night ended, or at midday without a night. Nil if the zone isn't certain.
-    /// For regularity, this is about the last night only.
+    /// For regularity, that is the zone of the day itself, but only if the zones of all its nights are certain.
     public var utcOffset: Int?
     /// Whether the night has core, deep or REM sleep. Nil without a night, and for values that don't come from one.
     public var hasSleepStages: Bool?
@@ -336,7 +336,7 @@ struct DailyCalculation {
             DailyValue(signal: signal, day: day, value: value, missing: value == nil ? reason : nil,
                        isIncomplete: isIncomplete(signal, day, pick ?? nightPick), used: used, excluded: excluded, sources: sources.sorted(),
                        watch: (pick ?? nightPick).watch, timeZoneId: place.id, isTimeZoneCertain: isCertain ?? place.isCertain,
-                       utcOffset: place.isCertain ? offset : nil,
+                       utcOffset: isCertain ?? place.isCertain ? offset : nil,
                        hasSleepStages: signal == .restingHeartRate || signal == .sleepRegularity ? nil : night.map { !$0.stages.spans.isEmpty },
                        coveredQuarters: quarters)
         }

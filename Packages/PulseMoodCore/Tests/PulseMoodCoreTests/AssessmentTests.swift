@@ -162,6 +162,26 @@ import Testing
         #expect(run(14, .sleepRegularity).level == .medium)
     }
 
+    /// Only nights that a regularity value of the last 30 days was made of, and the newest one as it is.
+    @Test func theNightsBehindRegularity() {
+        func run(_ source: @escaping (Int) -> SampleSource?, values: ClosedRange<Int> = -30 ... -1) -> Assessment {
+            assess(.sleepRegularity, before: 60) { i, v in
+                if v.signal == .sleepRegularity { if !values.contains(i) { v.value = nil; v.missing = .sparseWindow } }
+                else if let s = source(i) { v.sources = [s.key]; v.watch.inUse = s.isAppleWatchHardware ? s.key : watch.key }
+                else { v.value = nil; v.missing = .noSleep; v.sources = [] }
+            }.confidence
+        }
+        // 12 nights from the new watch, and the last one from the phone: not sure which watch it is now.
+        let phoneLast = run { $0 == -1 ? phone : $0 >= -13 ? watch : oldWatch }
+        #expect(phoneLast.level == .medium && weak(phoneLast) == [.deviceChange, .sourceUncertain])
+        #expect(run { $0 >= -13 ? watch : oldWatch }.level == .low)
+        // Day -43 only belongs to the value of day -30. Without that value, its watch says nothing.
+        let old = { (i: Int) -> SampleSource? in i == -43 ? oldWatch : i < -30 && i > -43 ? nil : watch }
+        #expect(weak(run(old)) == [.deviceChange])
+        #expect(weak(run(old, values: -29 ... -1)) == [.earlyBaseline], "29 values, and no other watch")
+        #expect(run { _ in watch }.level == .high)
+    }
+
     @Test func timeZones() {
         func run(_ offsets: [Int: Int], missing: Set<Int> = [], _ signal: Signal = .sleepDuration) -> [AssessmentReason.Weakness] {
             var now = 0

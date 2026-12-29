@@ -166,6 +166,13 @@ public struct Baselines: Hashable, Sendable {
         (1...count).reversed().compactMap { daily[signal, day.advanced(by: -$0)] }.filter { Self.isValid($0, daily.mode) }
     }
 
+    /// The nights these regularity values were really made of, each once and in order.
+    func nights(behind days: [LocalDay]) -> [DailyValue] {
+        let window = parameters.daily.regularityNights
+        let all = Set(days.flatMap { day in (0..<window).map { day.advanced(by: -$0) } })
+        return all.sorted().compactMap { daily[.sleepDuration, $0] }.filter { $0.value != nil }
+    }
+
     /// Whether a value may count towards a baseline.
     private static func isValid(_ v: DailyValue, _ mode: DailyValues.Mode) -> Bool {
         v.value != nil && !(mode == .asKnown && v.isIncomplete)

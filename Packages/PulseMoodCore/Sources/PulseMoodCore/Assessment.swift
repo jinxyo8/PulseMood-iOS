@@ -42,7 +42,7 @@ public enum AssessmentReason: Hashable, Sendable {
         case deviceChange = "device_change"
         /// Too much of the history is gone.
         case incompleteReference = "incomplete_reference"
-        /// Fewer than 30 values so far.
+        /// Fewer than 30 values in the last 90 days, whether the record is new or old.
         case earlyBaseline = "early_baseline"
         case limitedReference = "limited_reference"
         case iqrFallback = "iqr_fallback"
@@ -152,8 +152,7 @@ public struct Assessments: Hashable, Sendable {
 
         if v.signal == .sleepRegularity {
             // The nights it is made of, not the day it belongs to: that one may have no night.
-            let last = v.day.advanced(by: 1)
-            let nights = baselines.reference(.sleepDuration, before: last, days: baselines.parameters.daily.regularityNights)
+            let nights = baselines.nights(behind: [v.day])
             func isCommon(_ test: (DailyValue) -> Bool) -> Bool { Self.isShare(nights.count(where: test), of: nights.count, p) }
             add(.limitedRegularNights, if: v.used < p.regularNights)
             add(.noSleepStages, if: isCommon { $0.hasSleepStages == false })
@@ -193,10 +192,9 @@ public struct Assessments: Hashable, Sendable {
         let all = b.month.used + b.month.lost + (baselines.daily.mode == .asKnown ? b.month.incomplete : 0)
         add(.incompleteReference, isShare(gone, of: all, p) ? .low : .medium, if: gone > 0)
 
-        // Regularity has no value of its own to compare. Its nights reach back 13 days more than the median.
-        let isMedian = b.comparison == nil
-        let before = isMedian ? baselines.reference(.sleepDuration, before: b.day, days: 29 + baselines.parameters.daily.regularityNights)
-            : baselines.reference(b.signal, before: b.day, days: 30)
+        // Regularity has no value of its own to compare, only the nights its median is made of.
+        let isMedian = b.comparison == nil, used = baselines.reference(b.signal, before: b.day, days: 30)
+        let before = isMedian ? baselines.nights(behind: used.map(\.day)) : used
         add(.watchAmbiguous, if: isShare(before.count(where: \.watch.isAmbiguous), of: before.count, p))
         add(.timeZoneUncertain, if: isShare(before.count { !$0.isTimeZoneCertain }, of: before.count, p))
 
@@ -204,7 +202,7 @@ public struct Assessments: Hashable, Sendable {
         let offsets = (before + (isMedian ? [] : [b.observation])).compactMap(\.utcOffset)
         add(.timeZoneChange, if: zip(offsets, offsets.dropFirst()).contains { abs($0 - $1) >= p.timeZoneChange })
 
-        let makers = before.compactMap(\.maker), current = isMedian ? makers.last : b.observation.maker
+        let makers = before.compactMap(\.maker), current = (isMedian ? before.last : b.observation)?.maker
         add(.sourceUncertain, if: current == nil || isShare(before.count - makers.count, of: before.count, p))
         let isMixed = Set(makers + (current.map { [$0] } ?? [])).count > 1
         let isRare = current.map { key in makers.count { $0 == key } < p.sameWatchValues } ?? false
