@@ -251,7 +251,13 @@ extension RecordState {
 
 /// A setting that changes results, noted with the time it took effect. Notes are only ever added.
 public struct SettingChange: Codable, Hashable, Sendable {
-    public enum Name: String, Codable, CaseIterable, Sendable { case mainWatch, parameterVersion, timeZone }
+    public enum Name: String, Codable, CaseIterable, Sendable {
+        /// The watch results really used, as `WatchInUse.note`.
+        case mainWatch
+        /// What the user asked for, as `WatchChoice.note`. No note means automatic.
+        case mainWatchChoice
+        case parameterVersion, timeZone
+    }
     public var name: Name
     public var value: String
     public var date: Date
@@ -262,15 +268,95 @@ public struct SettingChange: Codable, Hashable, Sendable {
         self.date = date
     }
 
-    /// The values that differ from the latest note of the same setting.
-    public static func changes(to current: [Name: String], after log: [SettingChange], at date: Date) -> [SettingChange] {
-        Name.allCases.compactMap { name in
-            guard let value = current[name], log.last(where: { $0.name == name })?.value != value else { return nil }
-            return SettingChange(name: name, value: value, date: date)
+    /// What of `made` still has to be noted, each with its own time. One that changes nothing is left out.
+    public static func missing(from log: [SettingChange], of made: [SettingChange]) -> [SettingChange] {
+        made.reduce(into: []) { out, change in
+            let latest = out.last { $0.name == change.name } ?? log.last { $0.name == change.name }
+            if latest?.value != change.value { out.append(change) }
         }
     }
 
     public static func value(of name: Name, asOf date: Date, in log: [SettingChange]) -> String? {
         log.last { $0.name == name && $0.date <= date }?.value
+    }
+}
+
+/// Who picks the main watch. Kept apart from the watch in use, which differs when the chosen one has no data.
+public enum WatchChoice: Hashable, Sendable {
+    case automatic
+    /// Key of a source. Two watches of the same model can share one.
+    case chosen(String)
+
+    private static let automaticNote = "automatic"
+
+    /// Notes from before this was recorded don't say who chose, so they count as automatic.
+    public init(note: String?) {
+        self = note.flatMap { $0 == Self.automaticNote ? nil : .chosen($0) } ?? .automatic
+    }
+
+    /// The choice in force at `date`. A later one never reaches back.
+    public init(asOf date: Date, in log: [SettingChange]) {
+        self.init(note: SettingChange.value(of: .mainWatchChoice, asOf: date, in: log))
+    }
+
+    public var note: String { key ?? Self.automaticNote }
+    public var key: String? { if case .chosen(let key) = self { key } else { nil } }
+}
+
+/// The watch results used at a moment.
+public enum WatchInUse: Hashable, Sendable {
+    /// Before the first note.
+    case unknown
+    /// No Apple Watch had data.
+    case noWatch
+    case watch(String)
+
+    private static let noWatchNote = "none"
+
+    /// For a report that was made. A read that brings nothing back makes none, so it changes nothing here.
+    public init(_ report: AuditReport) { self = report.mainWatch.map { .watch($0.key) } ?? .noWatch }
+
+    public init(asOf date: Date, in log: [SettingChange]) {
+        self = switch SettingChange.value(of: .mainWatch, asOf: date, in: log) {
+        case nil: .unknown
+        case Self.noWatchNote: .noWatch
+        case let key?: .watch(key)
+        }
+    }
+
+    /// Nil when there is nothing to note.
+    public var note: String? {
+        switch self {
+        case .unknown: nil
+        case .noWatch: Self.noWatchNote
+        case .watch(let key): key
+        }
+    }
+}
+
+/// Choices made but not saved in the record yet, oldest first. A failed save loses none of them.
+public struct UnsavedChoices: Hashable, Sendable {
+    public private(set) var changes: [SettingChange] = []
+
+    public init() {}
+    public var isEmpty: Bool { changes.isEmpty }
+    public mutating func add(_ choice: WatchChoice, at date: Date) {
+        changes.append(SettingChange(name: .mainWatchChoice, value: choice.note, date: date))
+    }
+    /// Keeps those made while the others were being saved.
+    public mutating func remove(_ saved: [SettingChange]) { changes.removeAll { saved.contains($0) } }
+}
+
+/// The time zone when the record started, for readings that come without one.
+public struct StartingZone: Hashable, Sendable {
+    public var identifier: String
+    /// False if it was noted later than that, as in records made before it was saved at the start.
+    public var isCertain: Bool
+
+    /// Never the iPhone's zone of today. Without any note it is UTC, marked as uncertain.
+    public init(startedAt: Date, log: [SettingChange]) {
+        let first = log.first { $0.name == .timeZone }
+        identifier = first?.value ?? "UTC"
+        isCertain = first.map { $0.date <= startedAt } ?? false
     }
 }

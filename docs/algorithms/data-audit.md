@@ -8,7 +8,7 @@
 
 ### Overlapping devices
 
-Sources are ranked: the main Apple Watch, then other Apple Watches, then phones, accessories and third-party apps. The main watch is the one that recorded last, unless the user picks another.
+Sources are ranked: the main Apple Watch, then other Apple Watches, then phones, accessories and third-party apps. The main watch is the one that recorded last, unless the user picks another. If the picked one has no data in the period, the report says so and uses the one that recorded last. With an on-device record, the choice survives a restart.
 
 | Kind | A lower-ranked record is dropped when |
 | --- | --- |

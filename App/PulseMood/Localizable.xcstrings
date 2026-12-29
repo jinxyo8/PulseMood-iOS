@@ -291,6 +291,16 @@
         }
       }
     },
+    "Choose the main watch automatically" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动选择主手表"
+          }
+        }
+      }
+    },
     "Compare days by" : {
       "localizations" : {
         "zh-Hans" : {
@@ -671,12 +681,22 @@
         }
       }
     },
-    "Main watch" : {
+    "Main watch, automatic" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主手表"
+            "value" : "主手表，自动选择"
+          }
+        }
+      }
+    },
+    "Main watch, chosen by you" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主手表，由你选择"
           }
         }
       }
@@ -1291,12 +1311,12 @@
         }
       }
     },
-    "When devices overlap, the main watch wins. Tap another watch to use it instead." : {
+    "When devices overlap, the main watch wins. Unless you tap one, it is the watch used last." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设备数据重叠时，以主手表为准。点另一块手表可改用它。"
+            "value" : "设备数据重叠时，以主手表为准。如果你没有点选，就采用最近使用的手表。"
           }
         }
       }
@@ -1317,6 +1337,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的数据"
+          }
+        }
+      }
+    },
+    "Your choice of watch isn't saved yet. PulseMood tries again when you come back to the app. If you close the app before that, choose again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选择的手表尚未保存。回到应用时，PulseMood 会再试一次。如果在此之前关闭了应用，请重新选择。"
+          }
+        }
+      }
+    },
+    "Your main watch, %@, has no data in this period." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选的主手表 %@ 在这段时间内没有数据。"
+          }
+        }
+      }
+    },
+    "Your main watch, %@, has no data in this period. %@ is used instead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选的主手表 %1$@ 在这段时间内没有数据，已改用 %2$@。"
           }
         }
       }

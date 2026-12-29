@@ -181,10 +181,10 @@ public struct HealthSnapshot: Codable, Sendable {
 
 /// Every tunable in one place, so a report can state exactly what produced it.
 public struct AuditParameters: Codable, Hashable, Sendable {
-    public var algorithmVersion = "0.1.1"
+    public var algorithmVersion = "0.1.2"
     public var parameterVersion = "3.1.1-defaults"
 
-    /// Source key the user picked as their main watch. Nil: the watch with the latest sample.
+    /// Source key the user picked as their main watch. Nil, or without data here: the watch with the latest sample.
     public var primaryWatchKey: String?
     public var instantDedupSeconds: Double = 15
     public var intervalDedupOverlap: Double = 0.5

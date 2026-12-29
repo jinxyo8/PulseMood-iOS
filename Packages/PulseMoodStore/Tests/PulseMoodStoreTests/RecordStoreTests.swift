@@ -41,8 +41,8 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(40)], anchor: "1") }
         #expect(!FileManager.default.fileExists(atPath: folder.path))
-        try await store.begin(at: Self.start)
-        try await store.begin(at: Self.start.addingTimeInterval(500))
+        try await store.begin(at: Self.start, zone: Self.utc)
+        try await store.begin(at: Self.start.addingTimeInterval(500), zone: Self.utc)
         let info = try #require(try await store.info())
         #expect(info.startedAt == Self.start && info.historyStart == Self.start.addingTimeInterval(-365 * 86_400))
         #expect(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
@@ -52,7 +52,7 @@ import Testing
     @Test func survivesReopeningAndKeepsFirstTimes() async throws {
         let a = reading(41.5, daysAgo: 3), b = reading(42, daysAgo: 2)
         var store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [a], anchor: "1")
         store = RecordStore(folder: folder)
         #expect(try await store.state(of: .hrvSDNN).anchor == Data("1".utf8))
@@ -71,7 +71,7 @@ import Testing
         let planted = 87.123456789, kept = 63.987654321
         let gone = reading(planted, daysAgo: 3), stays = reading(kept, daysAgo: 2)
         var store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [gone, stays], anchor: "1")
         #expect(try filesHold(bytes(planted)) && filesHold(bytes(gone.id)), "The search must be able to find it")
 
@@ -99,14 +99,14 @@ import Testing
 
     @Test func deletingEverythingStopsALateCommit() async throws {
         let store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [reading(40)], anchor: "1")
         let old = await store.session()
         try await store.deleteAll()
         #expect(!FileManager.default.fileExists(atPath: folder.path))
         await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(41)], anchor: "2", session: old) }
         // Not even into a record started later.
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(41)], anchor: "2", session: old) }
         #expect(try await all(store).isEmpty)
         #expect(try await RecordStore(folder: folder).state(of: .hrvSDNN).anchor == nil)
@@ -117,11 +117,63 @@ import Testing
         let store = RecordStore(folder: folder)
         try await store.note([.mainWatch: "A"], at: Self.start)
         #expect(try await store.settingLog().isEmpty, "Nothing is noted without a record")
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         for (watch, hour) in [("A", 1.0), ("A", 2), ("B", 3)] {
             try await store.note([.mainWatch: watch], at: Self.start.addingTimeInterval(hour * 3600))
         }
-        #expect(try await store.settingLog().map(\.value) == ["A", "B"])
+        #expect(try await store.settingLog().filter { $0.name == .mainWatch }.map(\.value) == ["A", "B"])
+        try await store.deleteAll()
+    }
+
+    @Test func keepsTheStartingZoneAndTheWatchChoice() async throws {
+        var store = RecordStore(folder: folder)
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        try await store.begin(at: Self.start, zone: tokyo)
+        // A second start changes nothing.
+        try await store.begin(at: Self.start.addingTimeInterval(60), zone: Self.utc)
+        let zone = StartingZone(startedAt: Self.start, log: try await store.settingLog())
+        #expect(zone.identifier == "Asia/Tokyo" && zone.isCertain)
+
+        func time(_ hour: Double) -> Date { Self.start.addingTimeInterval(hour * 3600) }
+        // The automatic one first, as records from before this version hold it.
+        try await store.note([.mainWatch: "a|Watch7,5", .timeZone: "UTC"], at: time(1))
+        #expect(WatchChoice(asOf: time(1), in: try await store.settingLog()) == .automatic)
+        try await store.note([.mainWatchChoice: WatchChoice.chosen("b|Watch4,1").note], at: time(2))
+        // The chosen one has no data, so another is in use. The choice stays.
+        try await store.note([.mainWatch: "a|Watch7,5"], at: time(3))
+        store = RecordStore(folder: folder)
+        #expect(WatchChoice(asOf: time(3), in: try await store.settingLog()) == .chosen("b|Watch4,1"))
+        #expect(WatchChoice(asOf: time(1.5), in: try await store.settingLog()) == .automatic)
+        #expect(SettingChange.value(of: .mainWatch, asOf: time(3), in: try await store.settingLog()) == "a|Watch7,5")
+        try await store.note([.mainWatchChoice: WatchChoice.automatic.note], at: time(4))
+        #expect(WatchChoice(asOf: time(4), in: try await store.settingLog()) == .automatic)
+        try await store.deleteAll()
+    }
+
+    /// Watch A is chosen and can't be saved, then watch B, and then saving works again.
+    @Test func choicesSurviveAFailedSave() async throws {
+        var store = RecordStore(folder: folder), unsaved = UnsavedChoices()
+        try await store.begin(at: Self.start, zone: Self.utc)
+        func time(_ minute: Double) -> Date { Self.start.addingTimeInterval(minute * 60) }
+        unsaved.add(.chosen("a"), at: time(10))
+        let made = unsaved.changes, saving = store
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await saving.note(made)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await store.settingLog().filter { $0.name == .mainWatchChoice }.isEmpty)
+        unsaved.add(.chosen("b"), at: time(15))
+        try await store.note(unsaved.changes)
+
+        // Also no watch for a while, between two.
+        for (watch, minute) in [(WatchInUse.watch("a"), 20.0), (.noWatch, 30), (.watch("b"), 40)] {
+            try await store.note([.mainWatch: watch.note!], at: time(minute))
+        }
+        store = RecordStore(folder: folder)
+        let log = try await store.settingLog()
+        #expect([9, 10, 14, 15].map { WatchChoice(asOf: time($0), in: log) } == [.automatic, .chosen("a"), .chosen("a"), .chosen("b")])
+        #expect([19, 25, 35, 45].map { WatchInUse(asOf: time($0), in: log) } == [.unknown, .watch("a"), .noWatch, .watch("b")])
         try await store.deleteAll()
     }
 
@@ -129,7 +181,7 @@ import Testing
     @Test func unfinishedCleaningIsNoticedAndRepeated() async throws {
         let planted = 87.123456789, gone = reading(planted, daysAgo: 3)
         let store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [gone, reading(50)], anchor: "1")
         try await commit(store, delete: [gone.id], anchor: "2", after: 1)
         try await store.finishRemovals([gone.id])
@@ -152,7 +204,7 @@ import Testing
     @Test func replayLeavesOutWhatCannotBeRead() async throws {
         let old = reading(40, daysAgo: 200), recent = reading(41, daysAgo: 5)
         let store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [old, recent], anchor: "1")
         let from = Self.start.addingTimeInterval(-365 * 86_400), limit = Self.start.addingTimeInterval(-30 * 86_400)
         func replay(from: Date = from) async throws -> (records: [HealthRecord], status: SampleLedger.ReplayStatus) {
@@ -205,7 +257,7 @@ import Testing
         let store = RecordStore(folder: folder), file = FakeFile()
         let cleaner = ReportCleaner(file: file, records: store)
         file.audit = report([shown])
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [shown, older, stays], anchor: "1")
         try await commit(store, delete: [shown.id], anchor: "2", after: 1)
         #expect(try await cleaner.clean(file.audit) == nil)
@@ -225,7 +277,7 @@ import Testing
         let gone = reading(40), stays = reading(41, daysAgo: 2)
         let store = RecordStore(folder: folder), file = FakeFile()
         file.audit = report([gone, stays])
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [gone, stays], anchor: "1")
         try await commit(store, delete: [gone.id], anchor: "2", after: 1)
         file.fails = true
@@ -249,7 +301,7 @@ import Testing
         let cleaner = ReportCleaner(file: file, records: store)
         file.audit = report([shown])
         let before = file.audit
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         try await commit(store, add: [shown], anchor: "1")
         try cleaner.startDeleting()
         file.fails = true
@@ -271,16 +323,16 @@ import Testing
     /// The app is left between cleaning the files and noting the settings.
     @Test func settingsAreNotNotedAfterCancelling() async throws {
         let store = RecordStore(folder: folder)
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         let task = Task {
             try await store.cleanFiles()
             withUnsafeCurrentTask { $0?.cancel() }
-            try await store.note([.timeZone: "UTC"], at: Self.start)
+            try await store.note([.mainWatch: "A"], at: Self.start)
         }
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(try await store.settingLog().isEmpty)
-        try await store.note([.timeZone: "UTC"], at: Self.start)
-        #expect(try await store.settingLog().count == 1)
+        #expect(try await store.settingLog().map(\.name) == [.timeZone])
+        try await store.note([.mainWatch: "A"], at: Self.start)
+        #expect(try await store.settingLog().count == 2)
         try await store.deleteAll()
     }
 
@@ -289,7 +341,7 @@ import Testing
         let store = RecordStore(folder: folder)
         let snapshot = SyntheticData.snapshot(days: 365, endingAt: Self.start)
         let source = Fixed(records: Dictionary(grouping: snapshot.records, by: \.metric))
-        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start, zone: Self.utc)
         let clock = ContinuousClock()
         let importing = try await clock.measure { try await RecordSync(source: source, storage: store).run() }
         let again = try await clock.measure { try await RecordSync(source: source, storage: store).run() }

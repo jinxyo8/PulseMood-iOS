@@ -5,12 +5,14 @@ import Foundation
 public struct SourcePriority: Sendable {
     public let primaryWatchKey: String?
 
+    /// A designated watch without any data here can't be the main one, so the automatic choice steps in.
     public init(snapshot: HealthSnapshot, designated: String?) {
-        if let designated {
+        if let designated, snapshot.quantities.contains(where: { $0.source.key == designated })
+            || snapshot.sleep.contains(where: { $0.source.key == designated }) {
             primaryWatchKey = designated
             return
         }
-        // No choice made: the watch that recorded most recently.
+        // The watch that recorded most recently.
         var latest: [String: Date] = [:]
         for q in snapshot.quantities where q.source.isAppleWatchHardware {
             latest[q.source.key] = max(latest[q.source.key] ?? .distantPast, q.end)

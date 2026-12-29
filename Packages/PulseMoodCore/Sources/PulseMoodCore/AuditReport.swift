@@ -33,6 +33,16 @@ public struct AuditReport: Codable, Hashable, Sendable {
     }
 }
 
+extension AuditReport {
+    public var mainWatch: SourceSummary? { sources.first(where: \.isPrimaryWatch) }
+    public var isMainWatchChosen: Bool { parameters.primaryWatchKey != nil }
+    /// Model of the watch the user chose, if nothing in this report came from it.
+    public var chosenWatchWithoutData: String? {
+        guard let key = parameters.primaryWatchKey, mainWatch?.key != key else { return nil }
+        return key.split(separator: "|", maxSplits: 1).last.map(String.init)
+    }
+}
+
 public struct Proportion: Codable, Hashable, Sendable {
     public var count: Int
     public var total: Int
@@ -70,6 +80,10 @@ public struct SourceSummary: Codable, Hashable, Sendable {
     public var firstDay: String
     public var lastDay: String
     public var sampleCount: Int
+
+    /// Same as `SampleSource.key`.
+    public var key: String { bundleId + "|" + deviceModel }
+    public var isAppleWatchHardware: Bool { deviceModel.hasPrefix("Watch") && bundleId.hasPrefix("com.apple.") }
 }
 
 public struct NightSummary: Codable, Hashable, Sendable {

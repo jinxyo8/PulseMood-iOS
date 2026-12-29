@@ -4,7 +4,7 @@ import PulseMoodCore
 
 /// Stands in for HealthKit in the button tests, because a simulated iPhone has no Health history and
 /// can't change access halfway. `-fakeReads full,none,partial` answers the first read with
-/// made-up history, the second with nothing, and so on. Not compiled into builds for a real iPhone.
+/// made-up history, the second with nothing, and so on. `twoWatches` adds an older watch. Not compiled into builds for a real iPhone.
 struct FakeReads {
     private struct Interrupted: LocalizedError { var errorDescription: String? { "The read was interrupted." } }
     private var steps: [Substring]
@@ -22,9 +22,20 @@ struct FakeReads {
         switch steps.removeFirst() {
         case "none": return full.removing(Set(MetricType.allCases))
         case "partial": return full.removing([.heartRate, .workouts])
+        case "twoWatches": return withOlderWatch(full)
         case "error": throw Interrupted()
         default: return full
         }
+    }
+
+    /// An older watch also recorded heart rate in the first weeks.
+    private func withOlderWatch(_ history: HealthSnapshot) -> HealthSnapshot {
+        let older = SampleSource(bundleId: "com.apple.health.older", deviceModel: "Watch6,1", osVersion: "10.0")
+        let until = history.windowStart.addingTimeInterval(30 * 86_400)
+        var out = history
+        out.quantities += history.quantities.filter { $0.metric == .heartRate && $0.start < until }
+            .map { QuantitySample(metric: .heartRate, value: $0.value, start: $0.start, end: $0.end, source: older) }
+        return out
     }
 }
 

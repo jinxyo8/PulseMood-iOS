@@ -11,8 +11,9 @@ The history of this repository starts with the version below. Earlier developmen
 - Reports to share in English, Chinese and JSON.
 - Explanations for every row and section, in both languages.
 - The app's language can be chosen in the iPhone's Settings.
-- Calibration summary: a preview of how often data is recorded, with counts in groups of five. Not yet checked on a real iPhone.
-- On-device record: if you agree, the app keeps what it read and when it first saw it, and follows deletions in Health ([ADR-0004](docs/decisions/ADR-0004-on-device-record.md)). No result uses it yet. Not yet checked on a real iPhone.
+- Calibration summary: a preview of how often data is recorded, with counts in groups of five.
+- On-device record: if you agree, the app keeps what it read and when it first saw it, and follows deletions in Health ([ADR-0004](docs/decisions/ADR-0004-on-device-record.md)). No result uses it yet.
+- The main watch says whether you chose it or the app did. With an on-device record, your choice survives a restart, and you can go back to automatic. Not yet checked on a real iPhone.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
@@ -20,6 +21,7 @@ The history of this repository starts with the version below. Earlier developmen
 - A read that lost some data types says which, and lowers the results that need them.
 - When a baseline has almost no spread, the interquartile range is tried before the result becomes Unknown ([ADR-0002](docs/decisions/ADR-0002-low-spread.md)).
 - A reading deleted in Health also leaves the saved report, if the on-device record is on. Before, it stayed until the next read.
+- If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 87 tests of the calculations and rules, 12 of the storage, and 10 button tests on a simulated iPhone.
+- 96 tests of the calculations and rules, 14 of the storage, and 11 button tests on a simulated iPhone.

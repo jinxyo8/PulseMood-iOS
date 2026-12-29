@@ -20,8 +20,8 @@ public actor RecordStore: RecordStorage {
 
     // MARK: Starting and deleting
 
-    /// Starts a record. Does nothing if there is one already.
-    public func begin(at date: Date) throws {
+    /// Starts a record and notes the time zone with it. Does nothing if there is one already.
+    public func begin(at date: Date, zone: TimeZone) throws {
         if try info() != nil { return }
         #if os(iOS)
         // New files in the folder get its protection.
@@ -33,6 +33,7 @@ public actor RecordStore: RecordStorage {
         let context = try context(creating: true)!
         let info = RecordInfo(startedAt: date)
         context.insert(InfoRow(startedAt: date, historyStart: info.historyStart))
+        context.insert(SettingRow(SettingChange(name: .timeZone, value: zone.identifier, date: date)))
         try save(context)
     }
 
@@ -141,9 +142,14 @@ public actor RecordStore: RecordStorage {
 
     /// Notes the settings that changed since the last note. Writes nothing if the update was cancelled.
     public func note(_ settings: [SettingChange.Name: String], at date: Date) throws {
+        try note(settings.map { SettingChange(name: $0.key, value: $0.value, date: date) })
+    }
+
+    /// The same for changes made earlier. All of them are saved, or none.
+    public func note(_ made: [SettingChange]) throws {
         try Task.checkCancellation()
         guard let context = try context(), try infoRow(context) != nil else { return }
-        let changes = SettingChange.changes(to: settings, after: try settingLog(), at: date)
+        let changes = SettingChange.missing(from: try settingLog(), of: made)
         guard !changes.isEmpty else { return }
         changes.forEach { context.insert(SettingRow($0)) }
         try save(context)

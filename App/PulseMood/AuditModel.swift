@@ -56,7 +56,13 @@ final class AuditModel {
     private(set) var isDeletionPending = false
 
     private var snapshot: HealthSnapshot?
-    private var parameters = AuditParameters()
+    private let parameters = AuditParameters()
+    private var watchChoice = WatchChoice.automatic
+    /// Read from the record once. After that, or after a tap, the value above is the newest.
+    private var isChoiceRestored = false
+    private var unsavedChoices = UnsavedChoices()
+    /// The record couldn't take the last choice of a main watch. The next update tries again.
+    private(set) var choiceSaveFailed = false
     private let reader = HealthKitReader()
     private let store = LocalStore()
     private let records = RecordStore(folder: .applicationSupportDirectory.appending(path: "Record", directoryHint: .isDirectory))
@@ -81,6 +87,7 @@ final class AuditModel {
             try await self.finishDeletion()
             await self.refreshRecordInfo()
             guard let saved = try await self.cleaner.open() else { return }
+            try await self.restoreWatchChoice()
             await self.showSaved(saved, isFresh: false)
         }
     }
@@ -104,6 +111,7 @@ final class AuditModel {
             try await self.finishDeletion()
             // Opening it can fail while the phone is locked, so try again before comparing.
             if self.saved == nil { self.saved = try? await self.cleaner.open() }
+            try? await self.restoreWatchChoice()
             do {
                 let fresh = try await self.readSnapshot()
                 guard !fresh.isEmpty else { throw NothingReadable() }
@@ -138,7 +146,7 @@ final class AuditModel {
     }
 
     private func showSaved(_ audit: SavedAudit, isFresh: Bool) async {
-        await analyze(audit.snapshot, saved: audit)
+        await analyze(audit.snapshot, saved: audit, choice: watchChoice)
         saved = audit
         isSampleData = false
         self.isFresh = isFresh
@@ -174,8 +182,9 @@ final class AuditModel {
     private func startRecord() async {
         guard updates.mayRun, !isDeletionPending else { return }
         do {
-            try await records.begin(at: .now)
+            try await records.begin(at: .now, zone: .current)
             startsRecord = false
+            await saveWatchChoices()
         } catch {
             recordFailed = true
         }
@@ -193,6 +202,10 @@ final class AuditModel {
         guard recordInfo != nil, !isDeletionPending, !Task.isCancelled else { return }
         defer { recordProgress = nil }
         recordProgress = String(localized: "Updating the record")
+        // Only if it couldn't be read before the report was made.
+        let choice = watchChoice
+        try? await restoreWatchChoice()
+        if watchChoice != choice, !isSampleData { await replaceReport(with: saved) }
         do {
             try await synchronize(from: changeSource)
             recordFailed = false
@@ -281,19 +294,57 @@ final class AuditModel {
     }
 
     private func noteSettings() async throws {
+        await saveWatchChoices()
         guard updates.mayRun, !isDeletionPending, !isSampleData, let report else { return }
         var settings: [SettingChange.Name: String] = [.parameterVersion: parameters.parameterVersion,
                                                       .timeZone: TimeZone.current.identifier]
-        settings[.mainWatch] = report.sources.first(where: \.isPrimaryWatch).map { $0.bundleId + "|" + $0.deviceModel }
+        settings[.mainWatch] = WatchInUse(report).note
         try await records.note(settings, at: .now)
     }
 
-    /// Runs again on the same frozen data with a different main watch.
-    func chooseMainWatch(_ source: SourceSummary) async {
-        guard let snapshot else { return }
+    /// Without a record there is nothing to restore, and the choice lasts until the app closes.
+    private func restoreWatchChoice() async throws {
+        guard !isChoiceRestored, try await records.info() != nil else { return }
+        let log = try await records.settingLog()
+        // The user may have chosen meanwhile.
+        guard !isChoiceRestored else { return }
+        watchChoice = WatchChoice(asOf: .distantFuture, in: log)
+        isChoiceRestored = true
+    }
+
+    /// Notes every choice with the time it was made. If that fails, they are kept and the user is told.
+    private func saveWatchChoices() async {
+        let made = unsavedChoices.changes
+        guard !made.isEmpty, !isDeletionPending else { return }
+        do {
+            guard try await records.info() != nil else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            if UserDefaults.standard.bool(forKey: "failNotes") { throw CocoaError(.fileWriteUnknown) }
+            #endif
+            guard updates.mayRun else { throw CancellationError() }
+            try await records.note(made)
+            unsavedChoices.remove(made)
+            choiceSaveFailed = false
+        } catch {
+            choiceSaveFailed = !unsavedChoices.isEmpty
+        }
+    }
+
+    /// Runs again on the same frozen data with another main watch.
+    func chooseMainWatch(_ choice: WatchChoice) async {
+        guard let snapshot, !isWorking else { return }
+        // A choice made on sample data only changes what is on screen.
+        if !isSampleData {
+            watchChoice = choice
+            isChoiceRestored = true
+            unsavedChoices.add(choice, at: .now)
+        }
         let audit = isSampleData ? nil : saved
-        parameters.primaryWatchKey = source.bundleId + "|" + source.deviceModel
-        await perform(String(localized: "Analyzing")) { await self.analyze(snapshot, saved: audit) }
+        await perform(String(localized: "Analyzing")) {
+            // First, so that a choice on screen is a saved one, or marked as not saved.
+            await self.saveWatchChoices()
+            await self.analyze(snapshot, saved: audit, choice: choice)
+        }
         try? await noteSettings()
     }
 
@@ -326,7 +377,10 @@ final class AuditModel {
         } catch {
             throw DeletionUnfinished(reason: error)
         }
-        parameters = AuditParameters()
+        watchChoice = .automatic
+        isChoiceRestored = false
+        unsavedChoices = UnsavedChoices()
+        choiceSaveFailed = false
         isSharingPaused = false
         isDeletionPending = false
     }
@@ -349,7 +403,7 @@ final class AuditModel {
             let days = self.windowDays
             let end = Calendar.current.startOfDay(for: .now), zone = TimeZone.current.identifier
             let made = await Task.detached { SyntheticData.snapshot(days: days, endingAt: end, timeZoneId: zone) }.value
-            await self.analyze(made)
+            await self.analyze(made, choice: .automatic)
             self.isSampleData = true
         }
     }
@@ -357,9 +411,11 @@ final class AuditModel {
 
     private func show(_ message: String) { phase = .working(message) }
 
-    private func analyze(_ snapshot: HealthSnapshot, saved: SavedAudit? = nil) async {
+    private func analyze(_ snapshot: HealthSnapshot, saved: SavedAudit? = nil, choice: WatchChoice) async {
         show(String(localized: "Analyzing"))
-        let parameters = parameters
+        var chosen = parameters
+        chosen.primaryWatchKey = choice.key
+        let parameters = chosen
         (report, calibration) = await Task.detached {
             let data = PreparedData(snapshot: snapshot, parameters: parameters)
             var made = AuditEngine.run(data, noLongerReadable: saved?.noLongerReadable ?? [])

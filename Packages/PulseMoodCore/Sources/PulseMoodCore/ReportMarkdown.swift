@@ -49,6 +49,9 @@ extension AuditReport {
         out.append(table([t("Source", "来源"), t("Model", "型号"), t("OS versions", "系统版本"), t("Range", "时间范围"), t("Records", "记录数")],
             sources.map { [$0.bundleId + ($0.isPrimaryWatch ? t(" (main watch)", "（主手表）") : ""), $0.deviceModel,
                            $0.osVersions.joined(separator: ", "), "\($0.firstDay) – \($0.lastDay)", "\($0.sampleCount)"] }))
+        if let watch = chosenWatchWithoutData {
+            out.append(t("The chosen main watch, \(watch), has no data in this period.", "所选主手表 \(watch) 在这段时间内没有数据。"))
+        }
         let changes = deviceEvents.filter(\.needsComparabilityReview).count
         if changes > 0 {
             out.append(t("The watch model or watchOS version changed \(changes) time(s). Baselines before and after may not be comparable.",
