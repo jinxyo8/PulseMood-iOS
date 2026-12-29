@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: one value per night or day (`DailyValues`) and its baselines (`Baselines`) are calculated, but not shown yet. Gradual change, quality and confidence are planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), and their quality and confidence (`Assessments`) are calculated, but not shown yet. Gradual change is planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 
@@ -132,12 +132,48 @@ This rule is an experiment. Its false notes and missed changes will be measured 
 
 ## Quality and confidence
 
-Two separate results, never merged into one number, each High, Medium, Low or Unknown with reasons:
+Two separate results, never merged and never a number. They don't affect each other.
 
-- **Data quality:** enough readings, sleep stages, main watch, no missing types.
-- **Confidence:** maturity, valid values in the window, changes of watch or time zone, usable spread.
+- **Data quality:** is the value of this day reliable?
+- **Confidence:** is its comparison with the last 30 days reliable? Regularity has no comparison, so it is about the median of those days.
 
-Planned reason codes, besides those above and in the [data audit](data-audit.md): `device_change`, `time_zone_change`.
+Each starts at High, and the most serious reason decides the level. All reasons are kept, the most serious first. Without a value or a comparison, the level is Unknown, with the codes above.
+
+### Data quality
+
+| Code | Low | Medium |
+| --- | --- | --- |
+| `incomplete_replay` | Always | |
+| `few_hrv_readings` | 1 or 2 | 3 or 4 |
+| `few_sleeping_hr_readings` | Under 10 | 10 to 29 |
+| `limited_sleeping_hr_coverage` | Readings in 1 of 4 equal parts of the time in sleep stages | In 2 of 4 |
+| `many_hrv_exclusions` | | More HRV readings left out than used |
+| `no_sleep_stages` | | Overnight HRV or sleep duration from a night without stages |
+| `limited_regular_nights` | | 10 to 12 of 14 nights |
+| `watch_fallback` | | The chosen watch had no data |
+| `watch_ambiguous` | | Sources disagree about the end of the night, which changes the main watch |
+| `source_uncertain` | | None of the readings used came from the main watch, or there is none |
+| `time_zone_uncertain` | | The time zone is a guess |
+
+For regularity, the nights it is made of are judged together: stages and watches count if a third or more of them have the weakness.
+
+### Confidence
+
+| Code | Low | Medium |
+| --- | --- | --- |
+| `device_change` | Another watch in the 30 days, and fewer than 14 values made by today's | Another watch, and 14 or more made by today's |
+| `incomplete_reference` | A third or more of the values are incomplete or gone | Fewer |
+| `early_baseline` | | Fewer than 30 values so far (L2) |
+| `limited_reference` | | 14 to 20 values in the 30 days |
+| `iqr_fallback` | | The spread comes from the middle half of the values |
+| `time_zone_change` | | A step of two hours or more between one value and the next, or to today |
+| `watch_ambiguous`, `time_zone_uncertain` | | A third or more of the values |
+| `source_uncertain` | | Today's value, or a third or more of the others, didn't come from the main watch |
+
+- A watch counts only if it made the readings. Being the main one isn't enough. A history without any watch is uncertain, but not a change.
+- Time zones are compared by their distance from UTC when each value was made. A new name or a one-hour clock change doesn't count. Missing days don't hide a step, and uncertain zones are left out of it.
+- The share of incomplete values is taken from the values used and those that are gone. For what was known that day, the ones left out count as well.
+- For regularity, watches and time zones are those of the nights behind the median, and the newest night takes the place of today.
 
 ## Looking back
 

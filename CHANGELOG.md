@@ -16,6 +16,7 @@ The history of this repository starts with the version below. Earlier developmen
 - The main watch says whether you chose it or the app did. With an on-device record, your choice survives a restart, and you can go back to automatic. Not yet checked on a real iPhone.
 - One value per night or day for overnight HRV, sleeping and resting heart rate, sleep duration and sleep regularity, or the reason there is none ([rules](docs/algorithms/baselines-and-trends.md)). Calculated from the on-device record, tested with made-up data, and not on screen yet.
 - Personal baselines for those values: medians over 7, 30 and 90 days, how a day compares with the last 30, and how mature each baseline is. Never judged by later days, and not on screen yet.
+- How reliable each value and each comparison is: High, Medium, Low or Unknown, always with the reasons and never as a number. Not on screen yet.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
@@ -26,4 +27,4 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 141 tests of the calculations and rules, 15 of the storage, and 11 button tests on a simulated iPhone.
+- 156 tests of the calculations and rules, 15 of the storage, and 11 button tests on a simulated iPhone.

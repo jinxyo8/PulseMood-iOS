@@ -78,7 +78,7 @@ import Testing
         // e³ and e⁵ in turn: the median is e⁴, the spread 1.4826.
         let x: [Double?] = (0..<14).map { exp($0 % 2 == 0 ? 3 : 5) }
         let b = try last(.overnightHRV, x + [exp(5.4826)])
-        #expect(abs(b.week.median.value! - exp(3)) < 1e-9 || abs(b.week.median.value! - exp(5)) < 1e-9)
+        #expect(abs(b.week.median.value! - exp(5)) < 1e-9, "Four of the last seven")
         #expect(abs(b.month.median.value! - exp(4)) < 1e-9, "Not the mean of both, which would be 84")
         #expect(abs(b.comparison!.zScore.value! - 1) < 1e-9 && b.comparison?.spread?.method == .mad)
         #expect(b.comparison?.percentile == .value(100))

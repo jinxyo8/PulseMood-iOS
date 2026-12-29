@@ -16,6 +16,12 @@ public struct BaselineParameters: Hashable, Sendable {
 
     public init() {}
 
+    /// A window can't need more values than it has days, and an empty one has no median.
+    var isValid: Bool {
+        1...7 ~= minWeek && 1...30 ~= minMonth && 1...90 ~= minQuarter && 1...90 ~= minLowMark
+            && minHeartRateSpread > 0 && minSleepSpread > 0
+    }
+
     func minSpread(_ signal: Signal) -> Double? {
         switch signal {
         case .overnightHRV: nil
@@ -79,6 +85,8 @@ public struct Baseline: Hashable, Sendable {
         public var missing: Int
         /// Values marked `incomplete_replay`. What was known then leaves them out, rebuilt history uses them.
         public var incomplete: Int
+        /// Days without a value that may have had one: something they depend on is gone. Part of `missing`.
+        public var lost: Int
         public var sources: [String]
         /// Main watches and time zones of the used values, in order. The same one again after a change is a new entry.
         public var watches: [String]
@@ -135,6 +143,7 @@ public struct Baselines: Hashable, Sendable {
 
     /// `daily` must reach back 90 days before the first day.
     init(_ daily: DailyValues, _ days: ClosedRange<LocalDay>, _ parameters: BaselineParameters) {
+        precondition(parameters.isValid)
         self.daily = daily
         self.days = days
         self.parameters = parameters
@@ -150,6 +159,11 @@ public struct Baselines: Hashable, Sendable {
         values = (days.lowerBound.number...days.upperBound.number).flatMap { number in
             zip(series, totals).map { Self.baseline($0, at: number - start, total: $1[number - start], daily.mode, parameters) }
         }
+    }
+
+    /// The values of the days before `day` that count towards its baseline.
+    func reference(_ signal: Signal, before day: LocalDay, days count: Int) -> [DailyValue] {
+        (1...count).reversed().compactMap { daily[signal, day.advanced(by: -$0)] }.filter { Self.isValid($0, daily.mode) }
     }
 
     /// Whether a value may count towards a baseline.
@@ -171,6 +185,7 @@ public struct Baselines: Hashable, Sendable {
             let median = shortage(used.count, minimum).map { Estimate.unavailable([$0]) } ?? .value(inUnit(Stats.median(x)!))
             return (.init(days: window.first!.day...window.last!.day, used: used.count,
                           missing: window.count { $0.value == nil }, incomplete: window.count { $0.value != nil && $0.isIncomplete },
+                          lost: window.count { $0.value == nil && $0.isIncomplete },
                           sources: Set(used.flatMap(\.sources)).sorted(),
                           watches: changes(used.compactMap(\.watch.inUse)), timeZones: changes(used.map(\.timeZoneId)),
                           uncertainTimeZones: used.count { !$0.isTimeZoneCertain },

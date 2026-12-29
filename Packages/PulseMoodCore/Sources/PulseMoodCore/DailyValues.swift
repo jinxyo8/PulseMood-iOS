@@ -103,6 +103,13 @@ public struct DailyValue: Hashable, Sendable {
     /// False when no record said so and the zone at the start of the record had to stand in.
     /// For regularity, true only if it is for every night that counts.
     public var isTimeZoneCertain: Bool
+    /// Seconds from UTC when the night ended, or at midday without a night. Nil if the zone isn't certain.
+    /// For regularity, this is about the last night only.
+    public var utcOffset: Int?
+    /// Whether the night has core, deep or REM sleep. Nil without a night, and for values that don't come from one.
+    public var hasSleepStages: Bool?
+    /// Sleeping heart rate only: how many quarters of the time in those stages hold a reading, 0 to 4.
+    public var coveredQuarters: Int?
 
     public struct Watch: Hashable, Sendable {
         /// What the user had asked for by then. Nil: automatic.
@@ -304,28 +311,34 @@ struct DailyCalculation {
         let priority = SourcePriority(primaryWatchKey: nightWatch.inUse)
         let result = night(day, segments, priority)
 
-        let place: (id: String, isCertain: Bool)
+        let place: (id: String, isCertain: Bool), offset: Int
         var night: Night?
         if case .found(let found) = result {
             night = found
             place = zone(at: found.wake)
+            offset = zones.zone(at: found.wake).secondsFromGMT(for: found.wake)
             let middle = found.onset.addingTimeInterval(found.wake.timeIntervalSince(found.onset) / 2)
             // One zone for the whole night, so a trip during it doesn't bend the clock.
             midpoints[day] = Midpoint(minutes: Self.minutesOfDay(middle, zones.zone(at: found.wake)),
                                       sources: found.sources, isCertain: place.isCertain)
         } else {
             // Midday is inside the day in every zone.
-            place = zone(at: zones.startOfDay(day).addingTimeInterval(12 * 3600))
+            let midday = zones.startOfDay(day).addingTimeInterval(12 * 3600)
+            place = zone(at: midday)
+            offset = zones.zone(at: midday).secondsFromGMT(for: midday)
         }
 
         let dayPick = pickWatch(by: day)
         if isIncomplete(.sleepDuration, day, nightPick) { incompleteNights.insert(day) }
 
         func make(_ signal: Signal, _ value: Double?, _ reason: MissingReason?, used: Int = 0, excluded: Int = 0,
-                  sources: Set<String> = [], pick: Pick? = nil, isCertain: Bool? = nil) -> DailyValue {
+                  sources: Set<String> = [], pick: Pick? = nil, isCertain: Bool? = nil, quarters: Int? = nil) -> DailyValue {
             DailyValue(signal: signal, day: day, value: value, missing: value == nil ? reason : nil,
                        isIncomplete: isIncomplete(signal, day, pick ?? nightPick), used: used, excluded: excluded, sources: sources.sorted(),
-                       watch: (pick ?? nightPick).watch, timeZoneId: place.id, isTimeZoneCertain: isCertain ?? place.isCertain)
+                       watch: (pick ?? nightPick).watch, timeZoneId: place.id, isTimeZoneCertain: isCertain ?? place.isCertain,
+                       utcOffset: place.isCertain ? offset : nil,
+                       hasSleepStages: signal == .restingHeartRate || signal == .sleepRegularity ? nil : night.map { !$0.stages.spans.isEmpty },
+                       coveredQuarters: quarters)
         }
 
         var noNight: MissingReason?
@@ -340,7 +353,7 @@ struct DailyCalculation {
             out.append(make(.sleepingHeartRate, heart.value,
                             night.stages.spans.isEmpty ? .noSleepStages
                                 : isMissing(.heartRate, day) ? .metricMissing : .noSleepingHeartRate,
-                            used: heart.used, excluded: heart.excluded, sources: heart.sources))
+                            used: heart.used, excluded: heart.excluded, sources: heart.sources, quarters: heart.quarters))
         } else {
             out.append(make(.overnightHRV, nil, noNight))
             out.append(make(.sleepingHeartRate, nil, noNight))
@@ -559,11 +572,13 @@ struct DailyCalculation {
         return (Stats.median(values), values.count, samples.count - values.count, sources)
     }
 
-    private func sleepingHeartRate(_ night: Night, _ priority: SourcePriority) -> Result {
+    private func sleepingHeartRate(_ night: Night, _ priority: SourcePriority)
+        -> (value: Double?, used: Int, excluded: Int, sources: Set<String>, quarters: Int?) {
         let all = deduplicated(.heartRate, from: night.onset, to: night.wake, priority)
         // Both ends count, as in the audit.
         let used = all.filter { r in night.stages.contains(r.start) || night.stages.spans.contains { $0.end == r.start } }
-        return (Stats.median(used.map(\.value)), used.count, all.count - used.count, Set(used.map(\.source.key)))
+        return (Stats.median(used.map(\.value)), used.count, all.count - used.count, Set(used.map(\.source.key)),
+                night.stages.spans.isEmpty ? nil : Self.quarters(of: night.stages, with: used.map(\.start)))
     }
 
     /// The best source, then its newest version. Apple may replace the value of a day later. The version that
@@ -573,6 +588,14 @@ struct DailyCalculation {
             if a.sample.source.key != b.sample.source.key { return priority.precedes(b.sample.source, a.sample.source) }
             return (a.sample.end, a.seen, a.sample.id.uuidString) < (b.sample.end, b.seen, b.sample.id.uuidString)
         }
+    }
+
+    /// How many equal quarters of this time hold at least one of the moments. Gaps don't count as time.
+    static func quarters(of set: IntervalSet, with times: [Date]) -> Int {
+        Set(times.map { time in
+            let before = set.spans.reduce(0) { $0 + max(0, min(time, $1.end).timeIntervalSince($1.start)) }
+            return min(3, Int(4 * before / set.duration))
+        }).count
     }
 
     // MARK: The clock as a circle

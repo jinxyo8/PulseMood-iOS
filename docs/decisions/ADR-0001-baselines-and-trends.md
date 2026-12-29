@@ -2,7 +2,7 @@
 
 [简体中文](ADR-0001-baselines-and-trends.zh-CN.md)
 
-- **Status:** accepted, December 2026. Steps 1 to 4 below are built, and none of it is on screen yet apart from the calibration summary.
+- **Status:** accepted, December 2026. Steps 1 to 5 below are built, and none of it is on screen yet apart from the calibration summary.
 - **Full rules:** [baselines and trends](../algorithms/baselines-and-trends.md)
 
 ## Context
