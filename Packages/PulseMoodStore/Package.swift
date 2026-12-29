@@ -9,6 +9,7 @@ let package = Package(
     dependencies: [.package(path: "../PulseMoodCore")],
     targets: [
         .target(name: "PulseMoodStore", dependencies: ["PulseMoodCore"]),
+        .executableTarget(name: "pulsemood-measure", dependencies: ["PulseMoodStore", "PulseMoodCore"]),
         .testTarget(name: "PulseMoodStoreTests", dependencies: ["PulseMoodStore", "PulseMoodCore"]),
     ]
 )
