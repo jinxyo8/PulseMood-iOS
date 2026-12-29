@@ -15,7 +15,8 @@ concurrency:
 jobs:
   measure:
     name: Measure reading
-    runs-on: macos-26
+    # An Intel Mac: free for public repositories too, and more often available than the arm64 ones.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
