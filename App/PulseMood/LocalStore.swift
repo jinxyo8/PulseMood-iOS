@@ -1,12 +1,16 @@
 import Foundation
 import PulseMoodCore
+import PulseMoodStore
 
 /// The saved audit on disk: encrypted while the phone is locked, never backed up.
-struct LocalStore: Sendable {
+struct LocalStore: ReportFile {
     private var folder: URL { URL.applicationSupportDirectory.appending(path: "Audit", directoryHint: .isDirectory) }
     private var file: URL { folder.appending(path: "current.snapshot.json") }
 
     func save(_ audit: SavedAudit) throws {
+        #if DEBUG && targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "failSaves") { throw CocoaError(.fileWriteUnknown) }
+        #endif
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var folder = folder
         var values = URLResourceValues()
@@ -23,5 +27,20 @@ struct LocalStore: Sendable {
 
     func deleteAll() throws {
         if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+    }
+
+    /// An empty file that says the user asked to delete everything. If the app stops halfway, the next
+    /// launch finishes the job before opening anything.
+    private var deletionMark: URL { URL.applicationSupportDirectory.appending(path: "deleting") }
+
+    var isDeleting: Bool { FileManager.default.fileExists(atPath: deletionMark.path) }
+
+    func markDeleting(_ on: Bool) throws {
+        if on {
+            try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+            try Data().write(to: deletionMark)
+        } else if isDeleting {
+            try FileManager.default.removeItem(at: deletionMark)
+        }
     }
 }

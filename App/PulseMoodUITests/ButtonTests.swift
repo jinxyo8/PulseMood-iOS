@@ -279,6 +279,32 @@ final class ButtonTests: XCTestCase {
         app.alerts.buttons["取消"].tap()
     }
 
+    /// The saved report can't be cleaned after a deletion: it is neither shown nor shared, until it can be.
+    func test9_UncleanedReportStaysHidden() {
+        launch(reads: "full")
+        read(keepingRecord: true)
+        XCTAssert(scrollTo("Last updated"), app.debugDescription)
+        for deletes in [["-fakeDeletes", "workouts"], []] {
+            app.terminate()
+            app.launchArguments = ["-fakeReads", "error", "-failSaves", "YES"] + deletes
+            app.launch()
+            app.tabBars.buttons["Feasibility"].tap()
+            XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 40), app.debugDescription)
+            XCTAssertFalse(app.buttons["Report in English"].exists || app.buttons["Preview calibration summary"].exists)
+            // A failed read must not bring it back either.
+            app.tabBars.buttons["Overview"].tap()
+            read()
+            app.tabBars.buttons["Feasibility"].tap()
+            XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5), app.debugDescription)
+        }
+        launch(reads: "error")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workouts' AND label CONTAINS 'No readable data'")).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+    }
+
     /// Made-up data only. The workflow puts these with the other pictures.
     private func keepPicture(_ name: String) {
         let picture = XCTAttachment(screenshot: app.screenshot())

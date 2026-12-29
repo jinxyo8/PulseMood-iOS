@@ -15,7 +15,7 @@ Baselines need to know what the app knew on a given day. Health only shows today
 3. **Small steps, all or nothing.** Each batch is saved in one transaction with the position it reached. After an interruption the app continues from there. Updates run when the app is opened, never in the background.
 4. **Kept until deleted.** Nothing expires. A deletion in Health removes the reading from the record and from the saved report. The record keeps a mark with the type, day, first-seen time and deletion time, without a value or identifier.
 5. **A full comparison every seven days, for each type.** Health keeps its deletion notices only for a while, so the record is also compared with the full list. Seven days is provisional. Nothing is removed until the whole list has been read, and only for the period the app is sure it can see.
-6. **Missing isn't deleted.** If nothing of a type can be read any more, or only its recent part, HealthKit doesn't say why. The records stay but are marked as not to be used, until they can be read again.
+6. **Missing isn't deleted.** If nothing of a type can be read any more, or only its recent part, HealthKit doesn't say why. The records stay but are marked as not to be used, until they can be read again. Looking back leaves them out and calls the answer incomplete.
 7. **Settings are noted too.** Changes of main watch, parameter version and time zone are added to a log with their dates.
 8. **SwiftData, in its own package.** `PulseMoodStore` keeps the files encrypted while the iPhone is locked and out of backups. The rules stay in `PulseMoodCore`, so they are tested on Linux.
 
@@ -23,6 +23,7 @@ Baselines need to know what the app knew on a given day. Health only shows today
 
 - Looking back is exact only from the day the record starts.
 - A deletion may reach the record up to a week late if Health has already dropped its notice, and later if PulseMood isn't opened.
-- If the app stops between cleaning the record and cleaning the report, a list of what is still to remove survives, and the report isn't shown before that is done.
-- After a deletion, the store is written afresh so that the old bytes don't stay in its files. This isn't a promise about the storage chip.
+- If the app stops between cleaning the record and cleaning the report, a list of what is still to remove survives. The report isn't shown before that is done, and sharing is off while a deletion is being applied. A file that was already shared, or a share menu that is already open, can't be called back.
+- On iOS 27, a build that can't find out how much history is shared doesn't compare the earliest part it can read. A deletion there may go unnoticed.
+- After a deletion, the store is written afresh so that the old bytes don't stay in its files. If that can't finish, the next update tries again. This isn't a promise about the storage chip.
 - Reports are still read directly from Health, so their results haven't changed.

@@ -23,7 +23,6 @@ public actor RecordStore: RecordStorage {
     /// Starts a record. Does nothing if there is one already.
     public func begin(at date: Date) throws {
         if try info() != nil { return }
-        var folder = folder
         #if os(iOS)
         // New files in the folder get its protection.
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
@@ -31,9 +30,6 @@ public actor RecordStore: RecordStorage {
         #else
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #endif
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
         let context = try context(creating: true)!
         let info = RecordInfo(startedAt: date)
         context.insert(InfoRow(startedAt: date, historyStart: info.historyStart))
@@ -124,13 +120,19 @@ public actor RecordStore: RecordStorage {
         return Set(try context.fetch(FetchDescriptor<PendingRow>()).map(\.id))
     }
 
-    /// Call once the saved report no longer holds these. Then takes the deleted bytes out of the files.
+    /// Call once the saved report no longer holds these.
     public func finishRemovals(_ ids: Set<UUID>) throws {
-        guard let context = try context(), let info = try infoRow(context) else { return }
+        guard !ids.isEmpty, let context = try context() else { return }
         for row in try context.fetch(FetchDescriptor<PendingRow>()) where ids.contains(row.id) { context.delete(row) }
         try save(context)
-        guard info.needsCleaning else { return }
-        try clean()
+    }
+
+    /// Takes deleted bytes out of the files. Does nothing if there are none, or if the list above isn't
+    /// empty yet. If it can't finish, it throws and the next call tries again.
+    public func cleanFiles() throws {
+        guard let context = try context(), let info = try infoRow(context), info.needsCleaning,
+              try context.fetchCount(FetchDescriptor<PendingRow>()) == 0 else { return }
+        try rewrite()
         info.needsCleaning = false
         try save(context)
     }
@@ -153,7 +155,8 @@ public actor RecordStore: RecordStorage {
 
     // MARK: Reading back
 
-    /// What the app knew at `time` about records that start in this period.
+    /// What the app knew at `time` about records that start in this period, for use in results.
+    /// Records that can't be read in Health any more are left out, and the answer is then incomplete.
     public func replay(_ metric: MetricType, asOf time: Date, from start: Date, to end: Date, zone: TimeZone) throws
         -> (records: [HealthRecord], status: SampleLedger.ReplayStatus) {
         guard let context = try context(), start < end else { return ([], .complete) }
@@ -163,6 +166,11 @@ public actor RecordStore: RecordStorage {
             sortBy: [SortDescriptor(\.start)]))
         let marks = try context.fetch(FetchDescriptor<MarkRow>(predicate: #Predicate { $0.metric == name })).compactMap(\.mark)
         let days = LocalDay(start, in: zone)...LocalDay(end.addingTimeInterval(-1), in: zone)
+        let state = try state(of: metric)
+        guard state.allows(start) else {
+            return (rows.compactMap { $0.entry?.record }.filter { state.allows($0.start) },
+                    .incomplete(reason: "incomplete_replay (not readable now)"))
+        }
         return (rows.compactMap { $0.entry?.record }, SampleLedger.status(asOf: time, days: days, tombstones: marks))
     }
 
@@ -172,9 +180,14 @@ public actor RecordStore: RecordStorage {
     private func context(creating: Bool = false) throws -> ModelContext? {
         if open == nil {
             guard creating || FileManager.default.fileExists(atPath: file.path) else { return nil }
-            open = try ModelContainer(for: Self.schema,
-                                      configurations: ModelConfiguration(schema: Self.schema, url: file, cloudKitDatabase: .none))
+            var values = URLResourceValues(), folder = folder
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+            let container = try ModelContainer(
+                for: Self.schema, configurations: ModelConfiguration(schema: Self.schema, url: file, cloudKitDatabase: .none))
+            // Only kept if the files are protected.
             try protect()
+            open = container
         }
         let context = ModelContext(open!)
         context.autosaveEnabled = false
@@ -218,15 +231,17 @@ public actor RecordStore: RecordStorage {
 
     /// A deleted row's bytes stay in the store and its log until something overwrites them. This writes
     /// the store afresh and empties the log. It isn't a promise about the storage chip itself.
-    private func clean() throws {
+    private func rewrite() throws {
         var db: OpaquePointer?
         defer { sqlite3_close(db) }
         var result = sqlite3_open_v2(file.path, &db, SQLITE_OPEN_READWRITE, nil)
-        if result == SQLITE_OK { result = sqlite3_busy_timeout(db, 5000) }
+        if result == SQLITE_OK { result = sqlite3_busy_timeout(db, 2000) }
         // In memory, so that no temporary copy lands outside the protected folder.
-        for command in ["PRAGMA temp_store = MEMORY", "VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"] where result == SQLITE_OK {
+        for command in ["PRAGMA temp_store = MEMORY", "VACUUM"] where result == SQLITE_OK {
             result = sqlite3_exec(db, command, nil, nil, nil)
         }
+        // Unlike the PRAGMA, this reports a log that couldn't be emptied because something still reads it.
+        if result == SQLITE_OK { result = sqlite3_wal_checkpoint_v2(db, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil) }
         guard result == SQLITE_OK else { throw StoreError.notCleaned(result) }
         try protect()
     }

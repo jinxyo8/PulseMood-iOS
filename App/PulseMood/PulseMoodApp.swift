@@ -24,10 +24,10 @@ struct PulseMoodApp: App {
             }
             .environment(model)
             .task { await start() }
-            .onChange(of: scenePhase) { _, phase in
+            .onChange(of: scenePhase, initial: true) { _, phase in
                 switch phase {
-                case .active: Task { await model.updateRecord() }
-                case .background: model.pauseRecordUpdate()
+                case .active: Task { await model.resume() }
+                case .background: model.pause()
                 default: break
                 }
             }

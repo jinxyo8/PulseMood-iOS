@@ -47,11 +47,13 @@ struct FeasibilityView: View {
             } footer: {
                 Text("Reports include dates, device names and average HRV, but no individual readings. The calibration summary below shares less. Nothing leaves this iPhone until you share it.")
             }
+            .disabled(model.isSharingPaused)
             Section {
                 Button("Preview calibration summary") { model.previewingCalibration = true }
             } footer: {
                 Text("A smaller summary for setting up the next version. It has no health readings, dates or device names.")
             }
+            .disabled(model.isSharingPaused)
         }
         .sheet(isPresented: $model.previewingCalibration) {
             if let calibration = model.calibration { CalibrationView(calibration: calibration) }

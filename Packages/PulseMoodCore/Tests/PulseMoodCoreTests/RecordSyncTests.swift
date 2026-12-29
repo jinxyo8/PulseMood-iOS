@@ -4,7 +4,7 @@ import Testing
 
 /// A stand-in for HealthKit with a change log, access limits and faults.
 actor FakeHealth: ChangeSource {
-    enum Change { case add(HealthRecord), delete(UUID) }
+    enum Change { case add(HealthRecord), delete(UUID, MetricType) }
     struct Broken: Error {}
 
     private(set) var log: [Change] = []
@@ -21,9 +21,9 @@ actor FakeHealth: ChangeSource {
     }
     /// `silently` stands for a deletion notice that Health has already thrown away.
     func delete(_ id: UUID, silently: Bool = false) {
-        present[id] = nil
+        guard let metric = present.removeValue(forKey: id)?.metric else { return }
         log.removeAll { if case .add(let r) = $0 { r.id == id && silently } else { false } }
-        if !silently { log.append(.delete(id)) }
+        if !silently { log.append(.delete(id, metric)) }
     }
     func hide(_ metrics: Set<MetricType>) { hidden = metrics }
     func limit(_ limits: [MetricType: Date]?) { self.limits = limits }
@@ -53,7 +53,7 @@ actor FakeHealth: ChangeSource {
         while i < log.count, inserted.count + deleted.count < limit {
             switch log[i] {
             case .add(let r): if r.metric == metric, r.start >= start, visible(r), present[r.id] != nil { inserted.append(r) }
-            case .delete(let id): if !hidden.contains(metric) { deleted.insert(id) }
+            case .delete(let id, let type): if type == metric, !hidden.contains(metric) { deleted.insert(id) }
             }
             i += 1
         }
@@ -339,6 +339,43 @@ actor MemoryStorage: RecordStorage {
         await health.whenAsked(nil)
         try await sync(1)
         #expect(await storage.ledger.entries.isEmpty, "Nothing is recorded until the user agrees again")
+    }
+
+    /// The app went to the background while Health was still answering: the answer isn't stored.
+    @Test func anAnswerAfterCancellingIsNotStored() async throws {
+        let a = reading(55, daysAgo: 1)
+        await health.add([a])
+        let (health, storage) = (health, storage)
+        await health.whenAsked { withUnsafeCurrentTask { $0?.cancel() } }
+        let task = Task {
+            var s = RecordSync(source: health, storage: storage)
+            s.now = { Self.start }
+            try await s.run()
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(await storage.commits == 0)
+        #expect(await storage.states.isEmpty)
+        #expect(await storage.info()?.lastSync == nil)
+        await health.whenAsked(nil)
+        try await sync()
+        #expect(await ids() == [a.id])
+    }
+
+    /// Whoever shows results made from a reading hears of its deletion before it is stored.
+    @Test func deletionsAreAnnouncedFirst() async throws {
+        let a = reading(55, daysAgo: 1)
+        await health.add([a])
+        try await sync()
+        await health.delete(a.id)
+        let storage = storage
+        try await confirmation { announced in
+            try await RecordSync(source: health, storage: storage).run(willDelete: { ids in
+                #expect(ids == [a.id])
+                #expect(await storage.ledger.entries[a.id] != nil)
+                announced()
+            })
+        }
+        #expect(await storage.ledger.entries.isEmpty)
     }
 
     @Test func aGapCountsOnlyIfTheReadingWasKnown() {

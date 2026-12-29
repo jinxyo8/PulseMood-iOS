@@ -75,6 +75,8 @@ Start with a saved report from the version before, if you can.
 | R6 | Delete that entry in Health and reopen PulseMood without reading | The number goes back by itself |
 | R7 | Tap **Delete saved data**, read and keep a record again, and lock the iPhone during the first update. Unlock after 30 seconds and reopen the app | It continues and ends with "Last updated". No crash |
 | R8 | Turn off one type in the Health permissions and reopen PulseMood | The record says that this type can't be read now. Turn it on again and reopen: the note goes away |
+| R9 | Repeat R5 and R6. While the record updates after the deletion, look at the share buttons in Feasibility | They are off or the report is already without the entry. This may be too quick to see. If so, note "too quick" |
+| R10 | Tap **Delete saved data**, then close the app fully and reopen it, twice | No report, no "On-device record", and no update starts by itself |
 
 ## No network use
 

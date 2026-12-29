@@ -101,6 +101,7 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
     var batchSize = 2000
     var now: @Sendable () -> Date = { .now }
     var zone: @Sendable () -> TimeZone = { .current }
+    private var willDelete: @Sendable (Set<UUID>) async -> Void = { _ in }
 
     public init(source: Source, storage: Storage) {
         self.source = source
@@ -108,7 +109,16 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
     }
 
     /// One type that can't be read doesn't stop the others. The first error is thrown at the end.
-    public func run(progress: @Sendable (MetricType) async -> Void = { _ in }) async throws {
+    /// `willDelete` runs before a deletion is stored, so nothing made from those readings is shared meanwhile.
+    /// Cancelling stops it before the next save, also when an answer from Health arrives afterwards.
+    public func run(progress: @Sendable (MetricType) async -> Void = { _ in },
+                    willDelete: @escaping @Sendable (Set<UUID>) async -> Void = { _ in }) async throws {
+        var step = self
+        step.willDelete = willDelete
+        try await step.updateAll(progress)
+    }
+
+    private func updateAll(_ progress: @Sendable (MetricType) async -> Void) async throws {
         // Taken first: a deletion after this point makes every commit below fail.
         let session = await storage.session()
         guard let info = try await storage.info() else { return }
@@ -128,6 +138,7 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
             }
         }
         if let failure { throw failure }
+        try Task.checkCancellation()
         try await storage.finishSync(at: now(), session: session)
     }
 
@@ -171,7 +182,17 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
     }
 
     private func save(_ state: RecordState, _ session: UUID) async throws {
-        try await storage.commit(RecordCommit(state: state), observedAt: now(), zone: zone(), session: session)
+        try await store(RecordCommit(state: state), session)
+    }
+
+    /// Every write goes through here.
+    private func store(_ commit: RecordCommit, _ session: UUID) async throws {
+        try Task.checkCancellation()
+        if !commit.deleted.isEmpty {
+            await willDelete(commit.deleted)
+            try Task.checkCancellation()
+        }
+        try await storage.commit(commit, observedAt: now(), zone: zone(), session: session)
     }
 
     /// Stores batch after batch, each together with the position it reached.
@@ -188,8 +209,7 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
             let moved = batch.anchor != state.anchor
             guard moved || !batch.isEmpty else { return }
             state.anchor = batch.anchor
-            try await storage.commit(RecordCommit(state: state, inserted: batch.inserted, deleted: batch.deleted),
-                                     observedAt: now(), zone: zone(), session: session)
+            try await store(RecordCommit(state: state, inserted: batch.inserted, deleted: batch.deleted), session)
             if batch.isEmpty || !moved { return }
         }
     }
@@ -217,7 +237,7 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
         guard listed > 0, try await source.hasAny(metric, from: info.historyStart),
               try await source.readableFrom()?[metric] == readable?[metric] else { return }
         state.lastFullCheck = now()
-        try await storage.commit(RecordCommit(state: state, deleted: missing), observedAt: now(), zone: zone(), session: session)
+        try await store(RecordCommit(state: state, deleted: missing), session)
     }
 }
 
