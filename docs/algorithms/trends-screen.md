@@ -44,7 +44,7 @@ The words compare a value with the 30 calendar days before it, never with the da
 
 ## Today's data, or known that day
 
-The chart is made from the data as it is today. A single day can also show **what was known that day**: only what PulseMood had read by the end of that day, on the clock of where the iPhone is now. For today, that is until now.
+The chart is made from the data as it is today. A single day can also show **what was known that day**: only what PulseMood had read by the end of that day, on that day's clock. If its time zone isn't certain, the clock of the iPhone now is used. For today, that is until now.
 
 This works only if the record existed and its first import was complete by then. Otherwise the page says so. If something the day may depend on was deleted since, or can't be read now, a warning says that the result may have been different.
 
