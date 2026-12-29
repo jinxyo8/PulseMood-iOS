@@ -17,6 +17,9 @@ Baselines need to know what the app knew on a given day. Health only shows today
 5. **A full comparison every seven days, for each type.** Health keeps its deletion notices only for a while, so the record is also compared with the full list. Seven days is provisional. Nothing is removed until the whole list has been read, and only for the period the app is sure it can see.
 6. **Missing isn't deleted.** If nothing of a type can be read any more, or only its recent part, HealthKit doesn't say why. The records stay but are marked as not to be used, until they can be read again. Looking back leaves them out and calls the answer incomplete.
 7. **Settings are noted too.** Changes of main watch, parameter version and time zone are added to a log with their dates.
+   - The main watch has two notes: the one the user asked for, or "automatic", and the one really in use. They differ when the chosen watch has no data.
+   - A choice counts from the moment it is made and never changes earlier days. It stays until the user picks another watch or goes back to automatic.
+   - The time zone is saved in the same step that starts the record.
 8. **SwiftData, in its own package.** `PulseMoodStore` keeps the files encrypted while the iPhone is locked and out of backups. The rules stay in `PulseMoodCore`, so they are tested on Linux.
 
 ## Consequences
@@ -27,4 +30,6 @@ Baselines need to know what the app knew on a given day. Health only shows today
 - **Delete saved data** first leaves a mark on disk. Until both the record and the report are gone, nothing is shown, shared, read or recorded. Opening the app, reading, or tapping it again tries once more.
 - On iOS 27, a build that can't find out how much history is shared doesn't compare the earliest part it can read. A deletion there may go unnoticed.
 - After a deletion, the store is written afresh so that the old bytes don't stay in its files. If that can't finish, the next update tries again. This isn't a promise about the storage chip.
+- Records started before the last two points of 7 existed don't say who chose the watch, so it counts as automatic. Their time zone was noted a little later, so it is marked as uncertain and never replaced by the iPhone's zone of today.
+- Two watches of the same model can look the same to the app, because Health gives only the model. It doesn't use anything more identifying.
 - Reports are still read directly from Health, so their results haven't changed.

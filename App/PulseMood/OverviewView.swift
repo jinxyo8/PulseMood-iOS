@@ -47,15 +47,7 @@ struct OverviewView: View {
                     } header: {
                         ExplainedHeader("Data, \(report.firstDay) to \(report.lastDay)", .readingResults)
                     }
-                    Section {
-                        ForEach(report.sources, id: \.self) { source in
-                            SourceRow(source: source) { Task { await model.chooseMainWatch(source) } }
-                        }
-                    } header: {
-                        ExplainedHeader("Devices", .devices)
-                    } footer: {
-                        Text("When devices overlap, the main watch wins. Tap another watch to use it instead.")
-                    }
+                    DevicesSection(report: report)
                     if report.deviceEvents.contains(where: \.needsComparabilityReview) {
                         Section {
                             ForEach(report.deviceEvents.filter(\.needsComparabilityReview), id: \.self) {
@@ -84,6 +76,42 @@ struct OverviewView: View {
             } message: {
                 Text("This removes the report and the record, and stops recording. The originals stay in the Health app.")
             }
+        }
+    }
+}
+
+private struct DevicesSection: View {
+    @Environment(AuditModel.self) private var model
+    let report: AuditReport
+
+    var body: some View {
+        Section {
+            if let missing = report.chosenWatchWithoutData {
+                Label {
+                    if let used = report.mainWatch {
+                        Text("Your main watch, \(missing), has no data in this period. \(used.deviceModel) is used instead.")
+                    } else {
+                        Text("Your main watch, \(missing), has no data in this period.")
+                    }
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+            }
+            Group {
+                ForEach(report.sources, id: \.self) { source in
+                    SourceRow(source: source, isChosen: report.parameters.primaryWatchKey == source.key) {
+                        Task { await model.chooseMainWatch(.chosen(source.key)) }
+                    }
+                }
+                if report.isMainWatchChosen {
+                    Button("Choose the main watch automatically") { Task { await model.chooseMainWatch(.automatic) } }
+                }
+            }
+            .disabled(model.isWorking)
+        } header: {
+            ExplainedHeader("Devices", .devices)
+        } footer: {
+            Text("When devices overlap, the main watch wins. Unless you tap one, it is the watch used last.")
         }
     }
 }
@@ -144,22 +172,25 @@ private struct AvailabilityRow: View {
 
 private struct SourceRow: View {
     let source: SourceSummary
+    let isChosen: Bool
     let select: () -> Void
 
     var body: some View {
-        let isWatch = source.deviceModel.hasPrefix("Watch") && source.bundleId.hasPrefix("com.apple.")
         Button(action: select) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(source.deviceModel.isEmpty ? source.bundleId : source.deviceModel)
                     Spacer()
-                    if source.isPrimaryWatch { Text("Main watch").font(.footnote).foregroundStyle(.tint) }
+                    if source.isPrimaryWatch {
+                        (isChosen ? Text("Main watch, chosen by you") : Text("Main watch, automatic"))
+                            .font(.footnote).foregroundStyle(.tint)
+                    }
                 }
                 Text("\(source.sampleCount.formatted()) records, \(source.firstDay) to \(source.lastDay)")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.plain)
-        .disabled(!isWatch || source.isPrimaryWatch)
+        .disabled(!source.isAppleWatchHardware || isChosen)
     }
 }

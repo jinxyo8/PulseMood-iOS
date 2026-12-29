@@ -333,6 +333,50 @@ final class ButtonTests: XCTestCase {
         XCTAssertFalse(text(containing: "Last report").exists)
     }
 
+    /// A chosen main watch survives a restart, is named when it has no data, and can be set back to automatic.
+    func test11_MainWatch() {
+        launch(reads: "twoWatches")
+        read(keepingRecord: true)
+        expectWatch("Watch7,5", "Main watch, automatic")
+        tapRow("Watch6,1")
+        expectWatch("Watch6,1", "Main watch, chosen by you")
+        sleep(1)
+
+        launch(reads: "full")
+        expectWatch("Watch6,1", "Main watch, chosen by you")
+        // The new report has nothing from it. The choice stays, and another watch steps in.
+        read()
+        XCTAssert(scrollTo("Your main watch, Watch6,1, has no data in this period. Watch7,5 is used instead."), app.debugDescription)
+        expectWatch("Watch7,5", "Main watch, automatic")
+        keepPicture("main-watch")
+
+        launch(reads: "error", language: "zh-Hans")
+        XCTAssert(scrollTo("你选的主手表 Watch6,1 在这段时间内没有数据，已改用 Watch7,5。"), app.debugDescription)
+        XCTAssert(scrollTo("自动选择主手表"), app.debugDescription)
+        expectNoEnglish(on: "devices")
+        keepPicture("main-watch-zh")
+
+        launch(reads: "twoWatches")
+        read()
+        expectWatch("Watch6,1", "Main watch, chosen by you")
+        tapRow("Choose the main watch automatically")
+        expectWatch("Watch7,5", "Main watch, automatic")
+        sleep(1)
+        launch(reads: "error")
+        expectWatch("Watch7,5", "Main watch, automatic")
+        XCTAssertFalse(app.buttons["Choose the main watch automatically"].exists)
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+    }
+
+    private func expectWatch(_ model: String, _ state: String) {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", model, state)).firstMatch
+        _ = row.waitForExistence(timeout: 10)
+        for _ in 0..<8 where !row.exists { app.swipeUp() }
+        XCTAssert(row.exists, "\(model) isn't \(state). " + app.debugDescription)
+    }
+
     private func expectUnfinishedDeletion() {
         app.tabBars.buttons["Feasibility"].tap()
         XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 20), app.debugDescription)

@@ -20,8 +20,8 @@ public actor RecordStore: RecordStorage {
 
     // MARK: Starting and deleting
 
-    /// Starts a record. Does nothing if there is one already.
-    public func begin(at date: Date) throws {
+    /// Starts a record and notes the time zone with it. Does nothing if there is one already.
+    public func begin(at date: Date, zone: TimeZone) throws {
         if try info() != nil { return }
         #if os(iOS)
         // New files in the folder get its protection.
@@ -33,6 +33,7 @@ public actor RecordStore: RecordStorage {
         let context = try context(creating: true)!
         let info = RecordInfo(startedAt: date)
         context.insert(InfoRow(startedAt: date, historyStart: info.historyStart))
+        context.insert(SettingRow(SettingChange(name: .timeZone, value: zone.identifier, date: date)))
         try save(context)
     }
 

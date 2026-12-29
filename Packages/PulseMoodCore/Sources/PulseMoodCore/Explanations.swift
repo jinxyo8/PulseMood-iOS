@@ -315,8 +315,8 @@ private struct Writer {
                 what: t("Every device or app that added data. When two recorded the same moment, PulseMood uses the main watch so nothing is counted twice.",
                         "所有提供过数据的设备或应用。如果两个来源记录了同一时刻，PulseMood 会采用主手表的数据，避免重复计算。"),
                 yours: t("Your data came from \(r.sources.count) sources.", "你的数据来自 \(r.sources.count) 个来源。"),
-                tips: [t("Check that \"Main watch\" is on the watch you wear most. If it isn't, tap the right one.",
-                         "确认“主手表”标在你最常戴的手表上。如果不是，点一下正确的那块。")],
+                tips: [t("Check that \"Main watch\" is on the watch you wear most. If it isn't, tap the right one. PulseMood remembers your choice if you keep a record.",
+                         "确认“主手表”标在你最常戴的手表上。如果不是，点一下正确的那块。如果保存了记录，PulseMood 会记住你的选择。")],
                 limit: t("Codes such as \"Watch7,5\" are Apple's internal model names, not a rating.", "“Watch7,5”这类代码是 Apple 的内部型号，不是评分。"))
 
         case .watchChanges:

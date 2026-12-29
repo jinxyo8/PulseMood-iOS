@@ -50,7 +50,8 @@ Note only pass or fail.
 | C8 | Turn off Heart Rate for PulseMood in the Health permissions, then read again | The report says that heart rate is no longer readable, lowers results that need it, and doesn't guess why |
 | C9 | Turn off every type, then read again | The last report stays and is marked as old, also after reopening the app |
 | C10 | Allow everything again and read again | The old and missing notices go away |
-| C11 | If two watches are listed, tap the other one | It becomes the main watch and the results update |
+| C11 | If two watches are listed, tap the other one | It becomes the main watch, "chosen by you", and the results update |
+| C12 | With an on-device record, close the app fully and reopen it. Then tap **Choose the main watch automatically** | The choice is still there. Then the label says "automatic" |
 
 ## Calibration summary
 

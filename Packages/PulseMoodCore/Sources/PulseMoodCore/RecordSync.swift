@@ -251,7 +251,13 @@ extension RecordState {
 
 /// A setting that changes results, noted with the time it took effect. Notes are only ever added.
 public struct SettingChange: Codable, Hashable, Sendable {
-    public enum Name: String, Codable, CaseIterable, Sendable { case mainWatch, parameterVersion, timeZone }
+    public enum Name: String, Codable, CaseIterable, Sendable {
+        /// The watch results really used.
+        case mainWatch
+        /// What the user asked for, as `WatchChoice.note`. No note means automatic.
+        case mainWatchChoice
+        case parameterVersion, timeZone
+    }
     public var name: Name
     public var value: String
     public var date: Date
@@ -272,5 +278,41 @@ public struct SettingChange: Codable, Hashable, Sendable {
 
     public static func value(of name: Name, asOf date: Date, in log: [SettingChange]) -> String? {
         log.last { $0.name == name && $0.date <= date }?.value
+    }
+}
+
+/// Who picks the main watch. Kept apart from the watch in use, which differs when the chosen one has no data.
+public enum WatchChoice: Hashable, Sendable {
+    case automatic
+    /// Key of a source. Two watches of the same model can share one.
+    case chosen(String)
+
+    private static let automaticNote = "automatic"
+
+    /// Notes from before this was recorded don't say who chose, so they count as automatic.
+    public init(note: String?) {
+        self = note.flatMap { $0 == Self.automaticNote ? nil : .chosen($0) } ?? .automatic
+    }
+
+    /// The choice in force at `date`. A later one never reaches back.
+    public init(asOf date: Date, in log: [SettingChange]) {
+        self.init(note: SettingChange.value(of: .mainWatchChoice, asOf: date, in: log))
+    }
+
+    public var note: String { key ?? Self.automaticNote }
+    public var key: String? { if case .chosen(let key) = self { key } else { nil } }
+}
+
+/// The time zone when the record started, for readings that come without one.
+public struct StartingZone: Hashable, Sendable {
+    public var identifier: String
+    /// False if it was noted later than that, as in records made before it was saved at the start.
+    public var isCertain: Bool
+
+    /// Never the iPhone's zone of today. Without any note it is UTC, marked as uncertain.
+    public init(startedAt: Date, log: [SettingChange]) {
+        let first = log.first { $0.name == .timeZone }
+        identifier = first?.value ?? "UTC"
+        isCertain = first.map { $0.date <= startedAt } ?? false
     }
 }
