@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: one value per night or day (`DailyValues`) and its baselines (`Baselines`) are calculated, but not shown yet. Gradual change, quality and confidence are planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), their quality and confidence (`Assessments`), and notes on gradual change (`GradualChanges`) are calculated, but not shown yet.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 
@@ -121,23 +121,60 @@ The test: cut the history at day D and calculate, then add later data and calcul
 
 ## Gradual change
 
-The last 30 days are compared with the 60 days before them. A note appears when the medians differ by at least 0.75 of the earlier spread on 14 nights within 21 days.
+The last 30 days are compared with the 60 days before them. A note appears when the medians differ by at least 0.9 of the earlier spread on 14 nights within 21 days.
 
 - Rises and falls are counted separately. A valid night below the limit resets the count.
-- Up to three missing nights in a row pause the count, and the fourth resets it.
-- One change gives one note.
-- The 14 nights share most of their data. They show that a change lasts, and aren't 14 separate confirmations.
+- Up to three missing nights in a row pause the count, and the fourth resets it. A change that was already noted stays noted.
+- One change normally gives one note. If a night dips below the limit, the same change can be noted again.
+- Regularity gets no notes. Its neighbouring values share 13 of their 14 nights.
+- The 14 nights share most of their data. They aren't 14 separate confirmations, and three unusual weeks can also give a note.
 
-This rule is an experiment. Its false notes and missed changes will be measured in simulations, published with the code that implements it. Wording stays neutral, such as "lower than in the two months before", never "worse". If the watch or its system changed between the two periods, the note says that this may explain it.
+The limit was chosen in [simulations](gradual-change.md), which also show what the rule misses and where it is wrong. It hasn't been checked on real data. Wording stays neutral, such as "lower than in the two months before", never "worse". If more than one watch made the values, or it isn't sure that the main one did, the note says that this may explain it. A new watchOS version isn't noticed.
 
 ## Quality and confidence
 
-Two separate results, never merged into one number, each High, Medium, Low or Unknown with reasons:
+Two separate results, never merged and never a number. They don't affect each other.
 
-- **Data quality:** enough readings, sleep stages, main watch, no missing types.
-- **Confidence:** maturity, valid values in the window, changes of watch or time zone, usable spread.
+- **Data quality:** is the value of this day reliable?
+- **Confidence:** is its comparison with the last 30 days reliable? Regularity has no comparison, so it is about the median of those days.
 
-Planned reason codes, besides those above and in the [data audit](data-audit.md): `device_change`, `time_zone_change`.
+Each starts at High, and the most serious reason decides the level. All reasons are kept, the most serious first. Without a value or a comparison, the level is Unknown, with the codes above.
+
+### Data quality
+
+| Code | Low | Medium |
+| --- | --- | --- |
+| `incomplete_replay` | Always | |
+| `few_hrv_readings` | 1 or 2 | 3 or 4 |
+| `few_sleeping_hr_readings` | Under 10 | 10 to 29 |
+| `limited_sleeping_hr_coverage` | Readings in 1 of 4 equal parts of the time in sleep stages | In 2 of 4 |
+| `many_hrv_exclusions` | | More HRV readings left out than used |
+| `no_sleep_stages` | | Overnight HRV or sleep duration from a night without stages |
+| `limited_regular_nights` | | 10 to 12 of 14 nights |
+| `watch_fallback` | | The chosen watch had no data |
+| `watch_ambiguous` | | Sources disagree about the end of the night, which changes the main watch |
+| `source_uncertain` | | None of the readings used came from the main watch, or there is none |
+| `time_zone_uncertain` | | The time zone is a guess |
+
+For regularity, the nights it is made of are judged together: stages and watches count if a third or more of them have the weakness.
+
+### Confidence
+
+| Code | Low | Medium |
+| --- | --- | --- |
+| `device_change` | Another watch in the 30 days, and fewer than 14 values made by today's | Another watch, and 14 or more made by today's |
+| `incomplete_reference` | A third or more of the values are incomplete or gone | Fewer |
+| `early_baseline` | | Maturity is only L2: fewer than 30 values in the last 90 days, in a new or an old record |
+| `limited_reference` | | 14 to 20 values in the 30 days |
+| `iqr_fallback` | | The spread comes from the middle half of the values |
+| `time_zone_change` | | A step of two hours or more between one value and the next, or to today |
+| `watch_ambiguous`, `time_zone_uncertain` | | A third or more of the values |
+| `source_uncertain` | | Today's value, or a third or more of the others, didn't come from the main watch |
+
+- A watch counts only if it made the readings. Being the main one isn't enough. A history without any watch is uncertain, but not a change.
+- Time zones are compared by their distance from UTC when each value was made. A new name or a one-hour clock change doesn't count. Missing days don't hide a step, and uncertain zones are left out of it.
+- The share of incomplete values is taken from the values used and those that are gone. For what was known that day, the ones left out count as well.
+- For regularity, watches and time zones are those of the nights that really made the values in the median, each counted once. The newest of them takes the place of today.
 
 ## Looking back
 

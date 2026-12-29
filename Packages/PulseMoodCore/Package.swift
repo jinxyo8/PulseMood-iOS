@@ -11,6 +11,8 @@ let package = Package(
     targets: [
         .target(name: "PulseMoodCore"),
         .executableTarget(name: "pulsemood-audit", dependencies: ["PulseMoodCore"]),
+        // How often the notes on gradual change are wrong or missing, on made-up numbers. Not part of the app.
+        .executableTarget(name: "pulsemood-simulation", dependencies: ["PulseMoodCore"]),
         .testTarget(name: "PulseMoodCoreTests", dependencies: ["PulseMoodCore"]),
     ]
 )

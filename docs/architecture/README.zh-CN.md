@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | `PulseMoodCore` | Foundation | 数据类型、清洗、统计、审计、校准摘要、报告和说明 |
 | `pulsemood-audit` | `PulseMoodCore` | 命令行工具，用虚构数据或快照文件生成报告 |
+| `pulsemood-simulation` | `PulseMoodCore` | 命令行工具，用虚构历史测试渐进变化规则（[结果](../algorithms/gradual-change.zh-CN.md)） |
 | `PulseMoodIngestion` | HealthKit、`PulseMoodCore` | 把健康数据转换为快照 |
 | `PulseMoodStore` | SwiftData、`PulseMoodCore` | 保存设备上的记录 |
 | `PulseMood` | SwiftUI、Charts、以上软件包 | iPhone 应用 |
@@ -42,7 +43,7 @@
 3. **比对。** 每七天查找一次“健康”中已不存在的记录。
 4. **清理报告。** 已删除的数据也会从保存的报告中移除，之后才会再次显示报告。
 
-`DailyValues` 用记录计算每晚或每天的一个值，或说明没有数值的原因（[规则](../algorithms/baselines-and-trends.zh-CN.md)）。它只读取一次记录，并按顺序逐日计算。随后 `Baselines` 给出每种信号在某一天之前的通常水平，以及当天与之相比如何。应用目前还不显示这两者。
+`DailyValues` 用记录计算每晚或每天的一个值，或说明没有数值的原因（[规则](../algorithms/baselines-and-trends.zh-CN.md)）。它只读取一次记录，并按顺序逐日计算。随后 `Baselines` 给出每种信号在某一天之前的通常水平，以及当天与之相比如何。`Assessments` 评定该值和比较的可靠程度，并给出原因。`GradualChanges` 提示最近一个月比之前两个月偏高或偏低的信号。应用目前还不显示这些内容。
 
 核心只通过两个协议接触“健康”和存储，因此测试可以在没有 Mac 的情况下，让同步在每一步中断。原因见 [ADR-0004](../decisions/ADR-0004-on-device-record.zh-CN.md)。
 

@@ -40,7 +40,7 @@ Keep each pull request to one thing that can be reviewed alone. The owner decide
 | App result | `macos-26` | Button tests and storage tests. App code, package sources, the project or its workflow changed |
 | Build with Xcode 27 | `xcode-27` | The same. Not required, because these machines are often all taken |
 
-The first two start on every pull request and pass quickly when their part didn't change. The button tests use Xcode 26 and iOS 26 for now, because of [a problem with GitHub's Xcode 27 machines](https://github.com/actions/runner-images/issues/15553). If GitHub has no Mac free, run the job again later. New rules need a test, including one on each side of any threshold. What needs a real iPhone is listed in the [iPhone checklist](docs/testing/iphone-checklist.md).
+The first two start on every pull request and pass quickly when their part didn't change. The button tests use Xcode 26 and iOS 26 for now, because of [a problem with GitHub's Xcode 27 machines](https://github.com/actions/runner-images/issues/15553). If GitHub has no Mac free, run the job again later. New rules need a test, including one on each side of any threshold. To see what a change does to the speed and memory of reading the on-device record, start the workflow "Measure reading" on your branch by hand. What needs a real iPhone is listed in the [iPhone checklist](docs/testing/iphone-checklist.md).
 
 ## Changing a method
 

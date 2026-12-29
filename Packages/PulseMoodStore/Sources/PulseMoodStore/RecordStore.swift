@@ -190,9 +190,20 @@ public actor RecordStore: RecordStorage {
         guard let context = try context(), let info = try info() else { return nil }
         let metrics = Set(Signal.allCases.flatMap(\.inputs)).sorted { $0.rawValue < $1.rawValue }
         var entries: [SampleLedger.Entry] = []
+        // Going through the rows in parts takes about a third less time than fetching them all at once.
+        // Measured with pulsemood-measure on a made-up year.
+        var sources: [SampleSource: SampleSource] = [:]
         for name in metrics.map(\.rawValue) {
-            entries += try context.fetch(FetchDescriptor<RecordRow>(predicate: #Predicate { $0.metric == name }))
-                .compactMap(\.entry)
+            let rows = FetchDescriptor<RecordRow>(predicate: #Predicate { $0.metric == name })
+            // A context of its own, so that the rows of one type are let go before the next.
+            try self.context()?.enumerate(rows, batchSize: 2000) { row in
+                guard var entry = row.entry else { return }
+                // Thousands of readings share a source. One copy of its text is enough.
+                let source = entry.record.source
+                entry.record.source = sources[source] ?? source
+                if sources[source] == nil { sources[source] = source }
+                entries.append(entry)
+            }
         }
         let states = try Dictionary(uniqueKeysWithValues: self.states().map { ($0.metric, $0) })
         return RecordHistory(info: info, entries: entries,
