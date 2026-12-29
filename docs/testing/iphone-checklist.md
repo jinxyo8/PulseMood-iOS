@@ -61,6 +61,21 @@ Note only pass or fail.
 | S3 | Turn on "Include night-to-night HRV variation", then off again | Its lines appear, labelled as coming from health data, then go away |
 | S4 | Open the share menu and cancel | Nothing is sent |
 
+## On-device record
+
+Start with a saved report from the version before, if you can.
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| R1 | Install over the older version and open it | The old report is there. Overview shows no "On-device record" |
+| R2 | Tap **Read again** and choose **Only read this report** | A new report, and still no record |
+| R3 | Tap **Read again** and choose **Read and keep a record**. Note how long it takes | "Recording since" shows today, then "Last updated" appears |
+| R4 | Close the app fully and reopen it | The update is clearly faster than the first |
+| R5 | In Health, add a water entry dated yesterday. In PulseMood, tap **Read again** and note the number of days on the Dietary Water row | It is one higher than before, if yesterday had no water |
+| R6 | Delete that entry in Health and reopen PulseMood without reading | The number goes back by itself |
+| R7 | Tap **Delete saved data**, read and keep a record again, and lock the iPhone during the first update. Unlock after 30 seconds and reopen the app | It continues and ends with "Last updated". No crash |
+| R8 | Turn off one type in the Health permissions and reopen PulseMood | The record says that this type can't be read now. Turn it on again and reopen: the note goes away |
+
 ## No network use
 
 | ID | Do this | Expected |
@@ -74,7 +89,7 @@ Note only pass or fail.
 | ID | Do this | Expected |
 | --- | --- | --- |
 | E1 | Tap **Delete saved data** and cancel | Nothing changes |
-| E2 | Tap it again and confirm | All results are gone |
+| E2 | Tap it again and confirm | All results and the on-device record are gone |
 | E3 | Reopen the app, and check Health | PulseMood is still empty, and nothing in Health has changed |
 
 Delete the files you saved during the test.

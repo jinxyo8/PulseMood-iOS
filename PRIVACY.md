@@ -12,11 +12,21 @@ This describes what the app in this repository does. A changed copy may behave d
 
 ## What is read
 
-The Health types you allow, for the last 90, 180 or 365 days: HRV, heart rate, resting heart rate, sleep, workouts, sleeping wrist temperature, respiratory rate, steps, caffeine, water and mindful sessions. You can change this at any time in Settings > Privacy & Security > Health > PulseMood.
+The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days for the on-device record: HRV, heart rate, resting heart rate, sleep, workouts, sleeping wrist temperature, respiratory rate, steps, caffeine, water and mindful sessions. You can change this at any time in Settings > Privacy & Security > Health > PulseMood.
 
 ## What is kept
 
-One copy of the last good read, so the report is there when you reopen the app. The file is encrypted while the iPhone is locked and is left out of backups. **Delete saved data** on the Overview tab removes it. The originals stay in the Health app.
+**The last report.** One copy of the last good read, so the report is there when you reopen the app.
+
+**The on-device record, only if you agree to it.** Before your first read, the app asks whether to keep one. You can also read a report without it. If you agree:
+
+- It saves up to 365 days of the types you allow: each reading with its value, times, time zone and device, and when PulseMood first saw it. It also notes changes of your main watch, time zone and calculation version.
+- Each time you open the app, it adds what is new and removes what you deleted in Health, also from the saved report. For a deleted reading, a mark stays with its type, day, first-seen time and deletion time, without the value.
+- Health keeps deletion notices only for a while, so the app also compares the full list about once a week. A deletion can therefore take that long to follow, or longer if you don't open PulseMood.
+- If a type can't be read any more, its earlier records stay but aren't used. The app can't tell whether you turned off access.
+- Nothing is recorded in the background, and nothing expires. The record stays until you delete it.
+
+The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** on the Overview tab removes the report and the record and stops recording. The originals stay in the Health app.
 
 ## What you can share
 

@@ -2,7 +2,7 @@
 
 [简体中文](ADR-0003-platform-free-core.zh-CN.md)
 
-- **Status:** accepted, December 2026. The core is in the app. The deletion rules are tested, but the storage that will use them isn't built yet.
+- **Status:** accepted, December 2026. In the app. The storage is described in [ADR-0004](ADR-0004-on-device-record.md).
 
 ## Context
 

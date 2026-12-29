@@ -12,12 +12,14 @@ The history of this repository starts with the version below. Earlier developmen
 - Explanations for every row and section, in both languages.
 - The app's language can be chosen in the iPhone's Settings.
 - Calibration summary: a preview of how often data is recorded, with counts in groups of five. Not yet checked on a real iPhone.
+- On-device record: if you agree, the app keeps what it read and when it first saw it, and follows deletions in Health ([ADR-0004](docs/decisions/ADR-0004-on-device-record.md)). No result uses it yet. Not yet checked on a real iPhone.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
 - A read that brings nothing back keeps the last report and marks it as old.
 - A read that lost some data types says which, and lowers the results that need them.
 - When a baseline has almost no spread, the interquartile range is tried before the result becomes Unknown ([ADR-0002](docs/decisions/ADR-0002-low-spread.md)).
+- A reading deleted in Health also leaves the saved report, if the on-device record is on. Before, it stayed until the next read.
 
 ### Tests
-- 69 tests of the calculations and 7 button tests on a simulated iPhone.
+- 84 tests of the calculations and rules, 6 of the storage, and 8 button tests on a simulated iPhone.

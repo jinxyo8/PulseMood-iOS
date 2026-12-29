@@ -17,7 +17,8 @@
 | `PulseMoodCore` | Foundation | 数据类型、清洗、统计、审计、校准摘要、报告和说明 |
 | `pulsemood-audit` | `PulseMoodCore` | 命令行工具，用虚构数据或快照文件生成报告 |
 | `PulseMoodIngestion` | HealthKit、`PulseMoodCore` | 把健康数据转换为快照 |
-| `PulseMood` | SwiftUI、Charts、以上两个软件包 | iPhone 应用 |
+| `PulseMoodStore` | SwiftData、`PulseMoodCore` | 保存设备上的记录 |
+| `PulseMood` | SwiftUI、Charts、以上软件包 | iPhone 应用 |
 | `PulseMoodUITests` | XCTest | 在模拟 iPhone 上运行的按钮测试 |
 
 核心部分不使用 Apple 专有框架，因此测试可在 Linux 上约一分钟内完成。原因见 [ADR-0003](../decisions/ADR-0003-platform-free-core.zh-CN.md)。
@@ -32,6 +33,17 @@
 
 第 2、3 步的规则见[数据审计](../algorithms/data-audit.zh-CN.md)，第 4 步见[校准摘要](../algorithms/calibration-summary.zh-CN.md)。
 
+## 设备上的记录
+
+记录保存读取了什么，以及首次看到的时间。只有用户同意后才会存在，目前还没有任何结果使用它。核心中的 `RecordSync` 逐个类型决定要做什么：
+
+1. **继续。** 向 `HealthKitReader` 询问自上次位置以来新增或删除的数据，每一批与新的位置一起保存。
+2. **检查权限。** 如果某种类型完全无法读取，它的记录会保留，但标为不可使用。
+3. **比对。** 每七天查找一次“健康”中已不存在的记录。
+4. **清理报告。** 已删除的数据也会从保存的报告中移除，之后才会再次显示报告。
+
+核心只通过两个协议接触“健康”和存储，因此测试可以在没有 Mac 的情况下，让同步在每一步中断。原因见 [ADR-0004](../decisions/ADR-0004-on-device-record.zh-CN.md)。
+
 ## 存储内容
 
 `LocalStore` 只保存一份 `SavedAudit`：快照、读取时间，以及之后是否有读取失败。文件使用完全数据保护，iPhone 锁定时无法读取，并且不进入备份。
@@ -41,6 +53,8 @@
 | 成功 | 整体替换快照，新旧读数绝不混合 |
 | 没有返回任何数据，或读取失败 | 保留上一份报告，在每个界面标为旧报告，重启后仍然如此 |
 | 缺少以前有过的类型 | 替换报告，说明缺少哪些类型，并下调需要它们的结论 |
+
+`RecordStore` 把记录保存在单独的文件夹中，保护方式相同，内容包括读数、删除标记、每种类型的读取位置和设置日志。**删除已保存的数据** 会将两者一并清除。
 
 虚构数据从不写入磁盘，也不能作为校准摘要分享。
 
@@ -52,6 +66,5 @@
 
 以下内容影响了设计，但目前应用中没有运行相关代码：
 
-- **本地记录**：保存读取了什么、何时读取，并逐步更新。`SampleLedger` 已经包含并测试了插入、删除和回看某一时刻的规则，但背后还没有存储。
 - **基线与趋势**：见[基线与趋势](../algorithms/baselines-and-trends.zh-CN.md)。
-- **Apple Watch 应用和小组件**：软件包已可为 watchOS 编译，但还没有手表应用。
+- **Apple Watch 应用和小组件**：核心和健康数据读取部分已可为 watchOS 编译，但还没有手表应用。

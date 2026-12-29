@@ -17,7 +17,8 @@
 | `PulseMoodCore` | Foundation | Data types, cleaning, statistics, the audit, the calibration summary, reports and explanations |
 | `pulsemood-audit` | `PulseMoodCore` | Command-line tool. Prints a report from made-up data or from a snapshot file |
 | `PulseMoodIngestion` | HealthKit, `PulseMoodCore` | Turns Health data into a snapshot |
-| `PulseMood` | SwiftUI, Charts, both packages | The iPhone app |
+| `PulseMoodStore` | SwiftData, `PulseMoodCore` | Keeps the on-device record |
+| `PulseMood` | SwiftUI, Charts, the packages above | The iPhone app |
 | `PulseMoodUITests` | XCTest | Button tests on a simulated iPhone |
 
 The core has no Apple-only frameworks, so its tests run on Linux in about a minute. [ADR-0003](../decisions/ADR-0003-platform-free-core.md) explains why.
@@ -32,6 +33,17 @@ The core has no Apple-only frameworks, so its tests run on Linux in about a minu
 
 The rules for steps 2 and 3 are in [data audit](../algorithms/data-audit.md), and those for step 4 in [calibration summary](../algorithms/calibration-summary.md).
 
+## The on-device record
+
+The record notes what was read and when it was first seen. It exists only after the user agrees to it, and no result uses it yet. `RecordSync` in the core decides what to do, one type at a time:
+
+1. **Continue.** It asks `HealthKitReader` for what was added or deleted since the saved position, and stores each batch together with its new position.
+2. **Check access.** If nothing of the type can be read any more, its records are kept but marked as not to be used.
+3. **Compare.** Every seven days, it looks for records that Health no longer has.
+4. **Clean the report.** What was deleted also leaves the saved report, before that is shown again.
+
+The core sees Health and the storage only through two protocols, so the tests can stop a sync at every step without a Mac. The reasons are in [ADR-0004](../decisions/ADR-0004-on-device-record.md).
+
 ## What is stored
 
 `LocalStore` keeps one `SavedAudit`: the snapshot, when it was read, and whether a later read failed. The file uses complete file protection, so it can't be read while the iPhone is locked, and it is left out of backups.
@@ -41,6 +53,8 @@ The rules for steps 2 and 3 are in [data audit](../algorithms/data-audit.md), an
 | Works | Replaces the snapshot as a whole. Old and new readings are never mixed |
 | Returns nothing, or fails | The last report stays, marked as old on every screen, also after a restart |
 | Lacks types that earlier reads had | Replaces the report, names the missing types, and lowers the results that need them |
+
+`RecordStore` keeps the record in a folder of its own with the same protection: readings, deletion marks, the position of each type and the log of settings. **Delete saved data** removes both.
 
 Sample data is never written to disk and can't be shared as a calibration summary.
 
@@ -52,6 +66,5 @@ The app follows the language set for it in the iPhone's Settings. `Localizable.x
 
 These shape the design, but no code for them runs in the app today:
 
-- **An on-device record** of what was read and when, updated in small steps. `SampleLedger` already holds and tests the rules for inserts, deletions and looking back at an earlier moment, without any storage behind it.
 - **Baselines and trends**, described in [baselines and trends](../algorithms/baselines-and-trends.md).
-- **Apple Watch app and widgets.** The packages already compile for watchOS, but there is no watch app.
+- **Apple Watch app and widgets.** The core and the Health reader already compile for watchOS, but there is no watch app.

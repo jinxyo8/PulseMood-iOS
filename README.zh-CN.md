@@ -27,6 +27,7 @@ Apple Watch 只是偶尔记录一次心率变异性（HRV）。许多应用却�
 | 点按任意一行或分区可查看说明 | 可用 |
 | 标明旧报告和不完整的报告，并保留上一份有效报告 | 可用 |
 | 预览一份可自行选择分享的简短校准摘要 | 在模拟器中可用，尚未在真实 iPhone 上验证 |
+| 在你同意后，在设备上保存读取过的数据 | 在模拟器中可用，尚未在真实 iPhone 上验证 |
 | 英文和简体中文 | 可用 |
 | 个人基线与趋势 | 计划在 v0.2 实现 |
 | 恢复评估、心情记录、日间负荷、提醒、Apple Watch 应用、小组件 | 计划在之后实现，目前没有代码 |
@@ -60,7 +61,8 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 | 部分 | 作用 |
 | --- | --- |
 | `Packages/PulseMoodCore` | 全部计算，纯 Swift。不依赖 Apple 框架，因此可在 Linux 上测试。 |
-| `Packages/PulseMoodIngestion` | 把 HealthKit 数据读取为一份固定的快照。 |
+| `Packages/PulseMoodIngestion` | 读取 HealthKit 数据，生成固定快照，或分小步读取。 |
+| `Packages/PulseMoodStore` | 用 SwiftData 保存设备上的记录。 |
 | `App/PulseMood` | SwiftUI 应用：概览、采样、覆盖和可行性。 |
 
 没有使用任何第三方库。详见[架构](docs/architecture/README.zh-CN.md)。
