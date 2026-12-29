@@ -64,21 +64,80 @@ public struct Trends: Sendable {
 
     // MARK: Looking back
 
-    /// The end of a day on the clock of that place, or now if it isn't over. Days with a clock change are shorter or longer.
-    public static func cutoff(_ day: LocalDay, in zone: TimeZone, now: Date) -> Date {
+    /// What the app could have said about a day when it ended.
+    public struct Known: Sendable {
+        public var end: DayEnd
+        /// Fails if there was no complete record by then.
+        public var day: Result<Day, DailyValues.NotReady>
+    }
+
+    public static func known(_ history: RecordHistory, _ signal: Signal, on day: LocalDay, now: Date) throws -> Known {
+        let end = DayEnd(day, in: history, now: now)
+        try Task.checkCancellation()
+        let baselines: Baselines
+        do { baselines = try Baselines.asKnown(history, days: day...day, at: end.lastMoment) } catch { return Known(end: end, day: .failure(error)) }
+        try Task.checkCancellation()
+        return Known(end: end, day: .success(Self.day(Assessments(baselines), signal, day)!))
+    }
+}
+
+/// When a day was over, as far as the record knew at that moment. What arrives later can't move it,
+/// and neither can the clock of the iPhone it is looked at with.
+public struct DayEnd: Hashable, Sendable {
+    /// The last moment before midnight, or now if the day isn't over. All of the record is compared with it in the same way,
+    /// so what came at midnight belongs to the next day.
+    public let lastMoment: Date
+    public let isOver: Bool
+    public let timeZoneId: String
+    /// False if nothing in the record said so by then, and the zone at its start isn't certain either.
+    public let isTimeZoneCertain: Bool
+
+    public init(_ day: LocalDay, in history: RecordHistory, now: Date) {
+        // Midnight is between these two in every zone. Only what is learned meanwhile can matter.
+        let next = Date(timeIntervalSince1970: Double(day.number + 1) * 86_400)
+        let first = next.addingTimeInterval(-15 * 3600), last = next.addingTimeInterval(15 * 3600)
+
+        struct Hint { var known: Date; var end: Date; var zone: String }
+        // The same rule as for the values: the zone of the last record of Apple's that had ended, once it had been read.
+        let hints = history.entries.compactMap { entry -> Hint? in
+            let r = entry.record, known = max(entry.firstObservedAt, r.end)
+            guard known <= last, r.source.bundleId.hasPrefix("com.apple."), history.isUsable(r),
+                  let zone = r.timeZoneId, TimeZone(identifier: zone) != nil else { return nil }
+            return Hint(known: known, end: r.end, zone: zone)
+        }.sorted { $0.known < $1.known }
+        let notes = history.settings.filter { $0.name == .timeZone }.map(\.date)
+        let moments = Set([first] + hints.map(\.known).filter { $0 > first } + notes.filter { $0 > first && $0 <= last }).sorted()
+
+        var i = 0, best: Hint?
+        var end = last, zone = "UTC", isCertain = false
+        for (n, moment) in moments.enumerated() {
+            while i < hints.count, hints[i].known <= moment {
+                if best.map({ ($0.end, $0.zone) < (hints[i].end, hints[i].zone) }) ?? true { best = hints[i] }
+                i += 1
+            }
+            let start = StartingZone(startedAt: history.info.startedAt, log: history.settings.filter { $0.date <= moment })
+            let id = best?.zone ?? start.identifier
+            let midnight = Self.midnight(after: day, in: TimeZone(identifier: id) ?? .gmt)
+            // A trip or a late reading may show that the day is already over.
+            if midnight > moment || n == 0 { (zone, isCertain) = (id, best != nil || start.isCertain) }
+            end = max(moment, midnight)
+            // What comes at midnight is too late to count.
+            if n + 1 == moments.count || end <= moments[n + 1] { break }
+        }
+        isOver = end <= now
+        lastMoment = isOver ? end.justBefore : now
+        timeZoneId = zone
+        isTimeZoneCertain = isCertain
+    }
+
+    /// The first moment of the next day. Days with a clock change are shorter or longer.
+    static func midnight(after day: LocalDay, in zone: TimeZone) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         // Midday exists on every day. Midnight doesn't, where the clock changes then.
         let utc = Date(timeIntervalSince1970: Double(day.number) * 86_400 + 43_200)
         let noon = utc.addingTimeInterval(-Double(zone.secondsFromGMT(for: utc)))
-        return min(now, calendar.dateInterval(of: .day, for: noon)!.end)
-    }
-
-    /// What the app could have said about a day when it ended. Throws `DailyValues.NotReady` if it had no complete record by then.
-    public static func known(_ history: RecordHistory, _ signal: Signal, on day: LocalDay, in zone: TimeZone, now: Date) throws -> Day {
-        let baselines = try Baselines.asKnown(history, days: day...day, at: cutoff(day, in: zone, now: now))
-        try Task.checkCancellation()
-        return Self.day(Assessments(baselines), signal, day)!
+        return calendar.dateInterval(of: .day, for: noon)!.end
     }
 }
 
@@ -127,5 +186,14 @@ public enum Recency: Hashable, Sendable {
         } else {
             self = .past
         }
+    }
+
+    /// When a value may need other words: the next noon or midnight.
+    public static func nextChange(after now: Date, in zone: TimeZone) -> Date {
+        let midnight = DayEnd.midnight(after: LocalDay(now, in: zone), in: zone)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? midnight
+        return noon > now ? min(noon, midnight) : midnight
     }
 }

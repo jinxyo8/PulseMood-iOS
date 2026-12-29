@@ -98,6 +98,11 @@ public struct ZoneTimeline: Sendable {
     }
 }
 
+extension Date {
+    /// The latest moment that is earlier than this one.
+    var justBefore: Date { Date(timeIntervalSinceReferenceDate: timeIntervalSinceReferenceDate.nextDown) }
+}
+
 extension Array {
     /// First index whose element satisfies `predicate`, in an array already partitioned by it.
     func partitionIndex(where predicate: (Element) -> Bool) -> Int {

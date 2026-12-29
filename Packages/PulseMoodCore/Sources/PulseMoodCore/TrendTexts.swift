@@ -122,8 +122,12 @@ public struct TrendTexts: Sendable {
     public func noValue(_ v: DailyValue) -> String { v.missing.map(reason) ?? t("No value for this day.", "当天没有数值。") }
 
     /// What stands beside a value: which day it belongs to.
-    public func recency(_ r: Recency, _ s: Signal, _ day: LocalDay) -> String {
-        let isDay = s == .restingHeartRate
+    public func recency(_ r: Recency, _ x: Trends.Day) -> String {
+        let s = x.baseline.signal, day = x.baseline.day, isDay = s == .restingHeartRate
+        if s == .sleepRegularity {
+            let used = x.baseline.observation.used
+            return t("14 nights ending \(date(day)), \(used) of them used", "截至 \(date(day)) 的近 14 晚，其中使用 \(used) 晚")
+        }
         return switch r {
         case .today: t("Last night", "昨晚")
         case .todayMayChange: t("Today. Apple may still revise it", "今天，Apple 之后可能会修正")
@@ -136,12 +140,15 @@ public struct TrendTexts: Sendable {
     /// Why the newest value isn't from last night or today. Nil while that is still to be expected.
     public func missingNow(_ s: Signal, _ recency: Recency, today: Trends.Day?) -> String? {
         guard recency == .past, let today, today.value == nil else { return nil }
-        return s == .restingHeartRate ? t("There is no value for today yet.", "今天还没有数值。")
-            : t("Last night: \(noValue(today.baseline.observation))", "昨晚：\(noValue(today.baseline.observation))")
+        return switch s {
+        case .restingHeartRate: t("There is no value for today yet.", "今天还没有数值。")
+        case .sleepRegularity: t("There is no newer value. \(noValue(today.baseline.observation))", "没有更新的数值。\(noValue(today.baseline.observation))")
+        default: t("Last night: \(noValue(today.baseline.observation))", "昨晚：\(noValue(today.baseline.observation))")
+        }
     }
 
     public func usual(_ b: Baseline) -> String {
-        b.month.median.value.map { t("Usual, last 30 days: \(value($0, b.signal))", "最近 30 天的平常水平：\(value($0, b.signal))") }
+        b.month.median.value.map { t("30-day median: \(value($0, b.signal))", "近 30 天中位数：\(value($0, b.signal))") }
             ?? reason(b.month.median.reasons[0], b.month)
     }
 
@@ -181,6 +188,13 @@ public struct TrendTexts: Sendable {
         isToday ? t("Only what PulseMood had read by now.", "只使用 PulseMood 到现在为止已读取的内容。")
             : t("Only what PulseMood had read by the end of \(date(day)). Readings that arrived later are left out.",
                 "只使用 PulseMood 在 \(date(day)) 结束前已读取的内容，之后收到的读数不计入。")
+    }
+
+    /// Only if the end of that day is a guess.
+    public func uncertainEnd(_ end: DayEnd) -> String? {
+        end.isTimeZoneCertain || !end.isOver ? nil
+            : t("The record doesn't say which time zone this day was in. Its end is a guess, by the clock of \(end.timeZoneId).",
+                "记录中没有说明这一天所在的时区。这一天的结束时间是按 \(end.timeZoneId) 时间推测的。")
     }
 
     public var notKnown: String {

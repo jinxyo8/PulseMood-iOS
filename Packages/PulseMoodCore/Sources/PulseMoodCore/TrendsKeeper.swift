@@ -16,13 +16,17 @@ public final class TrendsKeeper {
     public private(set) var isOnHold = false
     private var finished: Int?
     private var task: Task<Trends?, any Error>?
+    /// Goes up when looking back was stopped and can be tried again. Watch it like `revision`.
+    public private(set) var attempt = 0
+    private var wasReplayStopped = false
+    private var replay: Task<Trends.Known, any Error>?
 
     public init() {}
 
     /// Something changed. `clearing` also takes the results off the screen, for changes that remove data.
     public func invalidate(clearing: Bool = false) {
         revision += 1
-        task?.cancel()
+        cancel()
         if clearing { (trends, problem) = (nil, nil) }
     }
 
@@ -37,11 +41,35 @@ public final class TrendsKeeper {
     }
 
     /// Stops for now, for example when the iPhone locks. What is on screen stays.
-    public func cancel() { task?.cancel() }
+    public func cancel() {
+        task?.cancel()
+        replay?.cancel()
+    }
 
     /// Asks for the calculation again if it was stopped, or if the day has changed.
     public func resume(now: Date, zone: TimeZone) {
         if finished != revision || trends.map({ $0.today != LocalDay(now, in: zone) }) == true { invalidate() }
+        if wasReplayStopped { (wasReplayStopped, attempt) = (false, attempt + 1) }
+    }
+
+    /// What was known when a day ended, for one page. Nil if it was stopped, or is out of date by now.
+    /// `mayRun` is false while the app is away or locked. `resume` asks for it again.
+    public func known(_ signal: Signal, on day: LocalDay, now: Date, mayRun: Bool,
+                      from load: @escaping @Sendable () async throws -> RecordHistory?) async -> Result<Trends.Known, any Error>? {
+        guard mayRun, !isOnHold else { wasReplayStopped = true; return nil }
+        let mine = revision
+        replay?.cancel()
+        let work = Task.detached(priority: .userInitiated) { () throws -> Trends.Known in
+            guard let history = try await load() else { throw DailyValues.NotReady.beforeTheRecord }
+            try Task.checkCancellation()
+            return try Trends.known(history, signal, on: day, now: now)
+        }
+        replay = work
+        let result = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+        if replay == work { replay = nil }
+        guard mine == revision, !work.isCancelled else { wasReplayStopped = true; return nil }
+        if case .failure(is CancellationError) = result { wasReplayStopped = true; return nil }
+        return result
     }
 
     /// Does nothing if the results are up to date. `load` returns nil without a record.

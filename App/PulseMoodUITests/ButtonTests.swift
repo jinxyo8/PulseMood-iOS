@@ -396,7 +396,8 @@ final class ButtonTests: XCTestCase {
         for signal in ["overnightHRV", "sleepingHeartRate", "restingHeartRate", "sleepDuration", "sleepRegularity"] {
             let row = app.buttons[signal]
             for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
-            XCTAssert(row.label.contains("Data quality: ") && row.label.contains("Usual, last 30 days: "), row.label)
+            XCTAssert(row.label.contains("Data quality: ") && row.label.contains("30-day median: "), row.label)
+            XCTAssertEqual(row.label.contains("14 nights ending "), signal == "sleepRegularity", row.label)
         }
         let row = app.buttons["restingHeartRate"]
         for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeDown() }
@@ -420,6 +421,11 @@ final class ButtonTests: XCTestCase {
         XCTAssert(text(containing: "Readings that arrived later are left out.").waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["Before this day"].waitForExistence(timeout: 40) || scrollTo("Median of 7 days"), app.debugDescription)
         XCTAssertFalse(text(containing: "had no complete record").exists)
+
+        // The same after leaving the app and coming back.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssert(app.staticTexts["Before this day"].waitForExistence(timeout: 40) || scrollTo("Median of 7 days"), app.debugDescription)
 
         // Leaving the made-up data takes its results away.
         app.tabBars.buttons["Overview"].tap()

@@ -85,6 +85,11 @@ import Testing
         #expect(recency(.overnightHRV, "2026-03-12 01:00") == .past)
         // The iPhone's own clock counts: 04:00 in Tokyo is still the evening before in UTC.
         #expect(recency(.overnightHRV, "2026-03-10 19:00", TimeZone(identifier: "Asia/Tokyo")!) == .latestNight)
+        // The words change at noon and at midnight, also on days with a clock change.
+        let paris = TimeZone(identifier: "Europe/Paris")!
+        func next(_ time: String) -> Date { Recency.nextChange(after: at(time, "Europe/Paris"), in: paris) }
+        #expect(next("2026-03-29 00:00") == at("2026-03-29 12:00", "Europe/Paris") && next("2026-03-29 12:00") == at("2026-03-30 00:00", "Europe/Paris"))
+        #expect(next("2026-10-25 11:59") == at("2026-10-25 12:00", "Europe/Paris") && next("2026-10-25 23:59") == at("2026-10-26 00:00", "Europe/Paris"))
         // Resting heart rate belongs to a day, not to a night.
         #expect(recency(.restingHeartRate, "2026-03-10 07:00") == .todayMayChange && recency(.restingHeartRate, "2026-03-11 00:01") == .past)
     }
@@ -92,17 +97,33 @@ import Testing
     // MARK: Looking back
 
     @Test func theEndOfADay() {
-        let paris = TimeZone(identifier: "Europe/Paris")!, later = at("2027-01-01 00:00")
-        func end(_ day: String, _ zone: TimeZone = paris) -> Date { Trends.cutoff(LocalDay(at(day + " 12:00"), in: utc), in: zone, now: later) }
-        #expect(end("2026-03-28") == at("2026-03-29 00:00", "Europe/Paris"))
+        let paris = "Europe/Paris"
+        func end(_ day: String, _ zone: String = paris, now: String = "2027-01-01 00:00") -> DayEnd {
+            var h = history([])
+            h.settings[0].value = zone
+            return DayEnd(LocalDay(at(day + " 12:00"), in: utc), in: h, now: at(now))
+        }
+        func midnight(_ day: String, _ zone: String = paris) -> Date { DayEnd.midnight(after: LocalDay(at(day + " 12:00"), in: utc), in: TimeZone(identifier: zone)!) }
+        #expect(midnight("2026-03-28") == at("2026-03-29 00:00", paris))
         // 23 hours in spring and 25 in autumn.
-        #expect(end("2026-03-29").timeIntervalSince(end("2026-03-28")) == 23 * 3600)
-        #expect(end("2026-10-25").timeIntervalSince(end("2026-10-24")) == 25 * 3600)
+        #expect(midnight("2026-03-29").timeIntervalSince(midnight("2026-03-28")) == 23 * 3600)
+        #expect(midnight("2026-10-25").timeIntervalSince(midnight("2026-10-24")) == 25 * 3600)
         // In Beirut, the clock skips midnight itself.
         let beirut = TimeZone(identifier: "Asia/Beirut")!
-        #expect(LocalDay(end("2026-03-28", beirut), in: beirut) == LocalDay(at("2026-03-29 12:00"), in: utc))
-        #expect(end("2026-05-01", TimeZone(identifier: "Pacific/Kiritimati")!) == at("2026-05-01 10:00"))
-        #expect(Trends.cutoff(LocalDay(at("2026-05-01 12:00"), in: utc), in: utc, now: at("2026-05-01 09:30")) == at("2026-05-01 09:30"))
+        #expect(LocalDay(midnight("2026-03-28", "Asia/Beirut"), in: beirut) == LocalDay(at("2026-03-29 12:00"), in: utc))
+        #expect(LocalDay(end("2026-03-28", "Asia/Beirut").lastMoment.addingTimeInterval(-0.001), in: beirut) == LocalDay(at("2026-03-28 12:00"), in: utc))
+        #expect(midnight("2026-05-01", "Pacific/Kiritimati") == at("2026-05-01 10:00"))
+
+        // Midnight itself belongs to the next day, and nothing fits in between.
+        let over = end("2026-10-25"), last = over.lastMoment
+        #expect(over.isOver && over.timeZoneId == paris && over.isTimeZoneCertain && last < midnight("2026-10-25"))
+        #expect(last.timeIntervalSinceReferenceDate.nextUp == midnight("2026-10-25").timeIntervalSinceReferenceDate)
+        // A day that isn't over goes up to now, and now counts.
+        let running = end("2026-10-25", now: "2026-10-25 09:30")
+        #expect(!running.isOver && running.lastMoment == at("2026-10-25 09:30"))
+        #expect(end("2026-10-25", now: "2026-10-25 23:00").isOver, "At midnight in Paris")
+        #expect(!end("2026-10-25", now: "2026-10-25 22:59").isOver)
+        for zone in ["Pacific/Kiritimati", "Etc/GMT+12", "UTC"] { #expect(end("2026-05-01", zone).lastMoment == midnight("2026-05-01", zone).justBefore) }
     }
 
     private func history(_ entries: [(day: Int, value: Double, seen: String)], started: String = "2026-02-01 08:00") -> RecordHistory {
@@ -118,18 +139,129 @@ import Testing
         let h = history((0..<35).map { ($0, 50 + Double($0 % 5), "2026-02-01 08:30") } + [(35, 80, "2026-02-07 09:00"), (36, 60, "2026-02-06 20:00")])
         let now = at("2026-02-10 09:00"), late = first.advanced(by: 35)
         #expect(try Trends.rebuilt(h, now: now, zone: utc)[.restingHeartRate, late]?.value == 80)
-        #expect(try Trends.known(h, .restingHeartRate, on: late, in: utc, now: now).value == nil)
-        let next = try Trends.known(h, .restingHeartRate, on: first.advanced(by: 36), in: utc, now: now)
+        #expect(try Trends.known(h, .restingHeartRate, on: late, now: now).day.get().value == nil)
+        let next = try Trends.known(h, .restingHeartRate, on: first.advanced(by: 36), now: now).day.get()
         #expect(next.value == 60 && next.baseline.month.used == 29, "Its baseline doesn't have the late one either")
-        #expect(throws: DailyValues.NotReady.beforeTheRecord) { try Trends.known(h, .restingHeartRate, on: first.advanced(by: 20), in: utc, now: now) }
+        #expect(throws: DailyValues.NotReady.beforeTheRecord) { try Trends.known(h, .restingHeartRate, on: first.advanced(by: 20), now: now).day.get() }
         #expect(throws: DailyValues.NotReady.firstImportUnfinished) {
-            try Trends.known(h, .restingHeartRate, on: first.advanced(by: 31), in: utc, now: at("2026-02-01 08:45"))
+            try Trends.known(h, .restingHeartRate, on: first.advanced(by: 31), now: at("2026-02-01 08:45")).day.get()
         }
         // Later on the day the import finished, there is an answer.
-        #expect(try Trends.known(h, .restingHeartRate, on: first.advanced(by: 31), in: utc, now: now).baseline.day == first.advanced(by: 31))
+        #expect(try Trends.known(h, .restingHeartRate, on: first.advanced(by: 31), now: now).day.get().baseline.day == first.advanced(by: 31))
+    }
+
+    /// The same for a day in summer and the days the clock changes, just before, at and just after midnight.
+    @Test(arguments: ["2026-07-10", "2026-03-29", "2026-10-25"]) func midnightBelongsToTheNextDay(_ name: String) throws {
+        let paris = "Europe/Paris", day = LocalDay(at(name + " 12:00"), in: utc), now = at("2027-01-01 00:00")
+        let midnight = DayEnd.midnight(after: day, in: TimeZone(identifier: paris)!)
+        for (offset, counts) in [(-0.001, true), (0, false), (0.001, false)] {
+            let moment = midnight.addingTimeInterval(offset)
+            func known(_ change: (inout RecordHistory) -> Void) throws -> Trends.Known {
+                var h = history([])
+                let start = at(name + " 04:00", paris)
+                var record = HealthRecord(q(.restingHeartRate, 61, start, start.addingTimeInterval(3600)))
+                record.timeZoneId = paris
+                h.entries = [.init(record: record, firstObservedAt: start.addingTimeInterval(7200))]
+                h.settings[0].value = paris
+                change(&h)
+                return try Trends.known(h, .restingHeartRate, on: day, now: now)
+            }
+            // A reading.
+            #expect(try known { $0.entries[0].firstObservedAt = moment }.day.get().value == (counts ? 61 : nil), "\(offset)")
+            // The first import.
+            let imported = try known { $0.settings[1].date = moment }
+            if case .failure(let why) = imported.day { #expect(!counts && why == .firstImportUnfinished) } else { #expect(counts) }
+            // A setting.
+            let chosen = try known { $0.settings.append(.init(name: .mainWatchChoice, value: oldWatch.key, date: moment)) }
+            #expect(try chosen.day.get().baseline.observation.watch.chosen == (counts ? oldWatch.key : nil))
+            // Something deleted by then was already gone. Deleted later, it is missing from what was known.
+            let deleted = try known { $0.tombstones = [.init(metric: .restingHeartRate, day: day, firstObservedAt: at(name + " 08:00", paris), deletedAt: moment)] }
+            #expect(try deleted.day.get().baseline.observation.isIncomplete == !counts)
+        }
+    }
+
+    @Test func theClockOfADayComesFromWhatWasKnownThen() throws {
+        let tokyo = "Asia/Tokyo", angeles = "America/Los_Angeles", now = at("2026-02-10 09:00")
+        let day = LocalDay(at("2026-02-05 12:00"), in: utc)
+        func reading(_ zone: String?, ended: String, seen: String) -> SampleLedger.Entry {
+            var record = HealthRecord(q(.heartRate, 60, at(ended).addingTimeInterval(-60), at(ended)))
+            record.timeZoneId = zone
+            return .init(record: record, firstObservedAt: at(seen))
+        }
+        func end(_ entries: [SampleLedger.Entry], _ change: (inout RecordHistory) -> Void = { _ in }) -> DayEnd {
+            var h = history([])
+            h.entries = entries
+            change(&h)
+            return DayEnd(day, in: h, now: now)
+        }
+        let home = reading(tokyo, ended: "2026-02-05 01:00", seen: "2026-02-05 02:00"), tokyoEnd = at("2026-02-06 00:00", tokyo).justBefore
+        #expect(end([home]).lastMoment == tokyoEnd && end([home]).timeZoneId == tokyo && end([home]).isTimeZoneCertain)
+
+        // A reading of that day that arrives after it ended says it was elsewhere. The replay stays the same.
+        let late = reading(angeles, ended: "2026-02-05 14:00", seen: "2026-02-05 15:00")
+        #expect(end([home, late]) == end([home]))
+        #expect(end([home, reading(angeles, ended: "2026-02-05 14:00", seen: "2026-02-08 15:00")]) == end([home]))
+        // Read in time, it counts.
+        #expect(end([home, reading(angeles, ended: "2026-02-05 14:00", seen: "2026-02-05 14:59")]).lastMoment == at("2026-02-06 00:00", angeles).justBefore)
+        // From the other side: the day was going on in Los Angeles until a reading showed that it was over in Tokyo.
+        let west = reading(angeles, ended: "2026-02-05 01:00", seen: "2026-02-05 02:00")
+        let flight = end([west, reading(tokyo, ended: "2026-02-05 20:00", seen: "2026-02-05 21:00")])
+        #expect(flight.lastMoment == at("2026-02-05 21:00").justBefore && flight.timeZoneId == angeles && flight.isOver)
+
+        // Without a zone in the readings, or from another app, the zone at the start of the record stands in.
+        #expect(end([reading(nil, ended: "2026-02-05 01:00", seen: "2026-02-05 02:00")]).timeZoneId == "UTC")
+        let start = end([]) { $0.settings[0].value = tokyo }
+        #expect(start.lastMoment == tokyoEnd && start.isTimeZoneCertain)
+        // Noted only later, it is a guess, and one noted after the day changes nothing.
+        let guess = end([]) { $0.settings[0] = .init(name: .timeZone, value: tokyo, date: at("2026-02-03 00:00")) }
+        #expect(guess.lastMoment == tokyoEnd && !guess.isTimeZoneCertain)
+        let after = end([]) { $0.settings[0] = .init(name: .timeZone, value: tokyo, date: at("2026-02-08 00:00")) }
+        #expect(after.lastMoment == at("2026-02-06 00:00").justBefore && !after.isTimeZoneCertain && after.timeZoneId == "UTC")
+        #expect(english.uncertainEnd(after)?.contains("UTC") == true && chinese.uncertainEnd(after)?.contains("UTC") == true && english.uncertainEnd(start) == nil)
+    }
+
+    /// Whatever arrives after the day, and wherever the iPhone is by then, the answer about it stays the same.
+    @Test func laterReadingsNeverChangeAnOldAnswer() throws {
+        let now = at("2026-11-20 14:30", "America/New_York"), all = SyntheticData.history(on: now, zone: TimeZone(identifier: "America/New_York")!)
+        for back in [20, 60] {
+            let day = LocalDay(now, in: utc).advanced(by: -back), end = DayEnd(day, in: all, now: now)
+            var then = all, moved = all
+            then.entries.removeAll { $0.firstObservedAt > end.lastMoment }
+            for i in moved.entries.indices where moved.entries[i].firstObservedAt > end.lastMoment { moved.entries[i].record.timeZoneId = "Asia/Shanghai" }
+            moved.settings.append(.init(name: .timeZone, value: "Asia/Shanghai", date: now))
+            #expect(DayEnd(day, in: then, now: now) == end && DayEnd(day, in: moved, now: now) == end)
+            for signal in [Signal.overnightHRV, .restingHeartRate] {
+                let answer = try Trends.known(all, signal, on: day, now: now).day.get()
+                #expect(try Trends.known(then, signal, on: day, now: now).day.get() == answer)
+                #expect(try Trends.known(moved, signal, on: day, now: now).day.get() == answer)
+            }
+        }
     }
 
     // MARK: Keeping the results
+
+    @MainActor @Test func lookingBackStopsWithTheApp() async throws {
+        let h = history([(35, 80, "2026-02-05 23:00")]), now = at("2026-02-10 09:00"), day = first.advanced(by: 35)
+        let keeper = TrendsKeeper()
+        for change in [{ (k: TrendsKeeper) in k.cancel() }, { $0.invalidate() }, { $0.hold() }] {
+            let gate = Gate(), attempt = keeper.attempt
+            let running = Task { await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { await gate.pass(); return h } }
+            while await gate.visitors == 0 { await Task.yield() }
+            change(keeper)
+            await gate.open()
+            #expect(await running.value == nil)
+            if keeper.isOnHold {
+                #expect(await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { h } == nil)
+                keeper.release()
+            }
+            keeper.resume(now: now, zone: utc)
+            #expect(keeper.attempt == attempt + 1, "The page asks again")
+            #expect(try await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { h }?.get().day.get().value == 80)
+            keeper.resume(now: now, zone: utc)
+            #expect(keeper.attempt == attempt + 1, "Only once")
+        }
+        #expect(await keeper.known(.restingHeartRate, on: day, now: now, mayRun: false) { Issue.record("Read while locked"); return h } == nil)
+    }
 
     /// Holds a load until it is told to go on.
     private actor Gate {
@@ -233,14 +365,17 @@ import Testing
         #expect(t.newest(.overnightHRV).map { $0.baseline.day >= t.today.advanced(by: -3) } == true)
         #expect(t.newest(.restingHeartRate)?.baseline.day == t.today.advanced(by: -1), "Today's isn't complete yet")
         #expect(t.changes.map(\.signal) == [.restingHeartRate] && t.changes(.restingHeartRate, last: 30).map(\.isRise) == [true])
-        #expect(try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -5), in: zone, now: now).baseline.month.used > 14)
-        #expect(throws: DailyValues.NotReady.beforeTheRecord) { try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -220), in: zone, now: now) }
+        #expect(try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -5), now: now).day.get().baseline.month.used > 14)
+        #expect(throws: DailyValues.NotReady.beforeTheRecord) { try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -220), now: now).day.get() }
     }
 
     @Test func missingToday() {
         let t = trends(.sleepDuration, last: nil), today = t[.sleepDuration, t.today]
         #expect(english.missingNow(.sleepDuration, .past, today: today) == "Last night: No sleep was recorded.")
         #expect(english.missingNow(.sleepDuration, .latestNight, today: today) == nil, "Tonight's sleep may just not be over")
+        let regular = trends(.sleepRegularity, last: 40, change: { i, v in v.used = 12 })[.sleepRegularity, t.today]!
+        #expect(english.recency(.today, regular) == "14 nights ending 11 Apr 2026, 12 of them used" && english.recency(.past, regular) == english.recency(.today, regular))
+        #expect(chinese.recency(.latestNight, regular) == "截至 2026年4月11日 的近 14 晚，其中使用 12 晚")
         #expect(chinese.missingNow(.restingHeartRate, .past, today: t[.restingHeartRate, t.today]) == "今天还没有数值。")
         #expect(english.device(watch.key) == "Watch7,5" && english.device(thirdParty.key) == "com.example.tracker" && english.device("x") == "x")
         #expect(english.shortDate(first) == "1 Jan" && chinese.shortDate(first) == "1月1日")
@@ -259,7 +394,7 @@ import Testing
             for d in signals {
                 let s = d.baseline.signal
                 out += [x.name(s), x.about(s), x.value(61.4, s), x.usual(d.baseline), x.maturity(d.baseline.maturity), x.coverage(d.baseline.month)]
-                out += [Recency.today, .todayMayChange, .latestNight, .past].map { x.recency($0, s, d.baseline.day) }
+                out += [Recency.today, .todayMayChange, .latestNight, .past].map { x.recency($0, d) }
                 out += [Standing.higher, .lower, .usual, .notReliable, .unavailable([.noValue]), .unavailable([.sparseWindow]), .notCompared].map { x.standing($0, d) }
                 for w in AssessmentReason.Weakness.allCases { out += [x.reason(.weakness(w), d, .value), x.reason(.weakness(w), d, .comparison)] }
             }
@@ -276,7 +411,7 @@ import Testing
             #expect(!z.contains("正常") && !z.contains("警告") && !z.contains("更差"))
         }
         #expect(english.standing(day.standing, day) == "No sleep was recorded.", "The reason the day has none")
-        #expect(english.usual(day.baseline) == "Usual, last 30 days: 64 bpm" && english.value(425, .sleepDuration) == "7 h 5 min")
+        #expect(english.usual(day.baseline) == "30-day median: 64 bpm" && english.value(425, .sleepDuration) == "7 h 5 min")
         #expect(english.axis(480, .sleepDuration) == "8 h" && chinese.axis(480, .sleepDuration) == "8 小时")
         #expect(english.axis(500, .sleepDuration) == "8 h 20 min" && english.axis(60, .restingHeartRate) == "60 bpm")
     }

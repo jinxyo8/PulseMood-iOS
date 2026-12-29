@@ -433,18 +433,15 @@ final class AuditModel {
         await trends.update(now: .now, zone: .current, from: loadHistory)
     }
 
-    /// What was known at the end of a past day. Nil if there is no answer at the moment.
-    func knownDay(_ signal: Signal, _ day: LocalDay) async -> Result<Trends.Day, any Error>? {
-        guard !trends.isOnHold, isSampleData || updates.mayRun else { return nil }
-        // The clock of that day, if it is known.
-        let place = trends.trends?[signal, day]?.baseline.observation
-        let zone = place.flatMap { $0.isTimeZoneCertain ? TimeZone(identifier: $0.timeZoneId) : nil } ?? .current
-        let load = loadHistory
-        let work = Task.detached(priority: .userInitiated) {
-            guard let history = try await load() else { throw DailyValues.NotReady.beforeTheRecord }
-            return try Trends.known(history, signal, on: day, in: zone, now: .now)
-        }
-        return await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+    /// At midnight, or when the clock was changed, with the screen still open.
+    func dayMayHaveChanged() {
+        guard isSampleData || updates.mayRun else { return }
+        trends.resume(now: .now, zone: .current)
+    }
+
+    /// What was known at the end of a day. Nil if there is no answer at the moment. Coming back asks again.
+    func knownDay(_ signal: Signal, _ day: LocalDay) async -> Result<Trends.Known, any Error>? {
+        await trends.known(signal, on: day, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
     }
 
     private var loadHistory: @Sendable () async throws -> RecordHistory? {

@@ -6,13 +6,21 @@ extension TrendTexts {
     static var app: TrendTexts { TrendTexts(.app, locale: .current) }
 }
 
+private extension Color {
+    /// For explanations: a little stronger than secondary, which is hard to read in small text.
+    static let explanation = Color.primary.opacity(0.75)
+}
+
 /// A day of one signal, for navigation.
 struct TrendDay: Hashable { var signal: Signal; var day: LocalDay }
 
 /// Five signals, each with its newest value and how it compares. Rules: docs/algorithms/trends-screen.md.
 struct TrendsView: View {
     @Environment(AuditModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var path = TrendsView.startPath
+    /// Moves on at noon and at midnight, when words like "Last night" stop being true.
+    @State private var clock = Date.now
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -21,7 +29,7 @@ struct TrendsView: View {
                 if let trends = model.trends.trends {
                     ForEach(Signal.allCases, id: \.self) { signal in
                         Section {
-                            NavigationLink(value: signal) { SignalRow(signal: signal, trends: trends) }
+                            NavigationLink(value: signal) { SignalRow(signal: signal, trends: trends, now: clock) }
                                 .accessibilityIdentifier(signal.rawValue)
                         }
                     }
@@ -32,6 +40,20 @@ struct TrendsView: View {
             .navigationDestination(for: TrendDay.self) { DayView(signal: $0.signal, day: $0.day) }
         }
         .task(id: model.trends.revision) { await model.updateTrends() }
+        .task(id: clock) {
+            // Goes on counting while the app is away, so it is never late by more than a moment.
+            let wait = Recency.nextChange(after: clock, in: .current).timeIntervalSinceNow
+            guard (try? await Task.sleep(for: .seconds(max(wait, 1)))) != nil else { return }
+            tick()
+        }
+        // Also when the user changes the clock or the time zone.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in tick() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { clock = .now } }
+    }
+
+    private func tick() {
+        clock = .now
+        model.dayMayHaveChanged()
     }
 
     /// For the screenshot step: `-trend restingHeartRate`, and `-trendDay 3` for the page of three days ago.
@@ -81,30 +103,31 @@ private struct SignalRow: View {
     @Environment(\.dynamicTypeSize) private var size
     let signal: Signal
     let trends: Trends
+    let now: Date
 
     var body: some View {
         let words = TrendTexts.app
         VStack(alignment: .leading, spacing: 6) {
             if let newest = trends.newest(signal), let value = newest.value {
-                let recency = Recency(signal, newest.baseline.day, now: .now, zone: .current)
+                let recency = Recency(signal, newest.baseline.day, now: now, zone: .current)
                 // Below each other with large text, so that neither is cut off.
                 if size.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) { title; number(value) }
                 } else {
                     HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 12); number(value) }
                 }
-                Text(words.recency(recency, signal, newest.baseline.day))
+                Text(words.recency(recency, newest))
                     .font(recency == .past ? .subheadline.weight(.semibold) : .subheadline)
                 if let missing = words.missingNow(signal, recency, today: trends[signal, trends.today]) {
                     Text(missing).font(.footnote).foregroundStyle(.secondary)
                 }
                 if signal != .sleepRegularity { Text(words.standing(newest.standing, newest)) }
-                Text(words.usual(newest.baseline)).font(.footnote).foregroundStyle(.secondary)
+                Text(words.usual(newest.baseline)).font(.footnote).foregroundStyle(Color.explanation)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Data quality: \(words.level(newest.quality.level))")
                     Text("Confidence: \(words.level(newest.confidence.level))")
                 }
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Color.explanation)
             } else {
                 title
                 if let today = trends[signal, trends.today] { Text(words.noValue(today.baseline.observation)) }
@@ -151,6 +174,7 @@ private struct SignalView: View {
                         Text("Each dot is a day, and a hollow one has low data quality. The line is what was usual: the median of the 30 days before. Gaps are days without a value.")
                         Text(words.rebuiltNote)
                     }
+                    .foregroundStyle(Color.explanation)
                 }
                 if signal != .sleepRegularity {
                     Section("Gradual change") {
@@ -283,8 +307,11 @@ private struct DayView: View {
     @State private var known: Known?
 
     /// Belongs to one state of the record. Anything older isn't shown.
-    private struct Known { var revision: Int; var result: Result<Trends.Day, any Error> }
-    private struct Request: Hashable { var isKnown: Bool; var revision: Int }
+    private struct Known { var revision: Int; var result: Result<Trends.Known, any Error> }
+    private struct Request: Hashable { var isKnown: Bool; var revision: Int; var attempt: Int }
+
+    private var current: Known? { known?.revision == model.trends.revision ? known : nil }
+    private var end: DayEnd? { showsKnown ? try? current?.result.get().end : nil }
 
     var body: some View {
         let words = TrendTexts.app
@@ -298,14 +325,18 @@ private struct DayView: View {
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    Text(showsKnown ? words.knownNote(day, isToday: day == trends.today) : words.rebuiltNote)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(showsKnown ? words.knownNote(day, isToday: end.map { !$0.isOver } ?? (day == trends.today)) : words.rebuiltNote)
+                        if let end, let guess = words.uncertainEnd(end) { Text(guess) }
+                    }
+                    .foregroundStyle(Color.explanation)
                 }
                 if !showsKnown {
                     if let result = trends[signal, day] { DayResults(day: result) }
-                } else if let known, known.revision == model.trends.revision {
-                    switch known.result {
-                    case .success(let result): DayResults(day: result)
-                    case .failure(is DailyValues.NotReady): Text(words.notKnown)
+                } else if let current {
+                    switch current.result.map(\.day) {
+                    case .success(.success(let result)): DayResults(day: result)
+                    case .success(.failure), .failure(is DailyValues.NotReady): Text(words.notKnown)
                     case .failure: Text(words.problem(.failed).title)
                     }
                 } else {
@@ -315,7 +346,7 @@ private struct DayView: View {
         }
         .navigationTitle(words.date(day))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: Request(isKnown: showsKnown, revision: model.trends.revision)) { await look() }
+        .task(id: Request(isKnown: showsKnown, revision: model.trends.revision, attempt: model.trends.attempt)) { await look() }
     }
 
     private func look() async {

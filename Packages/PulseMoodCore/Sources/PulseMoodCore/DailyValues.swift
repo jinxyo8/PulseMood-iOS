@@ -16,6 +16,11 @@ public struct RecordHistory: Sendable {
         self.states = states
         self.settings = settings
     }
+
+    private static let used = Set(Signal.allCases.flatMap(\.inputs))
+
+    /// Of a type that a value is made from, and still allowed to be read.
+    func isUsable(_ r: HealthRecord) -> Bool { Self.used.contains(r.metric) && states[r.metric]?.allows(r.start) ?? true }
 }
 
 public enum Signal: String, CaseIterable, Sendable {
@@ -238,10 +243,8 @@ struct DailyCalculation {
         let startingZone = StartingZone(startedAt: startedAt, log: settings)
         self.startingZone = startingZone
 
-        let used = Set(Signal.allCases.flatMap(\.inputs))
         let entries = history.entries
-            .filter { used.contains($0.record.metric) && $0.firstObservedAt <= asOf
-                && states[$0.record.metric]?.allows($0.record.start) ?? true }
+            .filter { $0.firstObservedAt <= asOf && history.isUsable($0.record) }
             .sorted { HealthRecord.order($0.record, $1.record) }
         let zones = ZoneTimeline(records: entries.map(\.record), startingZone: startingZone.identifier)
         self.zones = zones
@@ -415,7 +418,7 @@ struct DailyCalculation {
             }
         }
         // A choice made later that day already counts for it.
-        return pick(latest, at: zones.startOfDay(day.advanced(by: 1)).addingTimeInterval(-1),
+        return pick(latest, at: zones.startOfDay(day.advanced(by: 1)).justBefore,
                     since: day.advanced(by: -p.lookBackDays))
     }
 

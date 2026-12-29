@@ -38,8 +38,10 @@ The words compare a value with the 30 calendar days before it, never with the da
 
 - A night belongs to the day of waking. Yesterday's night is called the latest night until noon. After that it is shown with its date, as not from last night.
 - Resting heart rate belongs to its calendar day. Today's says that Apple may still revise it.
+- Regularity covers 14 nights, so it says which 14 and how many of them were used, never "last night".
+- The words change at noon and at midnight, also while the screen stays open.
 - An older value never takes the place of a missing one without a word. Its date is in bold, with the reason why there is nothing newer.
-- A day without a value can still show what was usual before it.
+- A day without a value can still show the 30-day median before it.
 
 ## The chart
 
@@ -50,7 +52,17 @@ The words compare a value with the 30 calendar days before it, never with the da
 
 ## Today's data, or known that day
 
-The chart is made from the data as it is today. A single day can also show **what was known that day**: only what PulseMood had read by the end of that day, on that day's clock. If its time zone isn't certain, the clock of the iPhone now is used. For today, that is until now.
+The chart is made from the data as it is today. A single day can also show **what was known that day**: only what PulseMood had read before that day ended. For a day that isn't over, that is until now.
+
+The day ended at midnight, by the clock the record knew at that moment:
+
+- The clock is the time zone of the last reading of Apple's that had ended and had been read by then. Without one, it is the zone noted at the start of the record.
+- If a reading showed that the day was already over somewhere else, for example after a flight, the day ended when that reading arrived.
+- What came at midnight belongs to the next day. This is the same for readings, settings, deletions and the first import.
+- Later readings can't move the end of a day, and neither can the clock of the iPhone now.
+- If the record can't say which time zone it was, the page says that the end is a guess and which clock was used.
+
+Readings deleted since, or of a type that can't be read now, can't give a time zone either.
 
 This works only if the record existed and its first import was complete by then. Otherwise the page says so. If something the day may depend on was deleted since, or can't be read now, a warning says that the result may have been different.
 
