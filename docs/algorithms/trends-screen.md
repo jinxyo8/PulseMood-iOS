@@ -62,7 +62,12 @@ The day ended at midnight, by the clock the record knew at that moment:
 - Later readings can't move the end of a day, and neither can the clock of the iPhone now.
 - If the record can't say which time zone it was, the page says that the end is a guess and which clock was used.
 
-Readings deleted since, or of a type that can't be read now, can't give a time zone either.
+A reading that was deleted since, or is of a type that can't be read now, can't give a time zone any more. The end of the day may then be another one than before, and so may the result. The page says so whenever that is possible:
+
+- Of a deleted reading only the type, the day and two times are kept, so it may have named any zone. It counts unless it was gone before the day could end anywhere, was read after the day, or a newer reading had the last word.
+- A reading that can't be read now is still in the record. It counts only if the day would have ended at another time with it. Its value isn't used.
+
+This is careful on purpose, so the note can also appear where nothing has changed.
 
 This works only if the record existed and its first import was complete by then. Otherwise the page says so. If something the day may depend on was deleted since, or can't be read now, a warning says that the result may have been different.
 

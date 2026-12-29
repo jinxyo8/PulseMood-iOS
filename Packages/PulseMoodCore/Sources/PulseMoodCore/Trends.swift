@@ -89,27 +89,52 @@ public struct DayEnd: Hashable, Sendable {
     public let lastMoment: Date
     public let isOver: Bool
     public let timeZoneId: String
-    /// False if nothing in the record said so by then, and the zone at its start isn't certain either.
-    public let isTimeZoneCertain: Bool
+    /// Why the end is only a guess. Nil if it isn't.
+    public let doubt: Doubt?
+
+    public enum Doubt: Hashable, Sendable {
+        /// Nothing in the record said which zone it was by then, and the one at its start isn't certain either.
+        case notRecorded
+        /// Something that is deleted or can't be read now may have said that it was another zone.
+        case lost
+    }
+
+    /// The zone of the last record of Apple's that had ended, once it had been read. The same rule as for the values.
+    private struct Hint { var known: Date; var end: Date; var zone: String }
 
     public init(_ day: LocalDay, in history: RecordHistory, now: Date) {
         // Midnight is between these two in every zone. Only what is learned meanwhile can matter.
         let next = Date(timeIntervalSince1970: Double(day.number + 1) * 86_400)
         let first = next.addingTimeInterval(-15 * 3600), last = next.addingTimeInterval(15 * 3600)
 
-        struct Hint { var known: Date; var end: Date; var zone: String }
-        // The same rule as for the values: the zone of the last record of Apple's that had ended, once it had been read.
-        let hints = history.entries.compactMap { entry -> Hint? in
+        var hints: [Hint] = [], hidden: [Hint] = []
+        for entry in history.entries {
             let r = entry.record, known = max(entry.firstObservedAt, r.end)
-            guard known <= last, r.source.bundleId.hasPrefix("com.apple."), history.isUsable(r),
-                  let zone = r.timeZoneId, TimeZone(identifier: zone) != nil else { return nil }
-            return Hint(known: known, end: r.end, zone: zone)
-        }.sorted { $0.known < $1.known }
-        let notes = history.settings.filter { $0.name == .timeZone }.map(\.date)
-        let moments = Set([first] + hints.map(\.known).filter { $0 > first } + notes.filter { $0 > first && $0 <= last }).sorted()
+            guard known <= last, r.source.bundleId.hasPrefix("com.apple."), RecordHistory.used.contains(r.metric),
+                  let zone = r.timeZoneId, TimeZone(identifier: zone) != nil else { continue }
+            let hint = Hint(known: known, end: r.end, zone: zone)
+            if history.isUsable(r) { hints.append(hint) } else { hidden.append(hint) }
+        }
+        hints.sort { $0.known < $1.known }
+        func find(_ hints: [Hint]) -> (end: Date, zone: String, isRecorded: Bool) { Self.find(day, hints, history, from: first, to: last) }
+        let found = find(hints)
+        isOver = found.end <= now
+        lastMoment = isOver ? found.end.justBefore : now
+        timeZoneId = found.zone
 
-        var i = 0, best: Hint?
-        var end = last, zone = "UTC", isCertain = false
+        /// What can't be read now is still there, so it can be tried. It only says how sure the end is.
+        func isHiddenMissed() -> Bool {
+            !hidden.isEmpty && find((hints + hidden).sorted { $0.known < $1.known }).end != found.end
+        }
+        doubt = !found.isRecorded ? .notRecorded
+            : Self.mayMissDeleted(history.tombstones, hints, from: first, to: lastMoment) || isHiddenMissed() ? .lost : nil
+    }
+
+    private static func find(_ day: LocalDay, _ hints: [Hint], _ history: RecordHistory, from first: Date, to last: Date)
+        -> (end: Date, zone: String, isRecorded: Bool) {
+        let notes = history.settings.filter { $0.name == .timeZone }.map(\.date)
+        let moments = Set([first] + (hints.map(\.known) + notes).filter { $0 > first && $0 <= last }).sorted()
+        var i = 0, best: Hint?, out = (end: last, zone: "UTC", isRecorded: false)
         for (n, moment) in moments.enumerated() {
             while i < hints.count, hints[i].known <= moment {
                 if best.map({ ($0.end, $0.zone) < (hints[i].end, hints[i].zone) }) ?? true { best = hints[i] }
@@ -117,17 +142,28 @@ public struct DayEnd: Hashable, Sendable {
             }
             let start = StartingZone(startedAt: history.info.startedAt, log: history.settings.filter { $0.date <= moment })
             let id = best?.zone ?? start.identifier
-            let midnight = Self.midnight(after: day, in: TimeZone(identifier: id) ?? .gmt)
+            let midnight = midnight(after: day, in: TimeZone(identifier: id) ?? .gmt)
             // A trip or a late reading may show that the day is already over.
-            if midnight > moment || n == 0 { (zone, isCertain) = (id, best != nil || start.isCertain) }
-            end = max(moment, midnight)
+            if midnight > moment || n == 0 { (out.zone, out.isRecorded) = (id, best != nil || start.isCertain) }
+            out.end = max(moment, midnight)
             // What comes at midnight is too late to count.
-            if n + 1 == moments.count || end <= moments[n + 1] { break }
+            if n + 1 == moments.count || out.end <= moments[n + 1] { break }
         }
-        isOver = end <= now
-        lastMoment = isOver ? end.justBefore : now
-        timeZoneId = zone
-        isTimeZoneCertain = isCertain
+        return out
+    }
+
+    /// Nothing is kept of a deleted reading but its type, its day and when it was here. So it may have named any zone,
+    /// unless it was gone before the day could end anywhere, came too late, or a newer reading had the last word.
+    private static func mayMissDeleted(_ marks: [SampleLedger.Tombstone], _ hints: [Hint], from first: Date, to lastMoment: Date) -> Bool {
+        var newest: [Date] = []
+        for hint in hints { newest.append(max(hint.end, newest.last ?? .distantPast)) }
+        return marks.contains { mark in
+            guard RecordHistory.used.contains(mark.metric), mark.deletedAt > first, mark.firstObservedAt <= lastMoment else { return false }
+            // It ended before it was read, and within a day of its start.
+            let end = min(mark.firstObservedAt, Date(timeIntervalSince1970: Double(mark.day.number + 2) * 86_400 + 12 * 3600))
+            let i = hints.partitionIndex { $0.known > max(first, mark.firstObservedAt) }
+            return i == 0 || newest[i - 1] <= end
+        }
     }
 
     /// The first moment of the next day. Days with a clock change are shorter or longer.

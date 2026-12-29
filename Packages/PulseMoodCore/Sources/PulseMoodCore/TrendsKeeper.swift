@@ -26,7 +26,8 @@ public final class TrendsKeeper {
     /// Something changed. `clearing` also takes the results off the screen, for changes that remove data.
     public func invalidate(clearing: Bool = false) {
         revision += 1
-        cancel()
+        task?.cancel()
+        replay?.cancel()
         if clearing { (trends, problem) = (nil, nil) }
     }
 
@@ -43,7 +44,10 @@ public final class TrendsKeeper {
     /// Stops for now, for example when the iPhone locks. What is on screen stays.
     public func cancel() {
         task?.cancel()
-        replay?.cancel()
+        guard let replay else { return }
+        // Noted now, because the app may be back before the calculation has stopped.
+        replay.cancel()
+        (self.replay, wasReplayStopped) = (nil, true)
     }
 
     /// Asks for the calculation again if it was stopped, or if the day has changed.
@@ -67,7 +71,8 @@ public final class TrendsKeeper {
         replay = work
         let result = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
         if replay == work { replay = nil }
-        guard mine == revision, !work.isCancelled else { wasReplayStopped = true; return nil }
+        // Stopped by `cancel`, which has noted it, or nobody waits for this one any more.
+        guard mine == revision, !work.isCancelled else { return nil }
         if case .failure(is CancellationError) = result { wasReplayStopped = true; return nil }
         return result
     }

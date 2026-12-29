@@ -17,7 +17,7 @@ public struct RecordHistory: Sendable {
         self.settings = settings
     }
 
-    private static let used = Set(Signal.allCases.flatMap(\.inputs))
+    static let used = Set(Signal.allCases.flatMap(\.inputs))
 
     /// Of a type that a value is made from, and still allowed to be read.
     func isUsable(_ r: HealthRecord) -> Bool { Self.used.contains(r.metric) && states[r.metric]?.allows(r.start) ?? true }

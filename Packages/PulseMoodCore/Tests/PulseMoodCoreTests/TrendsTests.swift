@@ -116,7 +116,7 @@ import Testing
 
         // Midnight itself belongs to the next day, and nothing fits in between.
         let over = end("2026-10-25"), last = over.lastMoment
-        #expect(over.isOver && over.timeZoneId == paris && over.isTimeZoneCertain && last < midnight("2026-10-25"))
+        #expect(over.isOver && over.timeZoneId == paris && over.doubt == nil && last < midnight("2026-10-25"))
         #expect(last.timeIntervalSinceReferenceDate.nextUp == midnight("2026-10-25").timeIntervalSinceReferenceDate)
         // A day that isn't over goes up to now, and now counts.
         let running = end("2026-10-25", now: "2026-10-25 09:30")
@@ -195,7 +195,7 @@ import Testing
             return DayEnd(day, in: h, now: now)
         }
         let home = reading(tokyo, ended: "2026-02-05 01:00", seen: "2026-02-05 02:00"), tokyoEnd = at("2026-02-06 00:00", tokyo).justBefore
-        #expect(end([home]).lastMoment == tokyoEnd && end([home]).timeZoneId == tokyo && end([home]).isTimeZoneCertain)
+        #expect(end([home]).lastMoment == tokyoEnd && end([home]).timeZoneId == tokyo && end([home]).doubt == nil)
 
         // A reading of that day that arrives after it ended says it was elsewhere. The replay stays the same.
         let late = reading(angeles, ended: "2026-02-05 14:00", seen: "2026-02-05 15:00")
@@ -211,13 +211,68 @@ import Testing
         // Without a zone in the readings, or from another app, the zone at the start of the record stands in.
         #expect(end([reading(nil, ended: "2026-02-05 01:00", seen: "2026-02-05 02:00")]).timeZoneId == "UTC")
         let start = end([]) { $0.settings[0].value = tokyo }
-        #expect(start.lastMoment == tokyoEnd && start.isTimeZoneCertain)
+        #expect(start.lastMoment == tokyoEnd && start.doubt == nil)
         // Noted only later, it is a guess, and one noted after the day changes nothing.
         let guess = end([]) { $0.settings[0] = .init(name: .timeZone, value: tokyo, date: at("2026-02-03 00:00")) }
-        #expect(guess.lastMoment == tokyoEnd && !guess.isTimeZoneCertain)
+        #expect(guess.lastMoment == tokyoEnd && guess.doubt == .notRecorded)
         let after = end([]) { $0.settings[0] = .init(name: .timeZone, value: tokyo, date: at("2026-02-08 00:00")) }
-        #expect(after.lastMoment == at("2026-02-06 00:00").justBefore && !after.isTimeZoneCertain && after.timeZoneId == "UTC")
+        #expect(after.lastMoment == at("2026-02-06 00:00").justBefore && after.doubt == .notRecorded && after.timeZoneId == "UTC")
         #expect(english.uncertainEnd(after)?.contains("UTC") == true && chinese.uncertainEnd(after)?.contains("UTC") == true && english.uncertainEnd(start) == nil)
+    }
+
+    /// A reading from Tokyo ended the day at 15:00. Without it, the day goes on to midnight in UTC and takes in what came at 18:00.
+    @Test func aLostTimeZoneIsNoted() throws {
+        let tokyo = "Asia/Tokyo", now = at("2026-02-10 09:00"), day = LocalDay(at("2026-02-05 12:00"), in: utc)
+        func heart(_ ended: String, seen: String, zone: String? = "Asia/Tokyo") -> SampleLedger.Entry {
+            var record = HealthRecord(q(.heartRate, 60, at(ended).addingTimeInterval(-60), at(ended)))
+            record.timeZoneId = zone
+            return .init(record: record, firstObservedAt: at(seen))
+        }
+        func known(_ entries: [SampleLedger.Entry], _ change: (inout RecordHistory) -> Void = { _ in }) throws -> (value: Double?, end: DayEnd) {
+            var h = history([(35, 61, "2026-02-05 18:00")])
+            h.entries += entries
+            h.settings.append(.init(name: .mainWatchChoice, value: watch.key, date: at("2026-02-01 08:00")))
+            change(&h)
+            let known = try Trends.known(h, .restingHeartRate, on: day, now: now)
+            return (try known.day.get().value, known.end)
+        }
+        func deleted(_ metric: MetricType = .heartRate, day name: String = "2026-02-05", seen: String = "2026-02-05 06:00", at gone: String = "2026-02-08 10:00") throws -> DayEnd {
+            try known([]) { $0.tombstones = [.init(metric: metric, day: LocalDay(at(name + " 12:00"), in: utc), firstObservedAt: at(seen), deletedAt: at(gone))] }.end
+        }
+        let reading = heart("2026-02-05 05:00", seen: "2026-02-05 06:00")
+        let before = try known([reading])
+        #expect(before.value == nil && before.end.doubt == nil && before.end.timeZoneId == tokyo)
+
+        // Deleted: the answer is another one now, and says so.
+        let after = try known([]) { $0.tombstones = [.init(metric: .heartRate, day: day, firstObservedAt: at("2026-02-05 06:00"), deletedAt: at("2026-02-08 10:00"))] }
+        #expect(after.value == 61 && after.end.doubt == .lost && after.end.timeZoneId == "UTC")
+        #expect(english.uncertainEnd(after.end)?.contains("may have been different") == true && chinese.uncertainEnd(after.end)?.contains("可能不同") == true)
+        // The same without access to the type, for all of it or for older readings only.
+        for limit in [{ (s: inout RecordState) in s.unavailableSince = at("2026-02-08 10:00") }, { $0.readableFrom = at("2026-02-07 00:00") }] {
+            var state = RecordState(metric: .heartRate)
+            limit(&state)
+            let hidden = try known([reading]) { $0.states[.heartRate] = state }
+            #expect(hidden.value == 61 && hidden.end.doubt == .lost && hidden.end.timeZoneId == "UTC")
+            // The same zone, or none: nothing is lost.
+            for zone in ["UTC", nil] {
+                #expect(try known([heart("2026-02-05 05:00", seen: "2026-02-05 06:00", zone: zone)]) { $0.states[.heartRate] = state }.end.doubt == nil)
+            }
+        }
+
+        // Deleted on the day itself, but after it had ended in Tokyo.
+        #expect(try deleted(at: "2026-02-05 16:00").doubt == .lost)
+        // It can't have mattered if it was gone before the day could end anywhere, came after the day, or is of a type that is never used.
+        #expect(try deleted(at: "2026-02-05 08:59").doubt == nil)
+        #expect(try deleted(seen: "2026-02-06 00:00").doubt == nil)
+        #expect(try deleted(.stepCount).doubt == nil)
+        // Nor if a newer reading had the last word.
+        let newer = heart("2026-02-05 08:00", seen: "2026-02-05 08:30")
+        func beside(_ entry: SampleLedger.Entry, day name: String, seen: String) throws -> DayEnd {
+            try known([entry]) { $0.tombstones = [.init(metric: .heartRate, day: LocalDay(at(name + " 12:00"), in: utc), firstObservedAt: at(seen), deletedAt: at("2026-02-08 10:00"))] }.end
+        }
+        #expect(try beside(newer, day: "2026-02-05", seen: "2026-02-05 06:00").doubt == nil)
+        #expect(try beside(newer, day: "2026-01-20", seen: "2026-02-05 12:00").doubt == nil, "An old one that was read late")
+        #expect(try beside(newer, day: "2026-02-05", seen: "2026-02-05 12:00").doubt == .lost)
     }
 
     /// Whatever arrives after the day, and wherever the iPhone is by then, the answer about it stays the same.
@@ -243,24 +298,43 @@ import Testing
     @MainActor @Test func lookingBackStopsWithTheApp() async throws {
         let h = history([(35, 80, "2026-02-05 23:00")]), now = at("2026-02-10 09:00"), day = first.advanced(by: 35)
         let keeper = TrendsKeeper()
-        for change in [{ (k: TrendsKeeper) in k.cancel() }, { $0.invalidate() }, { $0.hold() }] {
+        func ask(_ gate: Gate? = nil) async -> Double? {
+            let known = await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { await gate?.pass(); return h }
+            return try? known?.get().day.get().value
+        }
+        // Back before or after the calculation has really stopped.
+        for isBackFirst in [true, false] {
             let gate = Gate(), attempt = keeper.attempt
-            let running = Task { await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { await gate.pass(); return h } }
+            let running = Task { await ask(gate) }
+            while await gate.visitors == 0 { await Task.yield() }
+            keeper.cancel()
+            if isBackFirst { keeper.resume(now: now, zone: utc) } else { await gate.open() }
+            if isBackFirst { #expect(keeper.attempt == attempt + 1, "The page asks again at once"); #expect(await ask() == 80) }
+            await gate.open()
+            #expect(await running.value == nil)
+            keeper.resume(now: now, zone: utc)
+            #expect(keeper.attempt == attempt + 1, "Only once")
+            #expect(await ask() == 80)
+        }
+        // A change of the record has a number of its own, and so has the end of a deletion.
+        for change in [{ (k: TrendsKeeper) in k.invalidate() }, { $0.hold() }] {
+            let gate = Gate(), revision = keeper.revision
+            let running = Task { await ask(gate) }
             while await gate.visitors == 0 { await Task.yield() }
             change(keeper)
+            #expect(keeper.revision > revision)
             await gate.open()
             #expect(await running.value == nil)
             if keeper.isOnHold {
-                #expect(await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { h } == nil)
+                #expect(await ask() == nil)
                 keeper.release()
             }
-            keeper.resume(now: now, zone: utc)
-            #expect(keeper.attempt == attempt + 1, "The page asks again")
-            #expect(try await keeper.known(.restingHeartRate, on: day, now: now, mayRun: true) { h }?.get().day.get().value == 80)
-            keeper.resume(now: now, zone: utc)
-            #expect(keeper.attempt == attempt + 1, "Only once")
+            #expect(await ask() == 80)
         }
+        let attempt = keeper.attempt
         #expect(await keeper.known(.restingHeartRate, on: day, now: now, mayRun: false) { Issue.record("Read while locked"); return h } == nil)
+        keeper.resume(now: now, zone: utc)
+        #expect(keeper.attempt == attempt + 1)
     }
 
     /// Holds a load until it is told to go on.

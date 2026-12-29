@@ -192,9 +192,16 @@ public struct TrendTexts: Sendable {
 
     /// Only if the end of that day is a guess.
     public func uncertainEnd(_ end: DayEnd) -> String? {
-        end.isTimeZoneCertain || !end.isOver ? nil
-            : t("The record doesn't say which time zone this day was in. Its end is a guess, by the clock of \(end.timeZoneId).",
-                "记录中没有说明这一天所在的时区。这一天的结束时间是按 \(end.timeZoneId) 时间推测的。")
+        end.doubt.map {
+            switch $0 {
+            case .notRecorded:
+                t("The record doesn't say which time zone this day was in. When it ended is a guess, by the clock of \(end.timeZoneId).",
+                  "记录中没有说明这一天所在的时区。它的结束时间是按 \(end.timeZoneId) 时间推测的。")
+            case .lost:
+                t("Something that was deleted later or can't be read now may have been from another time zone. When this day ended is a guess, by the clock of \(end.timeZoneId), so the result may have been different.",
+                  "后来被删除或现在无法读取的内容可能来自另一个时区。这一天的结束时间是按 \(end.timeZoneId) 时间推测的，因此当时的结果可能不同。")
+            }
+        }
     }
 
     public var notKnown: String {
