@@ -29,7 +29,7 @@ The current release is a **data audit and calibration tool**. It doesn't score r
 | Previews a small calibration summary you can choose to share | Works in the simulator, not yet checked on a real iPhone |
 | Keeps an on-device record of what it read, if you agree | Works in the simulator, not yet checked on a real iPhone |
 | English and Simplified Chinese | Works |
-| Personal baselines and trends | Planned for v0.2 |
+| Shows personal baselines and trends from that record | Works in the simulator with made-up data. The rules are provisional |
 | Recovery, mood logging, daytime load, alerts, Apple Watch app, widgets | Planned later. No code yet |
 
 The first version (0.1) has been run on a real iPhone. Everything added since has been tested only on a simulated one. See the [roadmap](docs/roadmap/README.md).
@@ -63,13 +63,13 @@ The second command prints a report from made-up data. Add `--format zh` for Chin
 | `Packages/PulseMoodCore` | All calculations, in plain Swift. No Apple frameworks, so it's tested on Linux. |
 | `Packages/PulseMoodIngestion` | Reads HealthKit, as a frozen snapshot or in small steps. |
 | `Packages/PulseMoodStore` | Keeps the on-device record with SwiftData. |
-| `App/PulseMood` | The SwiftUI app: Overview, Sampling, Coverage and Feasibility. |
+| `App/PulseMood` | The SwiftUI app: Overview, Trends, Sampling, Coverage and Feasibility. |
 
 There are no third-party libraries. More in [architecture](docs/architecture/README.md).
 
 ## Open about its methods
 
-Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md) and the [planned baselines](docs/algorithms/baselines-and-trends.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
+Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md), [baselines and trends](docs/algorithms/baselines-and-trends.md) and the [Trends screen](docs/algorithms/trends-screen.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
 
 ## Privacy
 

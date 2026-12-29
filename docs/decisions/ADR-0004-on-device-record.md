@@ -2,7 +2,7 @@
 
 [简体中文](ADR-0004-on-device-record.zh-CN.md)
 
-- **Status:** accepted, December 2026. In the app. No result uses the record yet.
+- **Status:** accepted, December 2026. In the app. The Trends tab is made from it.
 
 ## Context
 

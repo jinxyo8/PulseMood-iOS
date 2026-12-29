@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), their quality and confidence (`Assessments`), and notes on gradual change (`GradualChanges`) are calculated, but not shown yet.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), their quality and confidence (`Assessments`), and notes on gradual change (`GradualChanges`) are calculated and shown on the [Trends screen](trends-screen.md).** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 

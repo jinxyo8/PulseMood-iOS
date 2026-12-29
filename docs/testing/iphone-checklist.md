@@ -25,7 +25,7 @@ Follow "Run it" in the [README](../../README.md). Then:
 
 | ID | Do this | Expected |
 | --- | --- | --- |
-| B1 | Open the app and look at all four tabs | Overview offers **Read Health data**. The others say "No audit yet" |
+| B1 | Open the app and look at all five tabs | Overview offers **Read Health data**. Trends says "No on-device record". The others say "No audit yet" |
 | B2 | Tap **Use sample data** | Results appear, every tab says the data is made up, and no Health permission is asked for |
 | B3 | Scroll each tab to the end | Nothing is cut off, overlapping or hidden behind the tab bar |
 | B4 | Repeat with 180 and 365 days | Both finish, and the dates get longer |
@@ -78,6 +78,22 @@ Start with a saved report from the version before, if you can.
 | R8 | Turn off one type in the Health permissions and reopen PulseMood | The record says that this type can't be read now. Turn it on again and reopen: the note goes away |
 | R9 | Repeat R5 and R6. While the record updates after the deletion, look at the share buttons in Feasibility | They are off or the report is already without the entry. This may be too quick to see. If so, note "too quick" |
 | R10 | Tap **Delete saved data**, then close the app fully and reopen it, twice | No report, no "On-device record", and no update starts by itself |
+
+## Trends
+
+These need the on-device record, with its first update finished. Compare on the iPhone only and note pass or fail, never the numbers.
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| T1 | Open **Trends**. Note how long it takes until the signals appear | Five signals, or a reason for each one without a value. Note only the seconds |
+| T2 | Compare the newest resting heart rate and sleep duration with the same day in Health | Resting heart rate is the same. Sleep duration is about the same, without naps |
+| T3 | Look at the date line of each signal | Nothing older than last night or today is presented as new |
+| T4 | Open a signal and choose 30, 90 and 365 days | The chart changes, gaps stay gaps, and nothing freezes |
+| T5 | Open a day from before you kept the record, and choose **Known that day** | It says that PulseMood had no complete record by then |
+| T6 | Do the same for today | Results appear |
+| T7 | In Health, delete a made-up entry you added for this test, then reopen PulseMood and look at Trends | Trends goes away or shows that it is calculating, then comes back |
+| T8 | Lock the iPhone while Trends is calculating. Unlock after 30 seconds | It finishes by itself. No crash |
+| T9 | Read all pages of one signal in Chinese, then with the largest ordinary text size | No English sentences left, and nothing cut off |
 
 ## No network use
 
