@@ -377,6 +377,35 @@ import Testing
         try await store.deleteAll()
     }
 
+    /// Reading goes in parts of 2,000 rows. Nothing may be lost, doubled or changed where they meet.
+    @Test func everyReadingComesBackOnce() async throws {
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start, zone: Self.utc)
+        // The second differs from the first only in its version of watchOS.
+        let sources = [Self.watch, SampleSource(bundleId: "com.apple.health.A", deviceModel: "Watch7,5", osVersion: "26.1"),
+                       SampleSource(bundleId: "com.apple.health.B", deviceModel: "Watch6,2", osVersion: "26.0")]
+        var expected: Set<SampleLedger.Entry> = [], count = 0
+        for (metric, amount) in [(MetricType.hrvSDNN, 2000), (.heartRate, 4501)] {
+            let readings = (0..<amount).map { i in
+                HealthRecord(QuantitySample(metric: metric, value: 40 + Double(i) / 100, start: Self.start.addingTimeInterval(-600 * Double(i + 1)),
+                                            source: sources[i % 3], timeZoneId: "UTC"))
+            }
+            // Two parts, first seen on different days.
+            for (part, day) in [(readings[..<1500], 0.0), (readings[1500...], 1.0)] {
+                let seen = Self.start.addingTimeInterval(day * 86_400)
+                var state = RecordState(metric: metric)
+                state.anchor = Data("\(day)".utf8)
+                try await store.commit(RecordCommit(state: state, inserted: Array(part), deleted: []), observedAt: seen,
+                                       zone: Self.utc, session: store.session())
+                expected.formUnion(part.map { SampleLedger.Entry(record: $0, firstObservedAt: seen) })
+            }
+            count += amount
+        }
+        let entries = try #require(try await store.history()).entries
+        #expect(entries.count == count && Set(entries) == expected)
+        try await store.deleteAll()
+    }
+
     /// A made-up year through the real sync. Prints time and size, which real iPhones will differ from.
     @Test func aYearOfReadings() async throws {
         let store = RecordStore(folder: folder)
