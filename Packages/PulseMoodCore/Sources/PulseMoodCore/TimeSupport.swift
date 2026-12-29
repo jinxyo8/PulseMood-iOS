@@ -39,17 +39,26 @@ public struct ZoneTimeline: Sendable {
     private let zones: [TimeZone]
     private let fallback: TimeZone
 
+    /// False: a moment before the first record takes the fallback, never the zone of a later record.
+    private let looksAhead: Bool
+
     public init(snapshot: HealthSnapshot) {
-        fallback = TimeZone(identifier: snapshot.defaultTimeZoneId) ?? TimeZone(identifier: "UTC")!
-        var points: [(Date, String)] = []
         // Only system-written records: some third-party apps stamp everything as UTC.
-        for s in snapshot.sleep where s.source.bundleId.hasPrefix("com.apple.") {
-            if let z = s.timeZoneId { points.append((s.start, z)) }
-        }
-        for q in snapshot.quantities where q.source.bundleId.hasPrefix("com.apple.") {
-            if let z = q.timeZoneId { points.append((q.start, z)) }
-        }
-        points.sort { ($0.0, $0.1) < ($1.0, $1.1) }
+        let sleep = snapshot.sleep.filter { $0.source.bundleId.hasPrefix("com.apple.") }.map { ($0.start, $0.timeZoneId) }
+        let quantities = snapshot.quantities.filter { $0.source.bundleId.hasPrefix("com.apple.") }.map { ($0.start, $0.timeZoneId) }
+        self.init(points: sleep + quantities, fallback: snapshot.defaultTimeZoneId, looksAhead: true)
+    }
+
+    /// Only looks back: a moment takes the zone of the last record that had ended by then, or else `startingZone`.
+    init(records: [HealthRecord], startingZone: String) {
+        self.init(points: records.filter { $0.source.bundleId.hasPrefix("com.apple.") }.map { ($0.end, $0.timeZoneId) },
+                  fallback: startingZone, looksAhead: false)
+    }
+
+    private init(points: [(Date, String?)], fallback: String, looksAhead: Bool) {
+        self.fallback = TimeZone(identifier: fallback) ?? TimeZone(identifier: "UTC")!
+        self.looksAhead = looksAhead
+        let points = points.compactMap { date, id in id.map { (date, $0) } }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
         var starts: [Date] = [], zones: [TimeZone] = []
         for (date, id) in points where zones.last?.identifier != id {
             guard let zone = TimeZone(identifier: id) else { continue }
@@ -62,10 +71,13 @@ public struct ZoneTimeline: Sendable {
         self.zones = zones
     }
 
+    /// Whether a record says which zone it was, by then.
+    func isRecorded(at date: Date) -> Bool { starts.first.map { $0 <= date } ?? false }
+
     public func zone(at date: Date) -> TimeZone {
         let i = starts.partitionIndex { $0 > date }
         if i > 0 { return zones[i - 1] }
-        return zones.first ?? fallback
+        return (looksAhead ? zones.first : nil) ?? fallback
     }
 
     public func day(_ date: Date) -> LocalDay { LocalDay(date, in: zone(at: date)) }

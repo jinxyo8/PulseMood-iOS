@@ -20,6 +20,7 @@ Baselines need to know what the app knew on a given day. Health only shows today
    - The main watch has two notes: the one the user asked for, or "automatic", and the one really in use. They differ when the chosen watch has no data. A time without any watch is noted too.
    - A choice counts from the moment it is made and never changes earlier days. It stays until the user picks another watch or goes back to automatic. If it can't be saved, the app says so and tries again, keeping the time of each choice.
    - The time zone is saved in the same step that starts the record.
+   - The end of the first import is noted once. Nothing is calculated from the record before that. For records from earlier versions, the last sync before the note counts.
 8. **SwiftData, in its own package.** `PulseMoodStore` keeps the files encrypted while the iPhone is locked and out of backups. The rules stay in `PulseMoodCore`, so they are tested on Linux.
 
 ## Consequences

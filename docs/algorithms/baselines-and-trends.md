@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: planned for v0.2. Not implemented.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day is calculated (`DailyValues`), but not shown yet. Everything after that is planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 
@@ -21,7 +21,52 @@
 | Sleep regularity | 14 nights | Spread of the middle of sleep, in minutes. At least 10 valid nights |
 | Daytime HRV | A situation | Only maturity, sampling and data quality are shown, not a trend |
 
-Regularity works on a 24-hour circle, so 23:55 and 00:05 are 10 minutes apart. The centre is the middle of sleep with the smallest total distance to the others, and the result is the median distance to it. It isn't turned into a score.
+Regularity works on a 24-hour circle, so 23:55 and 00:05 are 10 minutes apart. The centre is the middle of sleep with the smallest total distance to the others, and the result is the median distance to it. It isn't turned into a score. The value for a day uses that night and the 13 before it. Missing nights don't pull in older ones.
+
+Values come only from the on-device record, once its first import is complete. They are calculated again each time and never stored. Each one says how many readings were used and left out, their sources, the main watch, the time zone and whether it is certain. The result as a whole says which versions of the rules made it, and what was known by when.
+
+### Which sleep is the night
+
+Grouping, the 3 hours and the window from 03:00 to 15:00 are the same as in the [data audit](data-audit.md). In addition:
+
+- If two sleeps qualify for one date, the one with more time asleep counts, then the later one.
+- Overlapping pieces count once. Gaps don't count. Time awake doesn't count either, unless a better source says asleep.
+- The middle of sleep is halfway between falling asleep and finally waking up, in elapsed time. It is read on the clock of the place of waking up.
+- A sleep that ends at 22:30 or later, so 90 minutes or less before midnight, may go on. It isn't judged on that day.
+
+### Which readings count
+
+- **HRV:** 5 to 300 ms, not within 90 minutes after a workout and not during a mindful session. A reading is also left out if its Z-score is above 3.5 against the usable overnight readings of the 90 days before, unless the heart rate in the 15 minutes before it is at or below its median on those nights. This needs 30 readings from 14 nights and some spread. Otherwise only the fixed limits apply. That heart rate is taken as it was at that moment: nothing recorded later counts for or against the reading, also not by making another watch the main one.
+- **HRV while awake:** the whole night counts, from falling asleep to finally waking up, also short times awake in between. The audit does the same. Calibration will compare this with sleep only, and any change will get a new version.
+- **Main watch:** the one the user had chosen when the night ended, if it recorded anything in the 90 days before. Otherwise the watch with the newest heart rate, HRV or sleep at that moment. For resting heart rate, the end of the day takes the place of the end of the night. The other sources still fill in where the main watch has nothing.
+- **When sources disagree about the end of the night:** the earliest end decides which watch was the main one, so a choice made after waking up never counts. If a later end would have given another watch, the value is marked as ambiguous.
+- **Resting heart rate:** the best source for that day, then its newest version. That is the one that covers more of the day, whatever arrived first.
+- **Time zone:** the one of the last system record that had ended by then, or else the one saved when the record started. That one is marked as uncertain for nights before the record, and when it was noted late. Regularity is only certain if all its nights are.
+
+### Why there is no value
+
+| Code | Meaning |
+| --- | --- |
+| `no_sleep` | No sleep ended that day |
+| `sleep_too_short` | There was sleep, but less than 3 hours |
+| `sleep_outside_window` | Long enough, but it ended outside 03:00 to 15:00 |
+| `no_sleep_stages` | A night without core, deep or REM sleep |
+| `no_overnight_hrv` | A night without a usable HRV reading |
+| `no_sleeping_heart_rate` | Sleep stages, but no heart rate during them |
+| `no_resting_heart_rate` | Apple gave no value for that day |
+| `metric_missing` | A needed type can't be read for that day, or had nothing recorded by then |
+| `sparse_window` | Fewer than 10 valid nights for regularity |
+
+A value, or a missing one, can also be marked `incomplete_replay`: something it may depend on was deleted since, or can't be read now.
+
+| Value | What it may depend on |
+| --- | --- |
+| Overnight HRV | All its types for that night and the 90 days before |
+| Sleeping heart rate, sleep duration | Their types for that night |
+| Resting heart rate | That day's value |
+| Regularity | All 14 nights |
+
+Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known by that day. For this question alone, the sources of readings that can't be used now count too, but never their values. Effects of effects aren't followed further, such as the nights that judged the nights before.
 
 ## Calculation
 
@@ -47,12 +92,12 @@ A night is current on the day of waking. Without a newer one, it is shown as the
 
 ## No look-ahead
 
-A result for a day may use only what was known on that day. The audit looks at a whole period at once, so three things have to change before baselines use its parts:
+A result for a day may use only what was known on that day. The audit looks at a whole period at once, so three things work differently here:
 
 | Audit | Baselines |
 | --- | --- |
 | Judges a suspiciously high reading against the whole period | Uses only the 90 days before it |
-| Picks the watch used last as the main one | Stores the choice with a start date |
+| Picks the watch used last as the main one | Picks it for each night, and a choice counts from the moment it is made |
 | Fits the workout cut-off on the whole period | Uses a fixed value, stored with its version |
 
 The test: cut the history at day D and calculate, then add later data and calculate again. Both results must be identical.
@@ -75,7 +120,7 @@ Two separate results, never merged into one number, each High, Medium, Low or Un
 - **Data quality:** enough readings, sleep stages, main watch, no missing types.
 - **Confidence:** maturity, valid values in the window, changes of watch or time zone, usable spread.
 
-Planned reason codes, besides those in the [data audit](data-audit.md): `insufficient_baseline`, `sparse_window`, `low_dispersion`, `no_overnight_hrv`, `no_sleep_stages`, `no_sleep`, `metric_missing`, `device_change`, `time_zone_change`, `incomplete_replay`.
+Planned reason codes, besides those above and in the [data audit](data-audit.md): `insufficient_baseline`, `low_dispersion`, `device_change`, `time_zone_change`.
 
 ## Looking back
 
@@ -85,4 +130,4 @@ Planned reason codes, besides those in the [data audit](data-audit.md): `insuffi
 | Reaches back | Up to 365 days | Only to when that record began |
 | Limits | Apple may have revised or removed values | Marked `incomplete_replay` if data was deleted since |
 
-The two are always labelled. When Health reports a deletion, the reading and everything calculated from it are removed too. See [ADR-0003](../decisions/ADR-0003-platform-free-core.md).
+The two are always labelled. A reading from Monday that arrived on Wednesday belongs to rebuilt history, but never to what was known on Monday. When Health reports a deletion, the reading and everything calculated from it are removed too. See [ADR-0003](../decisions/ADR-0003-platform-free-core.md).

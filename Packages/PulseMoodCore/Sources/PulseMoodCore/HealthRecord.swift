@@ -68,7 +68,9 @@ public struct HealthRecord: Codable, Hashable, Sendable {
     }
 
     static func order(_ a: Self, _ b: Self) -> Bool {
-        (a.start, a.end, a.id.uuidString) < (b.start, b.end, b.id.uuidString)
+        if a.start != b.start { return a.start < b.start }
+        if a.end != b.end { return a.end < b.end }
+        return a.id.uuidString < b.id.uuidString
     }
 }
 

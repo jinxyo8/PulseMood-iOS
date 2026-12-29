@@ -20,6 +20,8 @@ public struct SourcePriority: Sendable {
         primaryWatchKey = latest.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
     }
 
+    init(primaryWatchKey: String?) { self.primaryWatchKey = primaryWatchKey }
+
     public func rank(_ source: SampleSource) -> Int {
         if source.key == primaryWatchKey { return 0 }
         return source.isAppleWatchHardware ? 1 : 2
