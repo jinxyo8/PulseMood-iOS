@@ -6,6 +6,9 @@ on:
     inputs:
       only:
         description: One button test to run, such as test4_LanguageFromSettings. Skips the pictures.
+      pictures:
+        description: Only take the pictures, and also print them in the log, smaller
+        type: boolean
   pull_request:
 permissions:
   contents: read
@@ -51,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        half: ${{ fromJSON(inputs.only && '["only"]' || '["first", "second"]') }}
+        half: ${{ fromJSON(inputs.only && '["only"]' || inputs.pictures && '["first"]' || '["first", "second"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +81,7 @@ jobs:
           uptime
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Test the buttons
+        if: ${{ !inputs.pictures }}
         env:
           ONLY: ${{ inputs.only }}
           HALF: ${{ matrix.half }}
@@ -164,8 +168,18 @@ jobs:
             xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
           done
       - name: Add the pictures kept by the button tests
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only && !inputs.pictures }}
         run: xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path screenshots/button-tests
+      - name: Print the pictures
+        # Text to turn back into pictures, for tools that can read the log but not the artifact.
+        if: ${{ !cancelled() && env.DEVICE != '' && inputs.pictures }}
+        run: |
+          mkdir small
+          for PICTURE in screenshots/*.png; do
+            NAME=$(basename "$PICTURE" .png)
+            sips -Z 1100 -s format jpeg -s formatOptions 55 "$PICTURE" --out "small/$NAME.jpg" > /dev/null
+            echo "PICTURE $NAME $(base64 -i "small/$NAME.jpg" | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         with:
@@ -176,7 +190,7 @@ jobs:
     # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator.
     name: Storage tests
     needs: changes
-    if: needs.changes.outputs.needed == 'true' && !inputs.only
+    if: needs.changes.outputs.needed == 'true' && !inputs.only && !inputs.pictures
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -189,7 +203,7 @@ jobs:
     # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
     name: Build with Xcode 27
     needs: changes
-    if: needs.changes.outputs.needed == 'true' && !inputs.only
+    if: needs.changes.outputs.needed == 'true' && !inputs.only && !inputs.pictures
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -205,7 +219,8 @@ jobs:
             ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
   result:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
-    name: App result
+    # A run of only some of the steps has another name, so it can never stand in for all of them.
+    name: ${{ (inputs.only || inputs.pictures) && 'Part of the checks' || 'App result' }}
     needs: [changes, build, storage]
     if: always()
     runs-on: ubuntu-24.04
@@ -216,13 +231,13 @@ jobs:
           NEEDED: ${{ needs.changes.outputs.needed }}
           BUILD: ${{ needs.build.result }}
           STORAGE: ${{ needs.storage.result }}
-          ONLY: ${{ inputs.only }}
+          PART: ${{ inputs.only || inputs.pictures }}
         run: |
           echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD, storage: $STORAGE"
           [ "$CHANGES" = success ] || exit 1
           if [ "$NEEDED" = true ]; then
             [ "$BUILD" = success ] || exit 1
-            [ -n "$ONLY" ] || [ "$STORAGE" = success ]
+            [ "$PART" != false ] && [ -n "$PART" ] || [ "$STORAGE" = success ]
           else
             [ "$BUILD" = skipped ] && [ "$STORAGE" = skipped ]
           fi
