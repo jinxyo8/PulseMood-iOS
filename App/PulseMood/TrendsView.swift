@@ -111,6 +111,8 @@ private struct SignalRow: View {
                 Text("No value in the last 365 days.").font(.footnote).foregroundStyle(.secondary)
             }
         }
+        // As tall as its text needs. Otherwise the list can cut off a name that wraps, with large text.
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 
