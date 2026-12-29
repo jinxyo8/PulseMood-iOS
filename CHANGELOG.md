@@ -22,4 +22,4 @@ The history of this repository starts with the version below. Earlier developmen
 - A reading deleted in Health also leaves the saved report, if the on-device record is on. Before, it stayed until the next read.
 
 ### Tests
-- 86 tests of the calculations and rules, 10 of the storage, and 9 button tests on a simulated iPhone.
+- 87 tests of the calculations and rules, 12 of the storage, and 10 button tests on a simulated iPhone.

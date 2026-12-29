@@ -54,7 +54,7 @@ The core sees Health and the storage only through two protocols, so the tests ca
 | Returns nothing, or fails | The last report stays, marked as old on every screen, also after a restart |
 | Lacks types that earlier reads had | Replaces the report, names the missing types, and lowers the results that need them |
 
-`RecordStore` keeps the record in a folder of its own with the same protection: readings, deletion marks, the position of each type and the log of settings. **Delete saved data** removes both.
+`RecordStore` keeps the record in a folder of its own with the same protection: readings, deletion marks, the position of each type and the log of settings. **Delete saved data** removes both. If that is interrupted, it is finished before anything else is opened.
 
 Sample data is never written to disk and can't be shared as a calibration summary.
 

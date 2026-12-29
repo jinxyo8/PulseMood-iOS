@@ -305,6 +305,43 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
     }
 
+    /// Everything was to be deleted and the report couldn't be: it doesn't come back in this session, after a
+    /// failed or good read, or after a restart. The next launch that can delete it does.
+    func test10_UnfinishedDeletionStaysHidden() {
+        launch(reads: "full")
+        read(keepingRecord: true)
+        XCTAssert(scrollTo("Last updated"), app.debugDescription)
+        for isFirst in [true, false] {
+            app.terminate()
+            app.launchArguments = ["-fakeReads", "error,full", "-failDeletes", "YES"]
+            app.launch()
+            if isFirst {
+                XCTAssert(text(containing: "Saved report").waitForExistence(timeout: 20))
+                openDeleteDialog()
+                app.alerts.buttons["Delete saved data"].tap()
+            }
+            expectUnfinishedDeletion()
+            read()
+            read()
+            expectUnfinishedDeletion()
+        }
+        launch(reads: "error")
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
+        XCTAssertFalse(text(containing: "Couldn't delete the saved data").exists)
+        XCTAssertFalse(scrollTo("Recording since") || app.buttons["Delete saved data"].exists, app.debugDescription)
+        read()
+        XCTAssertFalse(text(containing: "Last report").exists)
+    }
+
+    private func expectUnfinishedDeletion() {
+        app.tabBars.buttons["Feasibility"].tap()
+        XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 20), app.debugDescription)
+        app.tabBars.buttons["Overview"].tap()
+        XCTAssert(text(containing: "Couldn't delete the saved data").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssert(app.buttons["Delete saved data"].exists, "It can be tried again")
+    }
+
     /// Made-up data only. The workflow puts these with the other pictures.
     private func keepPicture(_ name: String) {
         let picture = XCTAttachment(screenshot: app.screenshot())

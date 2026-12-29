@@ -186,6 +186,8 @@ import Testing
         struct Broken: Error {}
         var audit: SavedAudit?
         var fails = false
+        private(set) var isDeleting = false
+        func markDeleting(_ on: Bool) { isDeleting = on }
         func load() throws -> SavedAudit? { if fails { throw Broken() }; return audit }
         func save(_ audit: SavedAudit) throws { if fails { throw Broken() }; self.audit = audit }
         func deleteAll() throws { if fails { throw Broken() }; audit = nil }
@@ -237,6 +239,48 @@ import Testing
         #expect(try await restarted.open()?.snapshot.quantities.map(\.id) == [stays.id])
         #expect(file.audit?.snapshot.quantities.count == 1)
         #expect(try await store.pendingRemovals().isEmpty)
+        try await store.deleteAll()
+    }
+
+    /// The record is deleted but the report can't be: nobody gets the report, also after a restart, until it is gone.
+    @Test func anUnfinishedDeletionGivesOutNothing() async throws {
+        let shown = reading(40)
+        let store = RecordStore(folder: folder), file = FakeFile()
+        let cleaner = ReportCleaner(file: file, records: store)
+        file.audit = report([shown])
+        let before = file.audit
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [shown], anchor: "1")
+        try cleaner.startDeleting()
+        file.fails = true
+        await #expect(throws: FakeFile.Broken.self) { try await cleaner.finishDeleting() }
+        #expect(try await store.info() == nil)
+        #expect(file.audit != nil && file.isDeleting)
+
+        let restarted = ReportCleaner(file: file, records: RecordStore(folder: folder))
+        await #expect(throws: FakeFile.Broken.self) { try await restarted.open() }
+        // An update that was still running can't write its copy back either.
+        await #expect(throws: ReportCleaner.StillDeleting.self) { try await cleaner.clean(before) }
+        file.fails = false
+        await #expect(throws: ReportCleaner.StillDeleting.self) { try await cleaner.clean(before) }
+        #expect(try await restarted.open() == nil)
+        #expect(file.audit == nil && !file.isDeleting)
+        #expect(try await cleaner.clean(nil) == nil)
+    }
+
+    /// The app is left between cleaning the files and noting the settings.
+    @Test func settingsAreNotNotedAfterCancelling() async throws {
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        let task = Task {
+            try await store.cleanFiles()
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await store.note([.timeZone: "UTC"], at: Self.start)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await store.settingLog().isEmpty)
+        try await store.note([.timeZone: "UTC"], at: Self.start)
+        #expect(try await store.settingLog().count == 1)
         try await store.deleteAll()
     }
 

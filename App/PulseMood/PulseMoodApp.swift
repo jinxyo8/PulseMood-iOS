@@ -25,11 +25,14 @@ struct PulseMoodApp: App {
             .environment(model)
             .task { await start() }
             .onChange(of: scenePhase, initial: true) { _, phase in
-                switch phase {
-                case .active: Task { await model.resume() }
-                case .background: model.pause()
-                default: break
-                }
+                // Inactive counts as away: the iPhone may be about to lock.
+                if phase == .active { model.resume() } else { model.pause() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                model.lock()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                model.unlock()
             }
         }
     }

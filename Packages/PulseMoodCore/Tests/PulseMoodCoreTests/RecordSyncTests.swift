@@ -71,6 +71,18 @@ actor FakeHealth: ChangeSource {
     func readableFrom() async throws -> [MetricType: Date]? { limits }
 }
 
+/// Like Health's answers, waiting here doesn't end early when the task is cancelled.
+actor Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    func wait() async { if !isOpen { await withCheckedContinuation { waiting.append($0) } } }
+    func open() {
+        isOpen = true
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+}
+
 /// Storage with the ledger's rules and nothing on disk.
 actor MemoryStorage: RecordStorage {
     private(set) var ledger = SampleLedger()
@@ -359,6 +371,50 @@ actor MemoryStorage: RecordStorage {
         await health.whenAsked(nil)
         try await sync()
         #expect(await ids() == [a.id])
+    }
+
+    /// Active, inactive and active again, or locked and unlocked, while Health is still answering. The late
+    /// answer isn't stored, and coming back waits for the stopped update and then does it afresh.
+    @Test(arguments: [true, false]) @MainActor func leavingDuringAReadStoresNothing(byLocking: Bool) async throws {
+        let a = reading(55, daysAgo: 1)
+        await health.add([a])
+        let (health, storage) = (health, storage)
+        let updates = ForegroundTask()
+        let (asked, ask) = AsyncStream.makeStream(of: Void.self)
+        let answer = Gate()
+        await health.whenAsked {
+            ask.yield()
+            await answer.wait()
+        }
+        var runs = 0
+        let update: @MainActor () async -> Void = {
+            runs += 1
+            var s = RecordSync(source: health, storage: storage)
+            s.now = { Self.start }
+            try? await s.run()
+        }
+        await updates.run(update)
+        #expect(runs == 0, "Not before the app is active")
+
+        updates.update(isActive: true)
+        let first = Task { await updates.run(update) }
+        for await _ in asked { break }
+        if byLocking { updates.update(isUnlocked: false) } else { updates.update(isActive: false) }
+        #expect(!updates.mayRun && updates.isRunning)
+        await updates.run(update)
+        #expect(runs == 1)
+        updates.update(isActive: true, isUnlocked: true)
+        await health.whenAsked(nil)
+        let second = Task { await updates.run(update) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(runs == 1, "One at a time")
+        #expect(await storage.commits == 0)
+        await answer.open()
+        await first.value
+        await second.value
+        #expect(runs == 2 && !updates.isRunning)
+        #expect(await ids() == [a.id])
+        #expect(await storage.info()?.lastSync == Self.start)
     }
 
     /// Whoever shows results made from a reading hears of its deletion before it is stored.
