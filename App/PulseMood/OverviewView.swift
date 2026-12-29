@@ -4,6 +4,7 @@ import SwiftUI
 struct OverviewView: View {
     @Environment(AuditModel.self) private var model
     @State private var confirmsDelete = false
+    @State private var offersRecord = false
 
     var body: some View {
         @Bindable var model = model
@@ -13,7 +14,17 @@ struct OverviewView: View {
                     Picker("History", selection: $model.windowDays) {
                         ForEach([90, 180, 365], id: \.self) { Text("\($0) days").tag($0) }
                     }
-                    Button(model.report == nil || model.isSampleData ? "Read Health data" : "Read again") { Task { await model.readHealth() } }
+                    Button(model.report == nil || model.isSampleData ? "Read Health data" : "Read again") {
+                        if model.recordInfo == nil { offersRecord = true } else { Task { await model.readHealth() } }
+                    }
+                    .disabled(model.isUpdatingRecord)
+                    .alert("Keep a record on this iPhone?", isPresented: $offersRecord) {
+                        Button("Read and keep a record") { Task { await model.readHealth(keepingRecord: true) } }
+                        Button("Only read this report") { Task { await model.readHealth() } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("PulseMood can save up to 365 days of your Health history here. Each time you open the app, it adds what is new and removes what you deleted in Health. The record stays on this iPhone until you delete it. Deleting it changes nothing in Health.")
+                    }
                     #if DEBUG
                     Button("Use sample data") { Task { await model.useSampleData() } }
                     #endif
@@ -57,6 +68,9 @@ struct OverviewView: View {
                             Text("Readings before and after a change may not be directly comparable.")
                         }
                     }
+                }
+                RecordSection()
+                if model.hasSavedData {
                     Section {
                         Button("Delete saved data", role: .destructive) { confirmsDelete = true }
                     }
@@ -66,9 +80,37 @@ struct OverviewView: View {
             .navigationTitle("PulseMood")
             .alert("Delete the saved copy of your Health data?", isPresented: $confirmsDelete) {
                 Button("Cancel", role: .cancel) {}
-                Button("Delete saved data", role: .destructive) { model.deleteEverything() }
+                Button("Delete saved data", role: .destructive) { Task { await model.deleteEverything() } }
             } message: {
-                Text("The originals stay in the Health app.")
+                Text("This removes the report and the record, and stops recording. The originals stay in the Health app.")
+            }
+        }
+    }
+}
+
+/// When the on-device record started and how far it has got. Hidden until there is one.
+private struct RecordSection: View {
+    @Environment(AuditModel.self) private var model
+
+    var body: some View {
+        if model.recordInfo != nil || model.recordFailed {
+            Section("On-device record") {
+                if let info = model.recordInfo {
+                    LabeledContent("Recording since", value: info.startedAt.formatted(date: .abbreviated, time: .shortened))
+                }
+                if let progress = model.recordProgress {
+                    HStack(spacing: 12) { ProgressView(); Text(progress) }
+                } else if model.recordFailed {
+                    Label("The last update didn't finish. PulseMood tries again the next time you open it.",
+                          systemImage: "exclamationmark.triangle")
+                } else if let date = model.recordInfo?.lastSync {
+                    LabeledContent("Last updated", value: date.formatted(date: .abbreviated, time: .shortened))
+                }
+                if !model.unavailableInRecord.isEmpty {
+                    let names = model.unavailableInRecord.map { $0.name(.app) }.formatted(.list(type: .and, width: .narrow))
+                    Text("Can't be read now: \(names). Earlier records are kept but not used.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
     }

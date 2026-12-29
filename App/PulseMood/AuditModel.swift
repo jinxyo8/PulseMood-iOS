@@ -2,6 +2,8 @@ import Foundation
 import Observation
 import PulseMoodCore
 import PulseMoodIngestion
+import PulseMoodStore
+import UIKit
 
 @MainActor @Observable
 final class AuditModel {
@@ -9,6 +11,13 @@ final class AuditModel {
         case idle
         case working(String)
         case failed(String)
+    }
+
+    struct DeletionUnfinished: LocalizedError {
+        let reason: any Error
+        var errorDescription: String? {
+            String(localized: "Couldn't delete the saved data. \(reason.localizedDescription)")
+        }
     }
 
     /// Same wording as each empty row, plus where to look. It never guesses at the reason.
@@ -31,30 +40,70 @@ final class AuditModel {
     var explaining: ExplanationTopic?
     var previewingCalibration = false
 
+    /// The on-device record. Nil until the user agrees to keep one.
+    private(set) var recordInfo: RecordInfo?
+    /// Types whose records are kept but not used, because nothing of them can be read now.
+    private(set) var unavailableInRecord: [MetricType] = []
+    private(set) var recordProgress: String?
+    private(set) var recordFailed = false
+    private let updates = ForegroundTask()
+    private var hasStarted = false
+    /// The user agreed to a record, but it couldn't be started yet.
+    private var startsRecord = false
+    /// True while readings deleted in Health may still be in the report on screen.
+    private(set) var isSharingPaused = false
+    /// The user asked to delete everything and it isn't finished. Nothing is opened, read or recorded before it is.
+    private(set) var isDeletionPending = false
+
     private var snapshot: HealthSnapshot?
     private var parameters = AuditParameters()
     private let reader = HealthKitReader()
     private let store = LocalStore()
+    private let records = RecordStore(folder: .applicationSupportDirectory.appending(path: "Record", directoryHint: .isDirectory))
+    private var cleaner: ReportCleaner { ReportCleaner(file: store, records: records) }
     #if DEBUG && targetEnvironment(simulator)
     private var fakeReads = FakeReads()
     #endif
 
     var isWorking: Bool { if case .working = phase { true } else { false } }
+    var isUpdatingRecord: Bool { updates.isRunning }
+    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending }
 
     func loadSaved() async {
         guard report == nil, !isWorking else { return }
-        let store = store
+        await showLastReport()
+        hasStarted = true
+        await updateRecord()
+    }
+
+    private func showLastReport() async {
         await perform(String(localized: "Opening the last audit")) {
-            guard let saved = try await Task.detached(operation: { try store.load() }).value else { return }
+            try await self.finishDeletion()
+            await self.refreshRecordInfo()
+            guard let saved = try await self.cleaner.open() else { return }
             await self.showSaved(saved, isFresh: false)
         }
     }
 
-    func readHealth() async {
+    /// `keepingRecord` is true only after the user agreed to it on this screen.
+    func readHealth(keepingRecord: Bool = false) async {
+        guard !isUpdatingRecord else { return }
+        await readReport()
+        guard isFresh, phase == .idle else { return }
+        if keepingRecord {
+            startsRecord = true
+            await startRecord()
+        }
+        await updateRecord()
+    }
+
+    private func readReport() async {
+        isFresh = false
         await perform(String(localized: "Asking for Health access")) {
             let store = self.store
+            try await self.finishDeletion()
             // Opening it can fail while the phone is locked, so try again before comparing.
-            if self.saved == nil { self.saved = try? await Task.detached { try store.load() }.value }
+            if self.saved == nil { self.saved = try? await self.cleaner.open() }
             do {
                 let fresh = try await self.readSnapshot()
                 guard !fresh.isEmpty else { throw NothingReadable() }
@@ -95,28 +144,202 @@ final class AuditModel {
         self.isFresh = isFresh
     }
 
+    // MARK: On-device record
+
+    /// Called when the app comes to the front. Anything that couldn't happen while it was away happens now.
+    func resume() {
+        // At once, not in the task: the app may be left again before that runs.
+        updates.update(isActive: true, isUnlocked: UIApplication.shared.isProtectedDataAvailable)
+        Task { await catchUp() }
+    }
+
+    private func catchUp() async {
+        guard hasStarted else { return }
+        if report == nil || isDeletionPending, !isWorking { await showLastReport() }
+        if startsRecord, !isWorking { await startRecord() }
+        await updateRecord()
+    }
+
+    /// Nothing is recorded while the app is away. The next update continues where this one stopped.
+    func pause() { updates.update(isActive: false) }
+
+    /// The files are about to be locked with the iPhone.
+    func lock() { updates.update(isUnlocked: false) }
+
+    func unlock() {
+        // Otherwise, coming to the front does the same.
+        if updates.isActive { resume() }
+    }
+
+    private func startRecord() async {
+        guard updates.mayRun, !isDeletionPending else { return }
+        do {
+            try await records.begin(at: .now)
+            startsRecord = false
+        } catch {
+            recordFailed = true
+        }
+        await refreshRecordInfo()
+    }
+
+    /// Runs when the app opens or comes back, and after a read. One at a time.
+    func updateRecord() async {
+        guard hasStarted, !isWorking, recordInfo != nil || recordFailed else { return }
+        await updates.run { await self.runRecordUpdate() }
+    }
+
+    private func runRecordUpdate() async {
+        if recordInfo == nil { await refreshRecordInfo() }
+        guard recordInfo != nil, !isDeletionPending, !Task.isCancelled else { return }
+        defer { recordProgress = nil }
+        recordProgress = String(localized: "Updating the record")
+        do {
+            try await synchronize(from: changeSource)
+            recordFailed = false
+        } catch is CancellationError {
+        } catch RecordError.superseded {
+            return
+        } catch {
+            // A query stopped by leaving the app isn't a problem worth showing.
+            if !Task.isCancelled { recordFailed = true }
+        }
+        await cleanReport()
+        do {
+            try Task.checkCancellation()
+            try await records.cleanFiles()
+            // The app may have been left during that.
+            try Task.checkCancellation()
+            try await noteSettings()
+        } catch {
+            if !Task.isCancelled { recordFailed = true }
+        }
+        await refreshRecordInfo()
+    }
+
+    /// Takes deleted readings out of the saved report, also when none is on screen. If that fails, the
+    /// report goes from the screen too: it may hold what was deleted. It is opened again once it is clean.
+    private func cleanReport() async {
+        guard !isDeletionPending else { return }
+        do {
+            let store = store, before = saved
+            let current = if let before { before } else { try await Task.detached { try store.load() }.value }
+            let cleaned = try await cleaner.clean(current)
+            if let before, cleaned?.snapshot.records.count != before.snapshot.records.count {
+                await replaceReport(with: cleaned)
+            }
+        } catch {
+            if !Task.isCancelled { recordFailed = true }
+            await replaceReport(with: nil)
+        }
+        isSharingPaused = false
+    }
+
+    /// Before a deletion is stored. An open preview closes, because its share buttons hold a finished copy.
+    private func pauseSharing(for deleted: Set<UUID>) {
+        guard saved?.snapshot.records.contains(where: { deleted.contains($0.id) }) == true else { return }
+        isSharingPaused = true
+        if !isSampleData { previewingCalibration = false }
+    }
+
+    private var changeSource: any ChangeSource {
+        #if DEBUG && targetEnvironment(simulator)
+        if let fake = FakeChanges() { return fake }
+        #endif
+        return reader
+    }
+
+    private func synchronize(from source: some ChangeSource) async throws {
+        try await RecordSync(source: source, storage: records).run(
+            progress: { await self.showRecordProgress($0) },
+            willDelete: { await self.pauseSharing(for: $0) })
+    }
+
+    private func showRecordProgress(_ metric: MetricType) {
+        recordProgress = String(localized: "Updating the record: \(metric.name(.app))")
+    }
+
+    private func replaceReport(with cleaned: SavedAudit?) async {
+        guard !isDeletionPending else { return }
+        saved = cleaned
+        while isWorking, !isDeletionPending { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !isDeletionPending, !isSampleData else { return }
+        if let cleaned {
+            let fresh = isFresh
+            await perform(String(localized: "Analyzing")) { await self.showSaved(cleaned, isFresh: fresh) }
+        } else {
+            clearReport()
+        }
+    }
+
+    private func refreshRecordInfo() async {
+        do {
+            recordInfo = try await records.info()
+            unavailableInRecord = try await records.states().filter { $0.unavailableSince != nil }.map(\.metric)
+        } catch {
+            recordFailed = true
+        }
+    }
+
+    private func noteSettings() async throws {
+        guard updates.mayRun, !isDeletionPending, !isSampleData, let report else { return }
+        var settings: [SettingChange.Name: String] = [.parameterVersion: parameters.parameterVersion,
+                                                      .timeZone: TimeZone.current.identifier]
+        settings[.mainWatch] = report.sources.first(where: \.isPrimaryWatch).map { $0.bundleId + "|" + $0.deviceModel }
+        try await records.note(settings, at: .now)
+    }
+
     /// Runs again on the same frozen data with a different main watch.
     func chooseMainWatch(_ source: SourceSummary) async {
         guard let snapshot else { return }
         let audit = isSampleData ? nil : saved
         parameters.primaryWatchKey = source.bundleId + "|" + source.deviceModel
         await perform(String(localized: "Analyzing")) { await self.analyze(snapshot, saved: audit) }
+        try? await noteSettings()
     }
 
-    func deleteEverything() {
-        do {
-            try store.deleteAll()
-            snapshot = nil
-            report = nil
-            calibration = nil
-            saved = nil
-            isFresh = false
-            isSampleData = false
-            parameters = AuditParameters()
-            phase = .idle
-        } catch {
-            phase = .failed(String(localized: "Couldn't delete the saved data. \(error.localizedDescription)"))
+    /// Once the mark is on disk, everything made from the old report goes, whether or not the files can be deleted now.
+    func deleteEverything() async {
+        guard !isWorking else { return }
+        await perform(String(localized: "Deleting")) {
+            do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
+            self.isDeletionPending = true
+            self.clearReport()
+            self.updates.cancel()
+            try await self.finishDeletion()
         }
+    }
+
+    /// Also finishes what an earlier try or an earlier launch left. Throws while something can't be deleted.
+    private func finishDeletion() async throws {
+        guard store.isDeleting else { return }
+        isDeletionPending = true
+        startsRecord = false
+        do {
+            // The record first: from here on, an update that is still running can't store anything. Its last
+            // step may still write the report, so wait for it before deleting that.
+            try? await records.deleteAll()
+            await updates.waitUntilDone()
+            recordInfo = nil
+            unavailableInRecord = []
+            recordFailed = false
+            try await cleaner.finishDeleting()
+        } catch {
+            throw DeletionUnfinished(reason: error)
+        }
+        parameters = AuditParameters()
+        isSharingPaused = false
+        isDeletionPending = false
+    }
+
+    private func clearReport() {
+        previewingCalibration = false
+        explaining = nil
+        snapshot = nil
+        report = nil
+        calibration = nil
+        saved = nil
+        isFresh = false
+        isSampleData = false
     }
 
     #if DEBUG

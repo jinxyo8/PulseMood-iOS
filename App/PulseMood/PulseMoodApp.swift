@@ -5,6 +5,7 @@ import SwiftUI
 struct PulseMoodApp: App {
     enum Screen: String { case overview, sampling, coverage, feasibility }
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
     @State private var screen = PulseMoodApp.startScreen
 
@@ -23,6 +24,16 @@ struct PulseMoodApp: App {
             }
             .environment(model)
             .task { await start() }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                // Inactive counts as away: the iPhone may be about to lock.
+                if phase == .active { model.resume() } else { model.pause() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                model.lock()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                model.unlock()
+            }
         }
     }
 

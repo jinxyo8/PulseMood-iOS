@@ -48,6 +48,21 @@ public struct SavedAudit: Codable, Sendable {
         failedAttempt = FailedAttempt(date: date, outcome: outcome)
     }
 
+    /// Takes out readings that were deleted in Health. Returns false when none of them were here.
+    /// A type whose last reading was deleted isn't reported as "no longer readable": the reason is known.
+    @discardableResult
+    public mutating func remove(_ ids: Set<UUID>) -> Bool {
+        let before = snapshot.newestRecords, count = snapshot.recordCount
+        snapshot.quantities.removeAll { ids.contains($0.id) }
+        snapshot.sleep.removeAll { ids.contains($0.id) }
+        snapshot.workouts.removeAll { ids.contains($0.id) }
+        snapshot.mindful.removeAll { ids.contains($0.id) }
+        guard snapshot.recordCount != count else { return false }
+        let after = snapshot.newestRecords
+        for (metric, newest) in before where after[metric] != newest { lastRecord[metric] = after[metric] }
+        return true
+    }
+
     public func encoded() throws -> Data { try JSONEncoder().encode(self) }
 
     /// Version 0.1 saved only the snapshot. Its file date stands in for the read time.
@@ -62,6 +77,8 @@ public struct SavedAudit: Codable, Sendable {
 }
 
 extension HealthSnapshot {
+    var recordCount: Int { quantities.count + sleep.count + workouts.count + mindful.count }
+
     /// The newest record of each type that has any.
     var newestRecords: [MetricType: Date] {
         var out: [MetricType: Date] = [:]

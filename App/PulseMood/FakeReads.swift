@@ -27,4 +27,40 @@ struct FakeReads {
         }
     }
 }
+
+/// The same made-up history in small steps, for the on-device record. `-fakeDeletes workouts` reports
+/// every workout as deleted, as if that happened in Health since the last launch.
+struct FakeChanges: ChangeSource {
+    private let records: [MetricType: [HealthRecord]]
+    private let deleted: Set<MetricType>
+
+    init?() {
+        guard UserDefaults.standard.string(forKey: "fakeReads") != nil else { return nil }
+        let history = SyntheticData.snapshot(days: 90, endingAt: Calendar.current.startOfDay(for: .now),
+                                             timeZoneId: TimeZone.current.identifier)
+        records = Dictionary(grouping: history.records, by: \.metric)
+        let names = UserDefaults.standard.string(forKey: "fakeDeletes")?.split(separator: ",") ?? []
+        deleted = Set(names.compactMap { MetricType(rawValue: String($0)) })
+    }
+
+    func changes(_ metric: MetricType, after anchor: Data?, from start: Date, limit: Int) async throws -> ChangeBatch {
+        let all = records[metric] ?? []
+        let done = anchor.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+        if deleted.contains(metric) {
+            return ChangeBatch(inserted: [], deleted: done == -1 ? [] : Set(all.map(\.id)), anchor: Data("-1".utf8))
+        }
+        let next = all.dropFirst(max(done, 0)).prefix(limit)
+        return ChangeBatch(inserted: Array(next), deleted: [], anchor: Data(String(max(done, 0) + next.count).utf8))
+    }
+
+    func identifiers(_ metric: MetricType, from start: Date, to end: Date) async throws -> Set<UUID> {
+        deleted.contains(metric) ? [] : Set((records[metric] ?? []).filter { $0.start >= start && $0.start < end }.map(\.id))
+    }
+
+    func hasAny(_ metric: MetricType, from start: Date) async throws -> Bool {
+        !deleted.contains(metric) && records[metric]?.isEmpty == false
+    }
+
+    func readableFrom() async throws -> [MetricType: Date]? { [:] }
+}
 #endif

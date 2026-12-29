@@ -1,0 +1,329 @@
+import Foundation
+import PulseMoodCore
+import PulseMoodStore
+import SQLite3
+import Testing
+
+/// Every test uses its own folder and made-up data.
+@Suite struct RecordStoreTests {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "record-" + UUID().uuidString)
+    static let start = Date(timeIntervalSince1970: 1_780_000_000)
+    static let utc = TimeZone(identifier: "UTC")!
+    static let watch = SampleSource(bundleId: "com.apple.health.A", deviceModel: "Watch7,5", osVersion: "26.0")
+
+    private func reading(_ value: Double, daysAgo: Double = 1, _ metric: MetricType = .hrvSDNN) -> HealthRecord {
+        HealthRecord(QuantitySample(metric: metric, value: value, start: Self.start.addingTimeInterval(-daysAgo * 86_400),
+                                    source: Self.watch, timeZoneId: "UTC"))
+    }
+    private func commit(_ store: RecordStore, add: [HealthRecord] = [], delete: Set<UUID> = [], anchor: String,
+                        after days: Double = 0, session: UUID? = nil) async throws {
+        var state = RecordState(metric: .hrvSDNN)
+        state.anchor = Data(anchor.utf8)
+        let now = await store.session()
+        try await store.commit(RecordCommit(state: state, inserted: add, deleted: delete),
+                               observedAt: Self.start.addingTimeInterval(days * 86_400), zone: Self.utc, session: session ?? now)
+    }
+    private func all(_ store: RecordStore, asOf days: Double = 1000) async throws -> [HealthRecord] {
+        try await store.replay(.hrvSDNN, asOf: Self.start.addingTimeInterval(days * 86_400),
+                               from: Self.start.addingTimeInterval(-400 * 86_400), to: Self.start, zone: Self.utc).records
+    }
+    private func bytes(_ v: Double) -> Data { withUnsafeBytes(of: v.bitPattern.bigEndian) { Data($0) } }
+    private func bytes(_ id: UUID) -> Data { withUnsafeBytes(of: id.uuid) { Data($0) } }
+    private func filesHold(_ bytes: Data) throws -> Bool {
+        try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).contains {
+            try Data(contentsOf: $0).range(of: bytes) != nil
+        }
+    }
+
+    @Test func nothingExistsUntilItBegins() async throws {
+        let store = RecordStore(folder: folder)
+        #expect(try await store.info() == nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(40)], anchor: "1") }
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        try await store.begin(at: Self.start)
+        try await store.begin(at: Self.start.addingTimeInterval(500))
+        let info = try #require(try await store.info())
+        #expect(info.startedAt == Self.start && info.historyStart == Self.start.addingTimeInterval(-365 * 86_400))
+        #expect(try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+        try await store.deleteAll()
+    }
+
+    @Test func survivesReopeningAndKeepsFirstTimes() async throws {
+        let a = reading(41.5, daysAgo: 3), b = reading(42, daysAgo: 2)
+        var store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [a], anchor: "1")
+        store = RecordStore(folder: folder)
+        #expect(try await store.state(of: .hrvSDNN).anchor == Data("1".utf8))
+        // The same reading again, with a new one.
+        try await commit(store, add: [a, b], anchor: "2", after: 1)
+        #expect(try await all(store) == [a, b])
+        #expect(try await all(store, asOf: 0.5) == [a])
+        #expect(try await all(store, asOf: -0.5).isEmpty)
+        #expect(try await store.identifiers(.hrvSDNN, from: a.start, to: b.start) == [a.id])
+        let hasHRV = try await store.hasRecords(.hrvSDNN), hasSteps = try await store.hasRecords(.stepCount)
+        #expect(hasHRV && !hasSteps)
+        try await store.deleteAll()
+    }
+
+    @Test func deletedReadingLeavesAMarkAndNoBytes() async throws {
+        let planted = 87.123456789, kept = 63.987654321
+        let gone = reading(planted, daysAgo: 3), stays = reading(kept, daysAgo: 2)
+        var store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [gone, stays], anchor: "1")
+        #expect(try filesHold(bytes(planted)) && filesHold(bytes(gone.id)), "The search must be able to find it")
+
+        try await commit(store, delete: [gone.id], anchor: "2", after: 1)
+        // As after a crash: the report hasn't been cleaned yet, and the list of what to clean is still there.
+        store = RecordStore(folder: folder)
+        #expect(try await store.pendingRemovals() == [gone.id])
+        try await store.cleanFiles()
+        #expect(try filesHold(bytes(gone.id)), "Not before the report has been cleaned")
+        try await store.finishRemovals([gone.id])
+        #expect(try await store.pendingRemovals().isEmpty)
+        try await store.cleanFiles()
+        #expect(try !filesHold(bytes(planted)))
+        #expect(try !filesHold(bytes(gone.id)))
+        #expect(try filesHold(bytes(kept)))
+
+        #expect(try await all(store) == [stays])
+        let before = try await store.replay(.hrvSDNN, asOf: Self.start, from: gone.start, to: stays.start, zone: Self.utc)
+        #expect(before.status != .complete)
+        // It still works after the files were written afresh.
+        try await commit(store, add: [reading(50)], anchor: "3", after: 2)
+        #expect(try await all(store).count == 2)
+        try await store.deleteAll()
+    }
+
+    @Test func deletingEverythingStopsALateCommit() async throws {
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [reading(40)], anchor: "1")
+        let old = await store.session()
+        try await store.deleteAll()
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(41)], anchor: "2", session: old) }
+        // Not even into a record started later.
+        try await store.begin(at: Self.start)
+        await #expect(throws: RecordError.superseded) { try await commit(store, add: [reading(41)], anchor: "2", session: old) }
+        #expect(try await all(store).isEmpty)
+        #expect(try await RecordStore(folder: folder).state(of: .hrvSDNN).anchor == nil)
+        try await store.deleteAll()
+    }
+
+    @Test func settingsAreOnlyAdded() async throws {
+        let store = RecordStore(folder: folder)
+        try await store.note([.mainWatch: "A"], at: Self.start)
+        #expect(try await store.settingLog().isEmpty, "Nothing is noted without a record")
+        try await store.begin(at: Self.start)
+        for (watch, hour) in [("A", 1.0), ("A", 2), ("B", 3)] {
+            try await store.note([.mainWatch: watch], at: Self.start.addingTimeInterval(hour * 3600))
+        }
+        #expect(try await store.settingLog().map(\.value) == ["A", "B"])
+        try await store.deleteAll()
+    }
+
+    /// Something else still reads the store, so its log can't be emptied yet.
+    @Test func unfinishedCleaningIsNoticedAndRepeated() async throws {
+        let planted = 87.123456789, gone = reading(planted, daysAgo: 3)
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [gone, reading(50)], anchor: "1")
+        try await commit(store, delete: [gone.id], anchor: "2", after: 1)
+        try await store.finishRemovals([gone.id])
+
+        var reader: OpaquePointer?
+        #expect(sqlite3_open_v2(folder.appending(path: "record.store").path, &reader, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(reader, "BEGIN; SELECT count(*) FROM sqlite_master", nil, nil, nil) == SQLITE_OK)
+        await #expect(throws: RecordStore.StoreError.self) { try await store.cleanFiles() }
+        #expect(sqlite3_exec(reader, "COMMIT", nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(reader)
+
+        // Also after a restart.
+        let again = RecordStore(folder: folder)
+        try await again.cleanFiles()
+        #expect(try !filesHold(bytes(planted)) && !filesHold(bytes(gone.id)))
+        try await store.deleteAll()
+    }
+
+    /// What can't be read any more stays stored, but never gets into a result as if nothing were missing.
+    @Test func replayLeavesOutWhatCannotBeRead() async throws {
+        let old = reading(40, daysAgo: 200), recent = reading(41, daysAgo: 5)
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [old, recent], anchor: "1")
+        let from = Self.start.addingTimeInterval(-365 * 86_400), limit = Self.start.addingTimeInterval(-30 * 86_400)
+        func replay(from: Date = from) async throws -> (records: [HealthRecord], status: SampleLedger.ReplayStatus) {
+            try await store.replay(.hrvSDNN, asOf: Self.start, from: from, to: Self.start, zone: Self.utc)
+        }
+        func set(_ change: (inout RecordState) -> Void) async throws {
+            var state = try await store.state(of: .hrvSDNN)
+            change(&state)
+            try await store.commit(RecordCommit(state: state), observedAt: Self.start, zone: Self.utc, session: store.session())
+        }
+        #expect(try await replay() == ([old, recent], .complete))
+
+        try await set { $0.readableFrom = limit }
+        var now = try await replay()
+        #expect(now.records == [recent] && now.status != .complete)
+        #expect(try await replay(from: limit) == ([recent], .complete))
+
+        try await set { $0.unavailableSince = Self.start }
+        now = try await replay(from: limit)
+        #expect(now.records.isEmpty && now.status != .complete)
+        #expect(try await store.identifiers(.hrvSDNN, from: from, to: Self.start) == [old.id, recent.id])
+
+        try await set { $0.readableFrom = nil; $0.unavailableSince = nil }
+        #expect(try await replay() == ([old, recent], .complete))
+        try await store.deleteAll()
+    }
+
+    // MARK: The saved report
+
+    final class FakeFile: ReportFile, @unchecked Sendable {
+        struct Broken: Error {}
+        var audit: SavedAudit?
+        var fails = false
+        private(set) var isDeleting = false
+        func markDeleting(_ on: Bool) { isDeleting = on }
+        func load() throws -> SavedAudit? { if fails { throw Broken() }; return audit }
+        func save(_ audit: SavedAudit) throws { if fails { throw Broken() }; self.audit = audit }
+        func deleteAll() throws { if fails { throw Broken() }; audit = nil }
+    }
+
+    private func report(_ records: [HealthRecord]) -> SavedAudit {
+        SavedAudit(HealthSnapshot(windowStart: Self.start.addingTimeInterval(-90 * 86_400), windowEnd: Self.start,
+                                  defaultTimeZoneId: "UTC", quantities: records.compactMap(\.quantity)), readAt: Self.start)
+    }
+
+    /// First the last reading of the report is deleted, then one that only the record had.
+    @Test func cleaningGoesOnWithoutAReport() async throws {
+        let planted = 87.123456789
+        let shown = reading(40), older = reading(planted, daysAgo: 200), stays = reading(41, daysAgo: 210)
+        let store = RecordStore(folder: folder), file = FakeFile()
+        let cleaner = ReportCleaner(file: file, records: store)
+        file.audit = report([shown])
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [shown, older, stays], anchor: "1")
+        try await commit(store, delete: [shown.id], anchor: "2", after: 1)
+        #expect(try await cleaner.clean(file.audit) == nil)
+        #expect(file.audit == nil)
+
+        try await commit(store, delete: [older.id], anchor: "3", after: 2)
+        #expect(try await cleaner.clean(file.load()) == nil)
+        try await store.cleanFiles()
+        #expect(try await store.pendingRemovals().isEmpty)
+        #expect(try !filesHold(bytes(planted)) && !filesHold(bytes(older.id)))
+        #expect(try await all(store) == [stays])
+        try await store.deleteAll()
+    }
+
+    /// Writing the report fails after the deletion was stored: nobody gets the old one, also after a restart.
+    @Test func anUncleanedReportIsNeverGivenOut() async throws {
+        let gone = reading(40), stays = reading(41, daysAgo: 2)
+        let store = RecordStore(folder: folder), file = FakeFile()
+        file.audit = report([gone, stays])
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [gone, stays], anchor: "1")
+        try await commit(store, delete: [gone.id], anchor: "2", after: 1)
+        file.fails = true
+        let before = file.audit
+        await #expect(throws: FakeFile.Broken.self) { try await ReportCleaner(file: file, records: store).clean(before) }
+        #expect(try await store.pendingRemovals() == [gone.id])
+
+        let restarted = ReportCleaner(file: file, records: RecordStore(folder: folder))
+        await #expect(throws: FakeFile.Broken.self) { try await restarted.open() }
+        file.fails = false
+        #expect(try await restarted.open()?.snapshot.quantities.map(\.id) == [stays.id])
+        #expect(file.audit?.snapshot.quantities.count == 1)
+        #expect(try await store.pendingRemovals().isEmpty)
+        try await store.deleteAll()
+    }
+
+    /// The record is deleted but the report can't be: nobody gets the report, also after a restart, until it is gone.
+    @Test func anUnfinishedDeletionGivesOutNothing() async throws {
+        let shown = reading(40)
+        let store = RecordStore(folder: folder), file = FakeFile()
+        let cleaner = ReportCleaner(file: file, records: store)
+        file.audit = report([shown])
+        let before = file.audit
+        try await store.begin(at: Self.start)
+        try await commit(store, add: [shown], anchor: "1")
+        try cleaner.startDeleting()
+        file.fails = true
+        await #expect(throws: FakeFile.Broken.self) { try await cleaner.finishDeleting() }
+        #expect(try await store.info() == nil)
+        #expect(file.audit != nil && file.isDeleting)
+
+        let restarted = ReportCleaner(file: file, records: RecordStore(folder: folder))
+        await #expect(throws: FakeFile.Broken.self) { try await restarted.open() }
+        // An update that was still running can't write its copy back either.
+        await #expect(throws: ReportCleaner.StillDeleting.self) { try await cleaner.clean(before) }
+        file.fails = false
+        await #expect(throws: ReportCleaner.StillDeleting.self) { try await cleaner.clean(before) }
+        #expect(try await restarted.open() == nil)
+        #expect(file.audit == nil && !file.isDeleting)
+        #expect(try await cleaner.clean(nil) == nil)
+    }
+
+    /// The app is left between cleaning the files and noting the settings.
+    @Test func settingsAreNotNotedAfterCancelling() async throws {
+        let store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start)
+        let task = Task {
+            try await store.cleanFiles()
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await store.note([.timeZone: "UTC"], at: Self.start)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await store.settingLog().isEmpty)
+        try await store.note([.timeZone: "UTC"], at: Self.start)
+        #expect(try await store.settingLog().count == 1)
+        try await store.deleteAll()
+    }
+
+    /// A made-up year through the real sync. Prints time and size, which real iPhones will differ from.
+    @Test func aYearOfReadings() async throws {
+        let store = RecordStore(folder: folder)
+        let snapshot = SyntheticData.snapshot(days: 365, endingAt: Self.start)
+        let source = Fixed(records: Dictionary(grouping: snapshot.records, by: \.metric))
+        try await store.begin(at: Self.start)
+        let clock = ContinuousClock()
+        let importing = try await clock.measure { try await RecordSync(source: source, storage: store).run() }
+        let again = try await clock.measure { try await RecordSync(source: source, storage: store).run() }
+        var count = 0
+        for metric in MetricType.allCases {
+            count += try await store.identifiers(metric, from: .distantPast, to: .distantFuture).count
+        }
+        #expect(count == snapshot.records.count)
+        let one = snapshot.quantities[0]
+        var state = try await store.state(of: one.metric)
+        state.anchor = Data("x".utf8)
+        try await store.commit(RecordCommit(state: state, deleted: [one.id]), observedAt: Self.start, zone: Self.utc,
+                               session: store.session())
+        let cleaning = try await clock.measure {
+            try await store.finishRemovals([one.id])
+            try await store.cleanFiles()
+        }
+        let size = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
+            .reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+        print("MEASURED \(count) records, import \(importing), next sync \(again), cleaning \(cleaning), \(size / 1000) kB")
+        try await store.deleteAll()
+    }
+
+    struct Fixed: ChangeSource {
+        let records: [MetricType: [HealthRecord]]
+        func changes(_ metric: MetricType, after anchor: Data?, from start: Date, limit: Int) async throws -> ChangeBatch {
+            let from = anchor.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+            let part = (records[metric] ?? []).dropFirst(from).prefix(limit)
+            return ChangeBatch(inserted: Array(part), deleted: [], anchor: Data(String(from + part.count).utf8))
+        }
+        func identifiers(_ metric: MetricType, from start: Date, to end: Date) async throws -> Set<UUID> {
+            Set((records[metric] ?? []).filter { $0.start >= start && $0.start < end }.map(\.id))
+        }
+        func hasAny(_ metric: MetricType, from start: Date) async throws -> Bool { records[metric]?.isEmpty == false }
+        func readableFrom() async throws -> [MetricType: Date]? { [:] }
+    }
+}

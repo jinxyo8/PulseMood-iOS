@@ -27,6 +27,7 @@ The current release is a **data audit and calibration tool**. It doesn't score r
 | Explains every row and section when tapped | Works |
 | Marks old and incomplete reports, and keeps the last good one | Works |
 | Previews a small calibration summary you can choose to share | Works in the simulator, not yet checked on a real iPhone |
+| Keeps an on-device record of what it read, if you agree | Works in the simulator, not yet checked on a real iPhone |
 | English and Simplified Chinese | Works |
 | Personal baselines and trends | Planned for v0.2 |
 | Recovery, mood logging, daytime load, alerts, Apple Watch app, widgets | Planned later. No code yet |
@@ -60,7 +61,8 @@ The second command prints a report from made-up data. Add `--format zh` for Chin
 | Part | What it does |
 | --- | --- |
 | `Packages/PulseMoodCore` | All calculations, in plain Swift. No Apple frameworks, so it's tested on Linux. |
-| `Packages/PulseMoodIngestion` | Reads HealthKit into a frozen snapshot. |
+| `Packages/PulseMoodIngestion` | Reads HealthKit, as a frozen snapshot or in small steps. |
+| `Packages/PulseMoodStore` | Keeps the on-device record with SwiftData. |
 | `App/PulseMood` | The SwiftUI app: Overview, Sampling, Coverage and Feasibility. |
 
 There are no third-party libraries. More in [architecture](docs/architecture/README.md).

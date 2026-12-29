@@ -32,20 +32,25 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" = workflow_dispatch ] || ! git rev-parse -q --verify 'HEAD^1' > /dev/null; then
             NEEDED=true
-          elif git diff --name-only 'HEAD^1' HEAD | grep -E '^(App/|Packages/.*/Sources/|Packages/[^/]+/Package\.swift$|PulseMood\.xcodeproj/|\.github/workflows/app\.yml$)' > /dev/null; then
+          elif git diff --name-only 'HEAD^1' HEAD | grep -E '^(App/|Packages/.*/Sources/|Packages/PulseMoodStore/|Packages/[^/]+/Package\.swift$|PulseMood\.xcodeproj/|\.github/workflows/app\.yml$)' > /dev/null; then
             NEEDED=true
           else
             NEEDED=false
           fi
           echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
   build:
-    name: Build and button tests
+    # Two machines, each with half of the tests: the simulator alone needs a quarter of an hour to start.
+    name: Build and button tests (${{ matrix.half }})
     needs: changes
     if: needs.changes.outputs.needed == 'true'
     # A standard runner, free for public repositories, with Xcode 26 and iOS 26. The simulator can't
     # run on the xcode-27 one for now: https://github.com/actions/runner-images/issues/15553
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        half: ${{ fromJSON(inputs.only && '["only"]' || '["first", "second"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,11 +79,23 @@ jobs:
       - name: Test the buttons
         env:
           ONLY: ${{ inputs.only }}
+          HALF: ${{ matrix.half }}
+          # The first half runs everything that isn't listed here, so a new test can't be forgotten.
+          SECOND: test7_CalibrationSummary test8_OnDeviceRecord test9_UncleanedReportStaysHidden test10_UnfinishedDeletionStaysHidden
         run: |
-          if [ -n "$ONLY" ]; then
-            [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
-            set -- "-only-testing:PulseMoodUITests/ButtonTests/$ONLY"
-          fi
+          OPTION=-only-testing
+          case "$HALF" in
+            only)
+              [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
+              TESTS=$ONLY ;;
+            first) TESTS=$SECOND OPTION=-skip-testing ;;
+            second) TESTS=$SECOND ;;
+          esac
+          set --
+          for TEST in $TESTS; do
+            grep -q "func $TEST()" App/PulseMoodUITests/ButtonTests.swift || { echo "::error::No test $TEST"; exit 1; }
+            set -- "$@" "$OPTION:PulseMoodUITests/ButtonTests/$TEST"
+          done
           STATUS=0
           xcodebuild test-without-building -project PulseMood.xcodeproj -scheme PulseMood "$@" \
             -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO > test.log 2>&1 || STATUS=$?
@@ -94,7 +111,7 @@ jobs:
           exit "$STATUS"
       - name: Open each screen with made-up data
         # Also when a button test failed: the pictures help explain why.
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && env.DEVICE != '' && matrix.half == 'first' }}
         run: |
           set -euo pipefail
           APP=build/Build/Products/Debug-iphonesimulator/PulseMood.app
@@ -130,12 +147,27 @@ jobs:
             sleep 12
             xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
           done
+      - name: Add the pictures kept by the button tests
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        run: xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path screenshots/button-tests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.half }}
           path: screenshots
           retention-days: 7
+  storage:
+    # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator.
+    name: Storage tests
+    needs: changes
+    if: needs.changes.outputs.needed == 'true' && !inputs.only
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift test --package-path Packages/PulseMoodStore
   xcode27:
     # The app is released with Xcode 27, so check that it builds there. Not part of the required
     # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
@@ -158,7 +190,7 @@ jobs:
   result:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
     name: App result
-    needs: [changes, build]
+    needs: [changes, build, storage]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -167,7 +199,14 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
           BUILD: ${{ needs.build.result }}
+          STORAGE: ${{ needs.storage.result }}
+          ONLY: ${{ inputs.only }}
         run: |
-          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD"
+          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD, storage: $STORAGE"
           [ "$CHANGES" = success ] || exit 1
-          if [ "$NEEDED" = true ]; then [ "$BUILD" = success ]; else [ "$BUILD" = skipped ]; fi
+          if [ "$NEEDED" = true ]; then
+            [ "$BUILD" = success ] || exit 1
+            [ -n "$ONLY" ] || [ "$STORAGE" = success ]
+          else
+            [ "$BUILD" = skipped ] && [ "$STORAGE" = skipped ]
+          fi

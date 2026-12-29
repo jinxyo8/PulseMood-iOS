@@ -92,6 +92,7 @@
 		};
 		50554C534500000000000015 = {isa = PBXBuildFile; productRef = 50554C534500000000000013; };
 		50554C534500000000000016 = {isa = PBXBuildFile; productRef = 50554C534500000000000014; };
+		50554C534500000000000072 = {isa = PBXBuildFile; productRef = 50554C534500000000000071; };
 		50554C534500000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseMood.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		50554C534500000000000009 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -104,6 +105,7 @@
 			files = (
 				50554C534500000000000015,
 				50554C534500000000000016,
+				50554C534500000000000072,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -158,6 +160,7 @@
 			packageProductDependencies = (
 				50554C534500000000000013,
 				50554C534500000000000014,
+				50554C534500000000000071,
 			);
 			productName = PulseMood;
 			productReference = 50554C534500000000000004;
@@ -185,6 +188,7 @@
 			packageReferences = (
 				50554C534500000000000011,
 				50554C534500000000000012,
+				50554C534500000000000070,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 50554C534500000000000003;
@@ -307,6 +311,14 @@
 		50554C534500000000000012 = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/PulseMoodIngestion;
+		};
+		50554C534500000000000070 = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PulseMoodStore;
+		};
+		50554C534500000000000071 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PulseMoodStore;
 		};
 		50554C534500000000000013 = {
 			isa = XCSwiftPackageProductDependency;

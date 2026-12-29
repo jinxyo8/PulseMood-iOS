@@ -32,11 +32,12 @@ Git 和 GitHub 会保留旧版本，之后再删除也无法真正清除。
 ## 测试
 
     swift test --package-path Packages/PulseMoodCore
+    swift test --package-path Packages/PulseMoodStore   # 仅限 Mac
 
 | 检查 | 运行环境 | 何时运行 |
 | --- | --- | --- |
 | Core result | `ubuntu-24.04` | `Packages/PulseMoodCore` 或其工作流有改动 |
-| App result | `macos-26` | 应用代码、软件包源码、项目文件或其工作流有改动 |
+| App result | `macos-26` | 按钮测试和存储测试。应用代码、软件包源码、项目文件或其工作流有改动 |
 | Build with Xcode 27 | `xcode-27` | 同上。不设为必需，因为这类机器经常没有空闲 |
 
 前两项检查在每个拉取请求上都会启动，如果对应部分没有改动会很快通过。由于 [GitHub 的 Xcode 27 机器存在问题](https://github.com/actions/runner-images/issues/15553)，按钮测试目前使用 Xcode 26 和 iOS 26。如果 GitHub 没有空闲的 Mac，请稍后重新运行。新规则需要测试，阈值两侧都要覆盖。需要真实 iPhone 的部分见 [iPhone 检查清单](docs/testing/iphone-checklist.zh-CN.md)。
