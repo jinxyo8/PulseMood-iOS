@@ -78,6 +78,7 @@ private struct TrendsNotice: View {
 }
 
 private struct SignalRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let signal: Signal
     let trends: Trends
 
@@ -86,10 +87,11 @@ private struct SignalRow: View {
         VStack(alignment: .leading, spacing: 6) {
             if let newest = trends.newest(signal), let value = newest.value {
                 let recency = Recency(signal, newest.baseline.day, now: .now, zone: .current)
-                // Side by side if there is room, below each other with large text.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 12); number(value) }
+                // Below each other with large text, so that neither is cut off.
+                if size.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) { title; number(value) }
+                } else {
+                    HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: 12); number(value) }
                 }
                 Text(words.recency(recency, signal, newest.baseline.day))
                     .font(recency == .past ? .subheadline.weight(.semibold) : .subheadline)
@@ -235,22 +237,31 @@ private struct TrendChart: View {
         .chartXAxis {
             AxisMarks(values: ticks(from: first)) { mark in
                 AxisGridLine()
-                AxisValueLabel {
+                AxisValueLabel(anchor: .top) {
                     if let number = mark.as(Int.self) { Text(words.shortDate(LocalDay(number: number))) }
                 }
             }
         }
         .chartYAxis {
-            AxisMarks { mark in
+            AxisMarks(values: levels) { mark in
                 AxisGridLine()
                 AxisValueLabel {
-                    if let value = mark.as(Double.self) { Text(words.value(value, signal)) }
+                    if let value = mark.as(Double.self) { Text(words.axis(value, signal)) }
                 }
             }
         }
+        // Larger labels would leave no room for the chart. Every value is in the list of days as well.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(height: 220)
         .padding(.vertical, 8)
         .accessibilityIdentifier("trendChart")
+    }
+
+    /// Sleep has lines at whole hours, which are easier to read than 8 h 20 min.
+    private var levels: AxisMarkValues {
+        guard signal == .sleepDuration else { return .automatic }
+        let values = days.compactMap(\.value), range = (values.max() ?? 0) - (values.min() ?? 0)
+        return .stride(by: range > 5 * 60 ? 120.0 : 60.0)
     }
 
     /// Four dates, with room for the first and the last one.

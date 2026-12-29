@@ -277,5 +277,7 @@ import Testing
         }
         #expect(english.standing(day.standing, day) == "No sleep was recorded.", "The reason the day has none")
         #expect(english.usual(day.baseline) == "Usual, last 30 days: 64 bpm" && english.value(425, .sleepDuration) == "7 h 5 min")
+        #expect(english.axis(480, .sleepDuration) == "8 h" && chinese.axis(480, .sleepDuration) == "8 小时")
+        #expect(english.axis(500, .sleepDuration) == "8 h 20 min" && english.axis(60, .restingHeartRate) == "60 bpm")
     }
 }

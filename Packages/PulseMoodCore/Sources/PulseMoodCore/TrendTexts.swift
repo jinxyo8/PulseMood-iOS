@@ -45,6 +45,12 @@ public struct TrendTexts: Sendable {
         }
     }
 
+    /// Beside a chart, where sleep is marked in whole hours.
+    public func axis(_ x: Double, _ s: Signal) -> String {
+        guard s == .sleepDuration, x.remainder(dividingBy: 60) == 0 else { return value(x, s) }
+        return t("\(Int(x) / 60) h", "\(Int(x) / 60) 小时")
+    }
+
     public func date(_ day: LocalDay) -> String {
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
         style.timeZone = .gmt
