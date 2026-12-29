@@ -412,7 +412,7 @@ final class ButtonTests: XCTestCase {
         }
 
         // The newest day with a value, then what was known that evening.
-        tapRow(newestDayWithAValue())
+        tapNewestDayWithAValue()
         XCTAssert(app.buttons["Known that day"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssert(scrollTo("Median of 30 days") && scrollTo("Confidence: "), app.debugDescription)
         for _ in 0..<4 { app.swipeDown() }
@@ -472,13 +472,15 @@ final class ButtonTests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
-    /// The start of its row, such as "28 Dec 2026". The list starts with today, which may not have one yet.
-    private func newestDayWithAValue() -> String {
-        XCTAssert(scrollTo("Days"))
-        app.swipeUp()
+    /// The list starts with today, which may not have a value yet.
+    private func tapNewestDayWithAValue() {
+        XCTAssert(scrollTo("Days"), app.debugDescription)
         let rows = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' bpm'"))
-        XCTAssert(rows.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
-        return rows.firstMatch.label
+        // Rows above the visible part of the list still exist, so take the first one that can be tapped.
+        var visible: XCUIElement? { rows.allElementsBoundByIndex.first(where: \.isHittable) }
+        for _ in 0..<4 where visible == nil { app.swipeUp() }
+        guard let row = visible else { return XCTFail("No day with a value. " + app.debugDescription) }
+        row.tap()
     }
 
     private func expectWatch(_ model: String, _ state: String) {
