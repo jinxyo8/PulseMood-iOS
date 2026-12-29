@@ -9,7 +9,7 @@ public struct HealthKitReader: Sendable {
         public var errorDescription: String? { String(localized: "Health data isn't available on this device.") }
     }
 
-    private let store = HKHealthStore()
+    let store = HKHealthStore()
 
     public init() {}
 
@@ -27,11 +27,11 @@ public struct HealthKitReader: Sendable {
         ]
     }()
 
-    private static func objectType(_ metric: MetricType) -> HKObjectType {
+    static func objectType(_ metric: MetricType) -> HKSampleType {
         switch metric {
         case .sleepAnalysis: return HKCategoryType(.sleepAnalysis)
         case .mindfulSession: return HKCategoryType(.mindfulSession)
-        case .workouts: return HKObjectType.workoutType()
+        case .workouts: return HKWorkoutType.workoutType()
         default: return HKQuantityType(quantityTypes.first { $0.metric == metric }!.id)
         }
     }
@@ -47,7 +47,7 @@ public struct HealthKitReader: Sendable {
         let end = calendar.startOfDay(for: now)
         let start = calendar.date(byAdding: .day, value: -days, to: end)!
         var out = HealthSnapshot(windowStart: start, windowEnd: end, defaultTimeZoneId: calendar.timeZone.identifier)
-        out.readableFrom = try await readableFrom()
+        out.readableFrom = try await readableFrom() ?? [:]
 
         for type in Self.quantityTypes {
             await progress(type.metric)
@@ -56,51 +56,38 @@ public struct HealthKitReader: Sendable {
                     predicates: [.quantitySample(type: HKQuantityType(type.id), predicate: Self.range(from, to))],
                     sortDescriptors: [SortDescriptor(\.startDate)]
                 ).result(for: store)
-                out.quantities += samples.map { s in
-                    QuantitySample(id: s.uuid, metric: type.metric, value: s.quantity.doubleValue(for: type.unit),
-                                   start: s.startDate, end: s.endDate, source: Self.source(s), timeZoneId: Self.zone(s))
-                }
+                out.quantities += samples.compactMap { Self.quantity($0, type.metric) }
             }
         }
 
         await progress(.sleepAnalysis)
         // Half a day early, so the first night isn't cut off at midnight.
         for (from, to) in Self.months(start.addingTimeInterval(-43_200), end) {
-            out.sleep += try await categories(.sleepAnalysis, from, to).compactMap { s in
-                Self.stage(s.value).map {
-                    SleepSegment(id: s.uuid, stage: $0, start: s.startDate, end: s.endDate,
-                                 source: Self.source(s), timeZoneId: Self.zone(s))
-                }
-            }
+            out.sleep += try await categories(.sleepAnalysis, from, to).compactMap(Self.sleep)
         }
 
         await progress(.mindfulSession)
-        out.mindful = try await categories(.mindfulSession, start, end).map {
-            MindfulRecord(id: $0.uuid, start: $0.startDate, end: $0.endDate, source: Self.source($0))
-        }
+        out.mindful = try await categories(.mindfulSession, start, end).map(Self.mindful)
 
         await progress(.workouts)
         out.workouts = try await HKSampleQueryDescriptor(
             predicates: [.workout(Self.range(start, end))], sortDescriptors: [SortDescriptor(\.startDate)]
-        ).result(for: store).map {
-            WorkoutRecord(id: $0.uuid, activity: String($0.workoutActivityType.rawValue),
-                          start: $0.startDate, end: $0.endDate, source: Self.source($0))
-        }
+        ).result(for: store).map(Self.workout)
         return out
     }
 
     /// iOS 27 lets people share only recent history. Types with full or no access are absent from
     /// the answer, and HealthKit does not say which of the two it is.
-    /// Xcode 26 doesn't know this call. A build made with it only runs tests and leaves the answer out.
-    private func readableFrom() async throws -> [MetricType: Date] {
-        #if compiler(>=6.4)
+    /// Xcode 26 doesn't know this call. A build made with it only runs tests and answers nil on iOS 27.
+    public func readableFrom() async throws -> [MetricType: Date]? {
         guard #available(iOS 27.0, watchOS 27.0, *) else { return [:] }
+        #if compiler(>=6.4)
         let dates = try await store.earliestAuthorizedSampleDate(for: Set(MetricType.allCases.map(Self.objectType)))
         var out: [MetricType: Date] = [:]
         for metric in MetricType.allCases { out[metric] = dates[Self.objectType(metric)] }
         return out
         #else
-        return [:]
+        return nil
         #endif
     }
 
@@ -109,6 +96,28 @@ public struct HealthKitReader: Sendable {
             predicates: [.categorySample(type: HKCategoryType(id), predicate: Self.range(from, to))],
             sortDescriptors: [SortDescriptor(\.startDate)]
         ).result(for: store)
+    }
+
+    static func quantity(_ s: HKQuantitySample, _ metric: MetricType) -> QuantitySample? {
+        quantityTypes.first { $0.metric == metric }.map {
+            QuantitySample(id: s.uuid, metric: metric, value: s.quantity.doubleValue(for: $0.unit),
+                           start: s.startDate, end: s.endDate, source: source(s), timeZoneId: zone(s))
+        }
+    }
+
+    static func sleep(_ s: HKCategorySample) -> SleepSegment? {
+        stage(s.value).map {
+            SleepSegment(id: s.uuid, stage: $0, start: s.startDate, end: s.endDate, source: source(s), timeZoneId: zone(s))
+        }
+    }
+
+    static func mindful(_ s: HKCategorySample) -> MindfulRecord {
+        MindfulRecord(id: s.uuid, start: s.startDate, end: s.endDate, source: source(s))
+    }
+
+    static func workout(_ s: HKWorkout) -> WorkoutRecord {
+        WorkoutRecord(id: s.uuid, activity: String(s.workoutActivityType.rawValue),
+                      start: s.startDate, end: s.endDate, source: source(s))
     }
 
     /// Filtering on the start date puts every sample in exactly one chunk.

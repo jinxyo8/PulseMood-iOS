@@ -71,69 +71,6 @@ public struct DeviceEnvironmentRecord: Codable, Hashable, Sendable {
 
 // MARK: Incremental sync (TC-04B, TC-12, TC-13, TC-14)
 
-/// In-memory rules for applying HealthKit changes. Storage with
-/// the same behaviour is planned, not built.
-public struct SampleLedger: Sendable {
-    public struct Entry: Hashable, Sendable {
-        public var sample: QuantitySample
-        public var firstObservedAt: Date
-    }
-
-    /// What remains after a deletion: no value, no identifier, only the day of the gap.
-    public struct Tombstone: Codable, Hashable, Sendable {
-        public var metric: MetricType
-        public var day: LocalDay
-        public var deletedAt: Date
-    }
-
-    public enum ReplayStatus: Hashable, Sendable {
-        case complete
-        case incomplete(reason: String)
-    }
-
-    public private(set) var entries: [UUID: Entry] = [:]
-    public private(set) var tombstones: [Tombstone] = []
-    private var derived: [UUID: Set<UUID>] = [:]
-
-    public init() {}
-
-    public var active: [QuantitySample] { entries.values.map(\.sample).sorted(by: Deduplicator.order) }
-    public var derivedIDs: Set<UUID> { Set(derived.keys) }
-
-    /// Applies one anchored-query result. Repeating the same call changes nothing.
-    /// Returns the ids of derived records purged with the deleted samples.
-    @discardableResult
-    public mutating func apply(inserted: [QuantitySample], deleted: [UUID], observedAt: Date,
-                               zone: TimeZone) -> Set<UUID> {
-        for s in inserted where entries[s.id] == nil && !deleted.contains(s.id) {
-            entries[s.id] = Entry(sample: s, firstObservedAt: observedAt)
-        }
-        var purged: Set<UUID> = []
-        for id in deleted {
-            guard let entry = entries.removeValue(forKey: id) else { continue }
-            tombstones.append(.init(metric: entry.sample.metric, day: LocalDay(entry.sample.start, in: zone),
-                                    deletedAt: observedAt))
-            for (record, inputs) in derived where inputs.contains(id) { purged.insert(record) }
-        }
-        for id in purged { derived[id] = nil }
-        return purged
-    }
-
-    /// Links a derived record (baseline, decision) to its inputs so deletions cascade.
-    public mutating func recordDerived(_ id: UUID, from inputs: Set<UUID>) { derived[id] = inputs }
-
-    /// Point-in-time view: only what the app had seen by `time`.
-    public func replay(asOf time: Date, days: ClosedRange<LocalDay>, zone: TimeZone)
-        -> (samples: [QuantitySample], status: ReplayStatus) {
-        let samples = entries.values
-            .filter { $0.firstObservedAt <= time && days.contains(LocalDay($0.sample.start, in: zone)) }
-            .map(\.sample).sorted(by: Deduplicator.order)
-        // A record deleted after `time` was visible then and can no longer be shown.
-        let hasGap = tombstones.contains { days.contains($0.day) && $0.deletedAt > time }
-        return (samples, hasGap ? .incomplete(reason: "incomplete_replay (data purged)") : .complete)
-    }
-}
-
 /// Blocks notifications for anything learned late.
 public enum BackfillGuard {
     public static func mayNotify(measuredAt: Date, firstObservedAt: Date,

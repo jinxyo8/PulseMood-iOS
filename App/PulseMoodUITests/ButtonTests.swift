@@ -39,6 +39,7 @@ final class ButtonTests: XCTestCase {
         app.launch()
         loadSampleData()
         app.buttons["Read Health data"].tap()
+        answerRecordQuestion(keep: false)
         refuseHealthAccess()
 
         let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No readable data'")).firstMatch
@@ -230,6 +231,69 @@ final class ButtonTests: XCTestCase {
         XCTAssertFalse(app.buttons["Share as text"].isEnabled || app.buttons["Share as JSON"].isEnabled)
     }
 
+    /// The record starts only when asked for, survives a restart, follows deletions into the saved
+    /// report, and is gone after deleting.
+    func test8_OnDeviceRecord() {
+        launch(reads: "full,full")
+        read()
+        XCTAssert(text(containing: "Read from Health on").waitForExistence(timeout: 20))
+        XCTAssertFalse(scrollTo("Recording since"), "Reading alone must not start a record")
+        // An upgrade looks the same: a saved report and no record.
+        launch(reads: "full")
+        expectOnEveryTab("Saved report, read from Health on")
+        XCTAssertFalse(scrollTo("Recording since"))
+
+        read(keepingRecord: true)
+        XCTAssert(scrollTo("Last updated"), app.debugDescription)
+        XCTAssert(text(containing: "Recording since").exists)
+
+        // Reopened after all workouts were deleted in Health: no read, and they leave the saved report.
+        app.terminate()
+        app.launchArguments = ["-fakeReads", "error", "-fakeDeletes", "workouts"]
+        app.launch()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workouts' AND label CONTAINS 'No readable data'")).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertFalse(text(containing: "Partial data").exists, "Deleted on purpose isn't missing")
+        launch(reads: "error")
+        XCTAssert(row.waitForExistence(timeout: 20), "It must not come back after a restart")
+        XCTAssert(scrollTo("Last updated"))
+        keepPicture("record")
+
+        launch(reads: "error", language: "zh-Hans")
+        XCTAssert(scrollTo("上次更新"), app.debugDescription)
+        expectNoEnglish(on: "record")
+        keepPicture("record-zh")
+
+        launch(reads: "error")
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+        launch(reads: "full")
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
+        XCTAssertFalse(scrollTo("Recording since"))
+
+        launch(reads: "full", language: "zh-Hans")
+        app.buttons["读取健康数据"].tap()
+        XCTAssert(app.alerts["要在这台 iPhone 上保存记录吗？"].waitForExistence(timeout: 5), app.debugDescription)
+        keepPicture("record-question-zh")
+        app.alerts.buttons["取消"].tap()
+    }
+
+    /// Made-up data only. The workflow puts these with the other pictures.
+    private func keepPicture(_ name: String) {
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func scrollTo(_ part: String) -> Bool {
+        let row = text(containing: part)
+        _ = row.waitForExistence(timeout: 3)
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        return row.exists
+    }
+
     private func openCalibration() {
         tapRow("Preview calibration summary")
         XCTAssert(app.navigationBars["Calibration summary"].waitForExistence(timeout: 5))
@@ -241,22 +305,31 @@ final class ButtonTests: XCTestCase {
         XCTAssert(last.exists, app.debugDescription)
     }
 
-    private func launch(reads: String) {
+    private func launch(reads: String, language: String? = nil) {
         app.terminate()
-        app.launchArguments = ["-fakeReads", reads]
+        app.launchArguments = ["-fakeReads", reads] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
         app.launch()
     }
 
     /// Taps "Read Health data" or "Read again" and waits for the read to end.
-    private func read() {
+    private func read(keepingRecord: Bool = false) {
         let button = app.buttons.matching(NSPredicate(format: "label IN {'Read Health data', 'Read again'}")).firstMatch
         XCTAssert(button.waitForExistence(timeout: 20))
         for _ in 0..<8 where !button.isHittable { app.swipeDown() }
         button.tap()
+        answerRecordQuestion(keep: keepingRecord)
         // The button is off while a read runs; give it a moment to turn off before waiting for it to come back.
         sleep(1)
         let done = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: button)
         wait(for: [done], timeout: 30)
+    }
+
+    /// Asked before every read until a record is kept.
+    private func answerRecordQuestion(keep: Bool) {
+        let question = app.alerts["Keep a record on this iPhone?"]
+        guard question.waitForExistence(timeout: 3) else { return }
+        if keep { keepPicture("record-question") }
+        question.buttons[keep ? "Read and keep a record" : "Only read this report"].tap()
     }
 
     private func text(containing part: String) -> XCUIElement {
@@ -285,7 +358,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(sheet.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
-    private var dialogText: XCUIElement { app.staticTexts["The originals stay in the Health app."] }
+    private var dialogText: XCUIElement { text(containing: "The originals stay in the Health app.") }
 
     private func loadSampleData() {
         XCTAssert(app.buttons["Use sample data"].waitForExistence(timeout: 20))

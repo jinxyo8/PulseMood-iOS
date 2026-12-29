@@ -5,6 +5,7 @@ import SwiftUI
 struct PulseMoodApp: App {
     enum Screen: String { case overview, sampling, coverage, feasibility }
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
     @State private var screen = PulseMoodApp.startScreen
 
@@ -23,6 +24,13 @@ struct PulseMoodApp: App {
             }
             .environment(model)
             .task { await start() }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .active: Task { await model.updateRecord() }
+                case .background: model.pauseRecordUpdate()
+                default: break
+                }
+            }
         }
     }
 
