@@ -10,6 +10,12 @@ Five signals: overnight HRV, sleeping heart rate, resting heart rate, sleep dura
 
 There is no combined score, no daytime HRV and no notification. Every page says that the results are provisional and not medical advice.
 
+| Trends | One signal | One day |
+| --- | --- | --- |
+| ![Trends screen](../images/trends.en.jpg) | ![Page of one signal](../images/trends-signal.en.jpg) | ![Page of one day](../images/trends-day.en.jpg) |
+
+All screenshots show made-up data.
+
 Trends come only from the on-device record. Three cases without results are told apart: there is no record, its first import isn't finished, or it couldn't be read. Types that can't be read now are named.
 
 ## Words for a comparison

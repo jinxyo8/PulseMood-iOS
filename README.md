@@ -6,9 +6,9 @@ A privacy-first iPhone app that works out what your own Apple Health history can
 
 > **Not a medical device.** PulseMood doesn't diagnose, treat or monitor any condition. If you're worried about your health, talk to a doctor.
 
-| Overview | Coverage | Feasibility | Calibration summary |
-| --- | --- | --- | --- |
-| ![Overview screen](docs/images/overview.en.jpg) | ![Coverage screen](docs/images/coverage.en.jpg) | ![Feasibility screen](docs/images/feasibility.en.jpg) | ![Calibration summary](docs/images/calibration.en.jpg) |
+| Overview | Trends | Coverage | Feasibility | Calibration summary |
+| --- | --- | --- | --- | --- |
+| ![Overview screen](docs/images/overview.en.jpg) | ![Trends screen](docs/images/trends.en.jpg) | ![Coverage screen](docs/images/coverage.en.jpg) | ![Feasibility screen](docs/images/feasibility.en.jpg) | ![Calibration summary](docs/images/calibration.en.jpg) |
 
 All screenshots show made-up data.
 

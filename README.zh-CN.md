@@ -6,9 +6,9 @@
 
 > **这不是医疗器械。** PulseMood 不诊断、治疗或监测任何疾病。如果你担心自己的健康，请咨询医生。
 
-| 概览 | 覆盖率 | 可行性 | 校准摘要 |
-| --- | --- | --- | --- |
-| ![概览界面](docs/images/overview.zh-CN.jpg) | ![覆盖率界面（英文）](docs/images/coverage.en.jpg) | ![可行性界面](docs/images/feasibility.zh-CN.jpg) | ![校准摘要](docs/images/calibration.zh-CN.jpg) |
+| 概览 | 趋势 | 覆盖率 | 可行性 | 校准摘要 |
+| --- | --- | --- | --- | --- |
+| ![概览界面](docs/images/overview.zh-CN.jpg) | ![趋势界面](docs/images/trends.zh-CN.jpg) | ![覆盖率界面（英文）](docs/images/coverage.en.jpg) | ![可行性界面](docs/images/feasibility.zh-CN.jpg) | ![校准摘要](docs/images/calibration.zh-CN.jpg) |
 
 所有截图均使用虚构数据。
 
