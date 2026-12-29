@@ -90,6 +90,7 @@ public struct DailyValue: Hashable, Sendable {
     public var watch: Watch
     public var timeZoneId: String
     /// False when no record said so and the zone at the start of the record had to stand in.
+    /// For regularity, true only if it is for every night that counts.
     public var isTimeZoneCertain: Bool
 
     public struct Watch: Hashable, Sendable {
@@ -97,6 +98,8 @@ public struct DailyValue: Hashable, Sendable {
         public var chosen: String?
         /// Nil when no watch had recorded anything.
         public var inUse: String?
+        /// The sources disagree about when the night ended, and another watch was the main one by the later time.
+        public var isAmbiguous = false
         public var isFallback: Bool { chosen != nil && chosen != inUse }
     }
 }
@@ -163,6 +166,9 @@ struct DailyCalculation {
         var sources: Set<String>
     }
     private struct UsableHRV { var ln: Double; var heartRate: Double? }
+    private struct Midpoint { var minutes: Double; var sources: Set<String>; var isCertain: Bool }
+    /// Any reading of a watch from `openSince` on could have made another one the main watch. Nil: none could.
+    private struct Pick { var watch: DailyValue.Watch; var openSince: LocalDay? }
 
     /// The watch is picked by the types a night is made of.
     private static let watchTypes: Set<MetricType> = [.heartRate, .hrvSDNN, .sleepAnalysis]
@@ -184,11 +190,14 @@ struct DailyCalculation {
     /// For each watch: when its readings ended, in order, and the last one on each day.
     private let watchTimes: [String: [Date]]
     private let watchDays: [String: [LocalDay: Date]]
+    /// Every watch the readings or the settings mention.
+    private let knownWatches: Set<String>
     private let gaps: [MetricType: Set<LocalDay>]
 
     // Filled in day by day.
     private var usableHRV: [LocalDay: [UsableHRV]] = [:]
-    private var midpoints: [LocalDay: Double] = [:]
+    private var midpoints: [LocalDay: Midpoint] = [:]
+    private var incompleteNights: Set<LocalDay> = []
 
     init(_ history: RecordHistory, asOf: Date, parameters: DailyParameters) {
         p = parameters
@@ -235,6 +244,10 @@ struct DailyCalculation {
         self.firstDay = firstDay
         self.watchTimes = watchTimes.mapValues { $0.sorted() }
         self.watchDays = watchDays
+        knownWatches = settings.reduce(into: Set(watchTimes.keys)) { known, change in
+            if change.name == .mainWatchChoice, let key = WatchChoice(note: change.value).key { known.insert(key) }
+            if change.name == .mainWatch, case .watch(let key) = WatchInUse(asOf: change.date, in: settings) { known.insert(key) }
+        }
         self.sleep = sleep
         workouts = WorkoutIndex(active)
         self.mindful = IntervalSet(mindful)
@@ -260,11 +273,7 @@ struct DailyCalculation {
 
     private mutating func calculate(_ day: LocalDay) -> [DailyValue] {
         let segments = segments(until: day)
-        // The night's end decides the main watch and the main watch decides the night, so a first
-        // look treats all watches alike.
-        let firstLook = night(day, segments, SourcePriority(primaryWatchKey: nil))
-        let nightWatch: DailyValue.Watch
-        if case .found(let night) = firstLook { nightWatch = watch(at: night.wake) } else { nightWatch = watch(by: day) }
+        let nightPick = pickWatch(day, segments), nightWatch = nightPick.watch
         let priority = SourcePriority(primaryWatchKey: nightWatch.inUse)
         let result = night(day, segments, priority)
 
@@ -275,17 +284,21 @@ struct DailyCalculation {
             place = zone(at: found.wake)
             let middle = found.onset.addingTimeInterval(found.wake.timeIntervalSince(found.onset) / 2)
             // One zone for the whole night, so a trip during it doesn't bend the clock.
-            midpoints[day] = Self.minutesOfDay(middle, zones.zone(at: found.wake))
+            midpoints[day] = Midpoint(minutes: Self.minutesOfDay(middle, zones.zone(at: found.wake)),
+                                      sources: found.sources, isCertain: place.isCertain)
         } else {
             // Midday is inside the day in every zone.
             place = zone(at: zones.startOfDay(day).addingTimeInterval(12 * 3600))
         }
 
+        let dayPick = pickWatch(by: day)
+        if isIncomplete(.sleepDuration, day, nightPick) { incompleteNights.insert(day) }
+
         func make(_ signal: Signal, _ value: Double?, _ reason: MissingReason?, used: Int = 0, excluded: Int = 0,
-                  sources: Set<String> = [], watch: DailyValue.Watch? = nil) -> DailyValue {
+                  sources: Set<String> = [], pick: Pick? = nil, isCertain: Bool? = nil) -> DailyValue {
             DailyValue(signal: signal, day: day, value: value, missing: value == nil ? reason : nil,
-                       isIncomplete: isIncomplete(signal, day), used: used, excluded: excluded, sources: sources.sorted(),
-                       watch: watch ?? nightWatch, timeZoneId: place.id, isTimeZoneCertain: place.isCertain)
+                       isIncomplete: isIncomplete(signal, day, pick ?? nightPick), used: used, excluded: excluded, sources: sources.sorted(),
+                       watch: (pick ?? nightPick).watch, timeZoneId: place.id, isTimeZoneCertain: isCertain ?? place.isCertain)
         }
 
         var noNight: MissingReason?
@@ -306,12 +319,11 @@ struct DailyCalculation {
             out.append(make(.sleepingHeartRate, nil, noNight))
         }
 
-        let dayWatch = watch(by: day)
-        let resting = restingHeartRate(day, SourcePriority(primaryWatchKey: dayWatch.inUse))
+        let resting = restingHeartRate(day, SourcePriority(primaryWatchKey: dayPick.watch.inUse))
         out.append(make(.restingHeartRate, resting?.sample.value,
                         isMissing(.restingHeartRate, day) ? .metricMissing : .noRestingHeartRate,
                         used: resting == nil ? 0 : 1, excluded: max(0, (restingByDay[day]?.count ?? 0) - 1),
-                        sources: resting.map { [$0.sample.source.key] } ?? [], watch: dayWatch))
+                        sources: resting.map { [$0.sample.source.key] } ?? [], pick: dayPick))
         if let night {
             out.append(make(.sleepDuration, night.asleep.duration / 60, nil, used: night.segments, sources: night.sources))
         } else {
@@ -320,26 +332,42 @@ struct DailyCalculation {
 
         let window = (0..<p.regularityNights).compactMap { midpoints[day.advanced(by: -$0)] }
         let isRegular = window.count >= p.minRegularityNights
-        out.append(make(.sleepRegularity, isRegular ? Self.circularSpread(window) : nil,
-                        isMissing(.sleepAnalysis, day) ? .metricMissing : .sparseWindow, used: window.count))
+        out.append(make(.sleepRegularity, isRegular ? Self.circularSpread(window.map(\.minutes)) : nil,
+                        isMissing(.sleepAnalysis, day) ? .metricMissing : .sparseWindow, used: window.count,
+                        sources: window.reduce(into: []) { $0.formUnion($1.sources) },
+                        isCertain: window.isEmpty ? nil : window.allSatisfy(\.isCertain)))
         return out
     }
 
     // MARK: Watch, zone and gaps
 
+    /// The watch for a night. Which one comes first can change when the night ended, so every order of the
+    /// watches is tried once and the earliest end decides. Nothing chosen or recorded after waking up counts.
+    private func pickWatch(_ day: LocalDay, _ segments: [SleepSegment]) -> Pick {
+        let keys = Set(segments.filter(\.source.isAppleWatchHardware).map(\.source.key)).sorted()
+        let ends = (keys.isEmpty ? [nil] : keys.map(Optional.some)).compactMap { key -> Date? in
+            guard case .found(let night) = night(day, segments, SourcePriority(primaryWatchKey: key)) else { return nil }
+            return night.wake
+        }
+        guard let first = ends.min() else { return pickWatch(by: day) }
+        var pick = pickWatch(at: first)
+        pick.watch.isAmbiguous = Set(ends).contains { pickWatch(at: $0).watch.inUse != pick.watch.inUse }
+        return pick
+    }
+
     /// The user's choice if that watch recorded anything in the 90 days before, or else the watch with the newest reading.
-    private func watch(at time: Date) -> DailyValue.Watch {
+    private func pickWatch(at time: Date) -> Pick {
         let from = time.addingTimeInterval(-Double(p.lookBackDays) * 86_400)
         var latest: [String: Date] = [:]
         for (key, times) in watchTimes {
             let i = times.partitionIndex { $0 > time }
             if i > 0, times[i - 1] > from { latest[key] = times[i - 1] }
         }
-        return pick(latest, at: time)
+        return pick(latest, at: time, since: zones.day(from))
     }
 
     /// The same for a day without a night, by the readings of that day and the 90 before it.
-    private func watch(by day: LocalDay) -> DailyValue.Watch {
+    private func pickWatch(by day: LocalDay) -> Pick {
         var latest: [String: Date] = [:]
         for (key, days) in watchDays {
             for back in 0...p.lookBackDays {
@@ -347,13 +375,17 @@ struct DailyCalculation {
             }
         }
         // A choice made later that day already counts for it.
-        return pick(latest, at: zones.startOfDay(day.advanced(by: 1)).addingTimeInterval(-1))
+        return pick(latest, at: zones.startOfDay(day.advanced(by: 1)).addingTimeInterval(-1),
+                    since: day.advanced(by: -p.lookBackDays))
     }
 
-    private func pick(_ latest: [String: Date], at time: Date) -> DailyValue.Watch {
+    private func pick(_ latest: [String: Date], at time: Date, since start: LocalDay) -> Pick {
         let chosen = WatchChoice(asOf: time, in: settings).key
-        if let chosen, latest[chosen] != nil { return .init(chosen: chosen, inUse: chosen) }
-        return .init(chosen: chosen, inUse: latest.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key)
+        if let chosen, latest[chosen] != nil { return Pick(watch: .init(chosen: chosen, inUse: chosen)) }
+        let newest = latest.max { ($0.value, $1.key) < ($1.value, $0.key) }
+        // One lost reading of the chosen watch would have been enough. Otherwise only a newer one counts.
+        return Pick(watch: .init(chosen: chosen, inUse: newest?.key),
+                    openSince: chosen == nil ? newest.map { zones.day($0.value) } ?? start : start)
     }
 
     private func zone(at time: Date) -> (id: String, isCertain: Bool) {
@@ -362,24 +394,34 @@ struct DailyCalculation {
 
     /// That day can't be read now, or nothing had been recorded by then.
     private func isMissing(_ metric: MetricType, _ day: LocalDay) -> Bool {
-        states[metric]?.allows(zones.startOfDay(day)) == false || firstDay[metric].map { $0 > day } ?? true
+        !isReadable(metric, day) || firstDay[metric].map { $0 > day } ?? true
     }
 
-    private func isIncomplete(_ signal: Signal, _ day: LocalDay) -> Bool {
-        let nights = signal == .sleepRegularity ? p.regularityNights : 1
+    /// Whether something the value may depend on was deleted later or can't be read now. Effects of
+    /// effects, such as what judged the nights that judge this one, aren't followed further.
+    private func isIncomplete(_ signal: Signal, _ day: LocalDay, _ pick: Pick) -> Bool {
         // A night starts on the day before. Earlier nights decide which HRV readings are too high.
-        let from = signal == .restingHeartRate ? day
-            : day.advanced(by: -(signal == .overnightHRV ? p.lookBackDays + 1 : nights))
-        let types = Set(signal.inputs).union(Self.watchTypes)
-        return types.contains { metric in
-            let isInput = signal.inputs.contains(metric)
-            // Other types only decide the main watch, which matters for the readings of that night.
-            let first = isInput ? from : max(from, day.advanced(by: -1))
-            if let gaps = gaps[metric], gaps.contains(where: { $0 >= first && $0 <= day }) { return true }
-            guard isInput, let state = states[metric] else { return false }
-            let start = signal == .restingHeartRate ? day : day.advanced(by: -nights)
-            return !state.allows(zones.startOfDay(start))
+        let from = switch signal {
+        case .overnightHRV: day.advanced(by: -p.lookBackDays - 1)
+        case .sleepRegularity: day.advanced(by: -p.regularityNights)
+        case .sleepingHeartRate, .sleepDuration: day.advanced(by: -1)
+        case .restingHeartRate: day
         }
+        if signal.inputs.contains(where: { hasGap($0, from, day) || !isReadable($0, from) }) { return true }
+        if signal == .sleepRegularity {
+            return (0..<p.regularityNights).contains { incompleteNights.contains(day.advanced(by: -$0)) }
+        }
+        guard let since = pick.openSince else { return false }
+        // With only one watch around, losing access to a type can't have hidden another one.
+        return Self.watchTypes.contains { hasGap($0, since, day) || (knownWatches.count != 1 && !isReadable($0, since)) }
+    }
+
+    private func hasGap(_ metric: MetricType, _ from: LocalDay, _ to: LocalDay) -> Bool {
+        gaps[metric]?.contains { $0 >= from && $0 <= to } ?? false
+    }
+
+    private func isReadable(_ metric: MetricType, _ from: LocalDay) -> Bool {
+        states[metric]?.allows(zones.startOfDay(from)) ?? true
     }
 
     // MARK: Nights
@@ -425,7 +467,7 @@ struct DailyCalculation {
         var best: (spans: IntervalSet, wake: Date)?, reason = MissingReason.noSleep
         for spans in sleeps {
             let wake = spans.last!.end, hour = zones.clockHour(wake), set = IntervalSet(spans)
-            // A sleep this close to midnight may go on. It belongs to the next day then.
+            // From 22:30 on, a sleep may go on after midnight. It belongs to the next day then.
             guard zones.day(wake) == day, hour < 24 - gap / 3600 else { continue }
             if set.duration < p.audit.minMainSleepHours * 3600 {
                 if reason == .noSleep { reason = .sleepTooShort }
@@ -450,7 +492,7 @@ struct DailyCalculation {
         let all = readings[metric] ?? [], margin = p.audit.instantDedupSeconds
         var i = all.partitionIndex { $0.start >= from.addingTimeInterval(-margin) }, near: [QuantitySample] = []
         while i < all.count, all[i].start <= to {
-            // One that ends after waking up wasn't there yet.
+            // One that ends later wasn't there yet.
             if all[i].end <= to { near.append(all[i]) }
             i += 1
         }
@@ -460,7 +502,6 @@ struct DailyCalculation {
     private mutating func overnightHRV(_ night: Night, _ day: LocalDay, _ priority: SourcePriority) -> Result {
         let samples = deduplicated(.hrvSDNN, from: night.onset, to: night.wake, priority)
         let before = p.audit.sedentaryWindowMinutes * 60
-        let heart = deduplicated(.heartRate, from: night.onset.addingTimeInterval(-before), to: night.wake, priority)
         let past = (1...p.lookBackDays).compactMap { usableHRV[day.advanced(by: -$0)] }
         var scale: RobustScale?, usualHeartRate: Double?
         if past.count >= p.minReferenceNights, past.reduce(0, { $0 + $1.count }) >= p.minReferenceReadings {
@@ -474,10 +515,9 @@ struct DailyCalculation {
             guard s.value >= p.audit.minSDNN, s.value <= p.audit.maxSDNN else { continue }
             if let m = workouts.minutesSince(s.start), m < p.audit.workoutExclusionMinutes { continue }
             guard mindful.overlap(s.start, max(s.end, s.start.addingTimeInterval(1))) == 0 else { continue }
-            let from = s.start.addingTimeInterval(-before)
-            var i = heart.partitionIndex { $0.start >= from }, recent: [Double] = []
-            while i < heart.count, heart[i].end <= s.start { recent.append(heart[i].value); i += 1 }
-            let reading = UsableHRV(ln: log(s.value), heartRate: Stats.median(recent))
+            // Cut off first: a better source's later reading must not push out an earlier one.
+            let heart = deduplicated(.heartRate, from: s.start.addingTimeInterval(-before), to: s.start, priority)
+            let reading = UsableHRV(ln: log(s.value), heartRate: Stats.median(heart.map(\.value)))
             if let scale, scale.z(reading.ln) > p.audit.upperSpikeZ {
                 // A real spike comes with a low heart rate. Without one it stays suspect.
                 guard let hr = reading.heartRate, let usualHeartRate, hr <= usualHeartRate else { continue }
@@ -497,7 +537,8 @@ struct DailyCalculation {
         return (Stats.median(used.map(\.value)), used.count, all.count - used.count, Set(used.map(\.source.key)))
     }
 
-    /// The best source, then its newest version. Apple may replace the value of a day later.
+    /// The best source, then its newest version. Apple may replace the value of a day later. The version that
+    /// covers more of the day is the newer one, whatever arrived first. When it arrived only breaks ties.
     private func restingHeartRate(_ day: LocalDay, _ priority: SourcePriority) -> (sample: QuantitySample, seen: Date)? {
         restingByDay[day]?.max { a, b in
             if a.sample.source.key != b.sample.source.key { return priority.precedes(b.sample.source, a.sample.source) }

@@ -32,14 +32,16 @@ Grouping, the 3 hours and the window from 03:00 to 15:00 are the same as in the 
 - If two sleeps qualify for one date, the one with more time asleep counts, then the later one.
 - Overlapping pieces count once. Gaps don't count. Time awake doesn't count either, unless a better source says asleep.
 - The middle of sleep is halfway between falling asleep and finally waking up, in elapsed time. It is read on the clock of the place of waking up.
-- A sleep that ends less than 90 minutes before midnight may go on, so it isn't judged on that day.
+- A sleep that ends at 22:30 or later, so 90 minutes or less before midnight, may go on. It isn't judged on that day.
 
 ### Which readings count
 
-- **HRV:** 5 to 300 ms, not within 90 minutes after a workout and not during a mindful session. A reading is also left out if its Z-score is above 3.5 against the usable overnight readings of the 90 days before, unless the heart rate in the 15 minutes before it is at or below its median on those nights. This needs 30 readings from 14 nights and some spread. Otherwise only the fixed limits apply.
+- **HRV:** 5 to 300 ms, not within 90 minutes after a workout and not during a mindful session. A reading is also left out if its Z-score is above 3.5 against the usable overnight readings of the 90 days before, unless the heart rate in the 15 minutes before it is at or below its median on those nights. This needs 30 readings from 14 nights and some spread. Otherwise only the fixed limits apply. Heart rate recorded after the reading never counts for or against it.
+- **HRV while awake:** the whole night counts, from falling asleep to finally waking up, also short times awake in between. The audit does the same. Calibration will compare this with sleep only, and any change will get a new version.
 - **Main watch:** the one the user had chosen when the night ended, if it recorded anything in the 90 days before. Otherwise the watch with the newest heart rate, HRV or sleep at that moment. For resting heart rate, the end of the day takes the place of the end of the night. The other sources still fill in where the main watch has nothing.
-- **Resting heart rate:** the best source for that day, then its newest version.
-- **Time zone:** the one of the last system record that had ended by then, or else the one saved when the record started. That one is marked as uncertain for nights before the record, and when it was noted late.
+- **When sources disagree about the end of the night:** the earliest end decides which watch was the main one, so a choice made after waking up never counts. If a later end would have given another watch, the value is marked as ambiguous.
+- **Resting heart rate:** the best source for that day, then its newest version. That is the one that covers more of the day, whatever arrived first.
+- **Time zone:** the one of the last system record that had ended by then, or else the one saved when the record started. That one is marked as uncertain for nights before the record, and when it was noted late. Regularity is only certain if all its nights are.
 
 ### Why there is no value
 
@@ -56,6 +58,15 @@ Grouping, the 3 hours and the window from 03:00 to 15:00 are the same as in the 
 | `sparse_window` | Fewer than 10 valid nights for regularity |
 
 A value, or a missing one, can also be marked `incomplete_replay`: something it may depend on was deleted since, or can't be read now.
+
+| Value | What it may depend on |
+| --- | --- |
+| Overnight HRV | All its types for that night and the 90 days before |
+| Sleeping heart rate, sleep duration | Their types for that night |
+| Resting heart rate | That day's value |
+| Regularity | All 14 nights |
+
+Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known. Effects of effects aren't followed further, such as the nights that judged the nights before.
 
 ## Calculation
 

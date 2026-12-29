@@ -108,10 +108,11 @@ public actor RecordStore: RecordStorage {
     }
 
     public func finishSync(at date: Date, session: UUID) throws {
-        let context = try current(session)
-        try infoRow(context)?.lastSync = date
+        let context = try current(session), info = try infoRow(context), before = info?.lastSync
+        info?.lastSync = date
         if try !settingLog().contains(where: { $0.name == .firstImport }) {
-            context.insert(SettingRow(SettingChange(name: .firstImport, value: "done", date: date)))
+            // Records from before this was noted were complete by their last sync, so that time stays.
+            context.insert(SettingRow(SettingChange(name: .firstImport, value: "done", date: before ?? date)))
         }
         try save(context)
     }

@@ -155,8 +155,8 @@ import Testing
     @Test func anOlderRecordStillGivesValues() async throws {
         var store = RecordStore(folder: folder)
         try await store.begin(at: Self.start, zone: Self.utc)
-        let night = HealthRecord(SleepSegment(stage: .core, start: Self.start.addingTimeInterval(-10 * 3600),
-                                              end: Self.start.addingTimeInterval(-3 * 3600), source: Self.watch))
+        let night = HealthRecord(SleepSegment(stage: .core, start: Self.start.addingTimeInterval(-20 * 3600),
+                                              end: Self.start.addingTimeInterval(-13 * 3600), source: Self.watch))
         var state = RecordState(metric: .sleepAnalysis)
         state.anchor = Data("1".utf8)
         let session = await store.session(), day = LocalDay(night.end, in: Self.utc)
@@ -178,8 +178,15 @@ import Testing
         store = RecordStore(folder: folder)
         #expect(try await store.settingLog().isEmpty)
         let old = try #require(try await store.history())
-        let v = try DailyValues.rebuilt(old, days: day...day, now: Self.start.addingTimeInterval(90))[.sleepDuration, day]
-        #expect(v?.value == 420 && v?.isTimeZoneCertain == false && v?.watch == .init(chosen: nil, inUse: Self.watch.key))
+        let then = Self.start.addingTimeInterval(100)
+        let v = try DailyValues.asKnown(old, days: day...day, at: then)[.sleepDuration, day]
+        #expect(v?.value == 420 && v?.isTimeZoneCertain == false && v?.watch.chosen == nil && v?.watch.inUse == Self.watch.key)
+        // The next sync notes the import, but doesn't take away a time that could be looked back at.
+        try await store.finishSync(at: Self.start.addingTimeInterval(5 * 86_400), session: await store.session())
+        store = RecordStore(folder: folder)
+        #expect(try await store.settingLog().map(\.date) == [Self.start.addingTimeInterval(90)])
+        let updated = try #require(try await store.history())
+        #expect(try DailyValues.asKnown(updated, days: day...day, at: then)[.sleepDuration, day] == v)
         try await store.deleteAll()
         #expect(try await store.history() == nil)
     }
@@ -394,7 +401,8 @@ import Testing
             try await store.cleanFiles()
         }
         // The whole way from the files to a year of values, with the memory it takes at most.
-        let used = Self.peakMemory(), end = Self.start.addingTimeInterval(1), last = LocalDay(Self.start, in: Self.utc)
+        // The sync above noted the import with today's date.
+        let used = Self.peakMemory(), end = Date.now, last = LocalDay(Self.start, in: Self.utc)
         let days = last.advanced(by: -364)...last
         var history: RecordHistory?, values: DailyValues?
         let reading = try await clock.measure { history = try await store.history() }

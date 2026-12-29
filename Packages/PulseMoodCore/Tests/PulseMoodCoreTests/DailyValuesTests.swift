@@ -166,6 +166,16 @@ import Testing
         #expect(try value(.overnightHRV, 21, records).value == 50)
     }
 
+    /// Two sources within 15 seconds, one just before the high reading and the better one just after it.
+    @Test func aLaterBetterSourceDoesntPushOutAnEarlierReading() throws {
+        var records = (1...20).flatMap { fullNight($0, hrv: [47, 50, 53]) }
+        records += [sleep(time(21, 0), time(21, 7)), reading(.hrvSDNN, 200, time(21, 3)), reading(.hrvSDNN, 50, time(21, 5)),
+                    reading(.heartRate, 45, time(21, 3).addingTimeInterval(-5), phone)]
+        #expect(try value(.overnightHRV, 21, records).value == 125)
+        let later = reading(.heartRate, 65, time(21, 3).addingTimeInterval(5))
+        #expect(try value(.overnightHRV, 21, records + [later]).value == 125)
+    }
+
     @Test func fixedLimitsAndOtherExclusions() throws {
         let limits = try value(.overnightHRV, 1, fullNight(1, hrv: [4.9, 5, 300, 300.1]))
         #expect(limits.used == 2 && limits.excluded == 2 && limits.value == 152.5)
@@ -239,6 +249,33 @@ import Testing
         #expect(try hrv(126).watch == .init(chosen: nil, inUse: watch.key))
     }
 
+    /// One watch says the night ended at 06:00, the other at 08:00.
+    @Test func aChoiceBetweenTwoEndsDoesntCount() throws {
+        let records = [sleep(time(1, 0), time(1, 8)), sleep(time(1, 0), time(1, 6), .core, oldWatch),
+                       sleep(time(1, 6), time(1, 9), .awake, oldWatch), reading(.heartRate, 60, time(0, 12))]
+        func night(_ choices: [(Double, SampleSource)]) throws -> DailyValue {
+            let settings = choices.map { SettingChange(name: .mainWatchChoice, value: $1.key, date: time(1, $0)) }
+            let v = try value(.sleepDuration, 1, records, settings: settings)
+            #expect(try value(.sleepDuration, 1, records.reversed(), settings: settings) == v)
+            return v
+        }
+        let long = try night([(-9, watch)])
+        #expect(long.value == 480 && long.watch == .init(chosen: watch.key, inUse: watch.key))
+        let short = try night([(-9, watch), (5, oldWatch)])
+        #expect(short.value == 360 && short.watch == .init(chosen: oldWatch.key, inUse: oldWatch.key))
+        // Chosen after the earlier end: it doesn't count for this night, and that is said.
+        let between = try night([(-9, watch), (7, oldWatch)])
+        #expect(between.value == 480 && between.watch == .init(chosen: watch.key, inUse: watch.key, isAmbiguous: true))
+        #expect(try night([(-9, watch), (8.5, oldWatch)]) == long)
+        // The automatic watch changes in between too: at 06:00 only the old one had finished a reading.
+        let automatic = try night([])
+        #expect(automatic.value == 360 && automatic.watch == .init(chosen: nil, inUse: oldWatch.key, isAmbiguous: true))
+        // Both say 08:00: a choice at 07:00 counts as usual.
+        let same = try value(.sleepDuration, 1, [records[0], sleep(time(1, 0), time(1, 8), .core, oldWatch)],
+                             settings: [.init(name: .mainWatchChoice, value: oldWatch.key, date: time(1, 7))])
+        #expect(same.watch == .init(chosen: oldWatch.key, inUse: oldWatch.key))
+    }
+
     /// A watch that only recorded sleep can be the main one.
     @Test func sleepAloneMakesAWatch() throws {
         let v = try value(.sleepDuration, 1, [sleep(time(1, 0), time(1, 7), .core, oldWatch), reading(.heartRate, 60, time(0, 12), phone)])
@@ -300,6 +337,9 @@ import Testing
         let old = entry(reading(.restingHeartRate, 60, time(1, 0.1), to: time(1, 20)), seen: time(1, 20))
         let both = try asKnown(history([old, new]), 1, at: time(2, 9))[resting]
         #expect(both.value == 55 && both.excluded == 1)
+        // The one that covers more of the day is the newer version, also when the other one arrives later.
+        let late = entry(reading(.restingHeartRate, 70, time(1, 0.1), to: time(1, 12)), seen: time(3, 9))
+        #expect(try asKnown(history([old, new, late]), 1, at: time(4, 0))[resting].value == 55)
     }
 
     @Test func aDeletionMarksWhatDependedOnIt() throws {
@@ -314,6 +354,59 @@ import Testing
         #expect(try incomplete(.workouts, deletedOn: 30) == [.overnightHRV])
         #expect(try incomplete(.hrvSDNN, deletedOn: 5) == [.overnightHRV], "It may have decided what was too high")
         #expect(try incomplete(.stepCount, deletedOn: 30).isEmpty)
+    }
+
+    /// Watch B was chosen, and its only reading, 40 days old, is deleted.
+    @Test func aLostReadingCanChangeTheWatch() throws {
+        let resting = [reading(.restingHeartRate, 60, time(50, 1)), reading(.restingHeartRate, 70, time(50, 1), oldWatch)]
+        let only = reading(.heartRate, 60, time(10, 9), oldWatch)
+        let entries = (40...50).flatMap { fullNight($0) }.map { entry($0) } + resting.map { entry($0) }
+        let choice = SettingChange(name: .mainWatchChoice, value: oldWatch.key, date: time(1, 0))
+        func run(_ metric: MetricType, _ day: Int, chosen: Bool = true) throws -> DailyValue {
+            let mark = SampleLedger.Tombstone(metric: metric, day: first.advanced(by: day), firstObservedAt: time(day, 9), deletedAt: time(60, 0))
+            return try asKnown(history(entries, marks: [mark], settings: chosen ? [choice] : []), 50, at: time(51, 0))[2]
+        }
+        #expect(try asKnown(history(entries + [entry(only)], settings: [choice]), 50, at: time(51, 0))[2].value == 70)
+        let lost = try run(.heartRate, 10)
+        #expect(lost.value == 60 && lost.isIncomplete && lost.watch.isFallback)
+        #expect(try run(.sleepAnalysis, 10).isIncomplete)
+        // Neither could have changed anything: another type, or older than a newer reading of the watch in use.
+        #expect(try run(.workouts, 10).isIncomplete == false)
+        #expect(try run(.heartRate, 10, chosen: false).isIncomplete == false)
+        #expect(try run(.heartRate, 50, chosen: false).isIncomplete)
+    }
+
+    /// Only the last week can be read, so there is too little to judge the high reading by.
+    @Test func lostNightsThatJudgeAReadingMarkIt() throws {
+        let records = (1...20).flatMap { fullNight($0, hrv: [47, 50, 53]) } + fullNight(21, hrv: [50, 200], heartRate: 60)
+        let states = [MetricType.hrvSDNN, .heartRate, .sleepAnalysis].map { metric in
+            var state = RecordState(metric: metric)
+            state.readableFrom = time(14, 0)
+            return state
+        }
+        let all = try value(.overnightHRV, 21, records)
+        #expect(all.value == 50 && !all.isIncomplete)
+        let some = try value(.overnightHRV, 21, records, states: states)
+        #expect(some.value == 125 && some.isIncomplete)
+        // The night itself can be read in full.
+        #expect(try value(.sleepingHeartRate, 21, records, states: states).isIncomplete == false)
+        #expect(try value(.sleepDuration, 21, records, states: states).isIncomplete == false)
+        #expect(try value(.sleepRegularity, 21, records, states: states).isIncomplete)
+    }
+
+    @Test func regularityKeepsTheOriginOfItsNights() throws {
+        let records = (1...14).map { sleep(time($0, 0), time($0, 7), .core, $0 == 3 ? oldWatch : watch) }
+        // The record starts on day 5, so the zone of earlier nights is a guess.
+        let start = time(5, 12)
+        let h = RecordHistory(info: RecordInfo(startedAt: start, lastSync: start), entries: records.map { entry($0, seen: max(start, $0.end)) },
+                              settings: [.init(name: .timeZone, value: "UTC", date: start)])
+        let days = first.advanced(by: 14)...first.advanced(by: 19)
+        let all = try DailyValues.rebuilt(h, days: days, now: end)
+        let v = try #require(all[.sleepRegularity, days.lowerBound])
+        #expect(v.sources == [watch.key, oldWatch.key].sorted() && v.used == 14 && !v.isTimeZoneCertain)
+        #expect(all[.sleepDuration, days.lowerBound]?.isTimeZoneCertain == true)
+        let later = try #require(all[.sleepRegularity, days.upperBound])
+        #expect(later.sources == [watch.key] && later.used == 9 && later.isTimeZoneCertain)
     }
 
     @Test func aTypeThatCannotBeReadOnlyStopsItsOwnSignals() throws {
