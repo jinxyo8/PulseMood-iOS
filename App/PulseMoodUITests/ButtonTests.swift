@@ -251,11 +251,12 @@ final class ButtonTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-fakeReads", "error", "-fakeDeletes", "workouts"]
         app.launch()
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workouts' AND label CONTAINS 'No readable data'")).firstMatch
-        XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
+        expectNoWorkouts()
+        app.tabBars.buttons["Sampling"].tap()
+        XCTAssert(text(containing: "Saved report").waitForExistence(timeout: 20))
         XCTAssertFalse(text(containing: "Partial data").exists, "Deleted on purpose isn't missing")
         launch(reads: "error")
-        XCTAssert(row.waitForExistence(timeout: 20), "It must not come back after a restart")
+        expectNoWorkouts()
         XCTAssert(scrollTo("Last updated"))
         keepPicture("record")
 
@@ -298,8 +299,7 @@ final class ButtonTests: XCTestCase {
             XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5), app.debugDescription)
         }
         launch(reads: "error")
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workouts' AND label CONTAINS 'No readable data'")).firstMatch
-        XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
+        expectNoWorkouts()
         openDeleteDialog()
         app.alerts.buttons["Delete saved data"].tap()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
@@ -311,6 +311,12 @@ final class ButtonTests: XCTestCase {
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)
+    }
+
+    private func expectNoWorkouts() {
+        XCTAssert(scrollTo("Workouts"), app.debugDescription)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Workouts' AND label CONTAINS 'No readable data'")).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
     }
 
     private func scrollTo(_ part: String) -> Bool {
@@ -340,8 +346,10 @@ final class ButtonTests: XCTestCase {
     /// Taps "Read Health data" or "Read again" and waits for the read to end.
     private func read(keepingRecord: Bool = false) {
         let button = app.buttons.matching(NSPredicate(format: "label IN {'Read Health data', 'Read again'}")).firstMatch
-        XCTAssert(button.waitForExistence(timeout: 20))
-        for _ in 0..<8 where !button.isHittable { app.swipeDown() }
+        // Further down the list, the button isn't there at all until the list is scrolled back up.
+        _ = button.waitForExistence(timeout: 5)
+        for _ in 0..<8 where !(button.exists && button.isHittable) { app.swipeDown() }
+        XCTAssert(button.waitForExistence(timeout: 20), app.debugDescription)
         button.tap()
         answerRecordQuestion(keep: keepingRecord)
         // The button is off while a read runs; give it a moment to turn off before waiting for it to come back.
