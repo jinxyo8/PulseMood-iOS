@@ -35,12 +35,14 @@ The rules for steps 2 and 3 are in [data audit](../algorithms/data-audit.md), an
 
 ## The on-device record
 
-The record notes what was read and when it was first seen. It exists only after the user agrees to it, and no result uses it yet. `RecordSync` in the core decides what to do, one type at a time:
+The record notes what was read and when it was first seen. It exists only after the user agrees to it, and no result on screen uses it yet. `RecordSync` in the core decides what to do, one type at a time:
 
 1. **Continue.** It asks `HealthKitReader` for what was added or deleted since the saved position, and stores each batch together with its new position.
 2. **Check access.** If nothing of the type can be read any more, its records are kept but marked as not to be used.
 3. **Compare.** Every seven days, it looks for records that Health no longer has.
 4. **Clean the report.** What was deleted also leaves the saved report, before that is shown again.
+
+`DailyValues` calculates one value per night or day from the record, or the reason there is none ([rules](../algorithms/baselines-and-trends.md)). It reads the record once and works through the days in order. The app doesn't show these values yet.
 
 The core sees Health and the storage only through two protocols, so the tests can stop a sync at every step without a Mac. The reasons are in [ADR-0004](../decisions/ADR-0004-on-device-record.md).
 

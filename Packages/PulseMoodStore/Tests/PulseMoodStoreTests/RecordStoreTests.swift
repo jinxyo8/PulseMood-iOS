@@ -150,6 +150,40 @@ import Testing
         try await store.deleteAll()
     }
 
+    /// A record from before the starting zone, the choice of watch and the first import were noted: only the
+    /// notes differ, so they are taken out of the file.
+    @Test func anOlderRecordStillGivesValues() async throws {
+        var store = RecordStore(folder: folder)
+        try await store.begin(at: Self.start, zone: Self.utc)
+        let night = HealthRecord(SleepSegment(stage: .core, start: Self.start.addingTimeInterval(-10 * 3600),
+                                              end: Self.start.addingTimeInterval(-3 * 3600), source: Self.watch))
+        var state = RecordState(metric: .sleepAnalysis)
+        state.anchor = Data("1".utf8)
+        let session = await store.session(), day = LocalDay(night.end, in: Self.utc)
+        try await store.commit(RecordCommit(state: state, inserted: [night]), observedAt: Self.start, zone: Self.utc, session: session)
+        let unfinished = try #require(try await store.history())
+        #expect(throws: DailyValues.NotReady.firstImportUnfinished) {
+            try DailyValues.rebuilt(unfinished, days: day...day, now: Self.start.addingTimeInterval(60))
+        }
+        try await store.finishSync(at: Self.start.addingTimeInterval(30), session: session)
+        try await store.finishSync(at: Self.start.addingTimeInterval(90), session: session)
+        #expect(try await store.settingLog().filter { $0.name == .firstImport }.map(\.date) == [Self.start.addingTimeInterval(30)])
+
+        store = RecordStore(folder: FileManager.default.temporaryDirectory.appending(path: "none"))
+        var db: OpaquePointer?
+        #expect(sqlite3_open(folder.appending(path: "record.store").path, &db) == SQLITE_OK)
+        #expect(sqlite3_exec(db, "DELETE FROM ZSETTINGROW", nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(db)
+
+        store = RecordStore(folder: folder)
+        #expect(try await store.settingLog().isEmpty)
+        let old = try #require(try await store.history())
+        let v = try DailyValues.rebuilt(old, days: day...day, now: Self.start.addingTimeInterval(90))[.sleepDuration, day]
+        #expect(v?.value == 420 && v?.isTimeZoneCertain == false && v?.watch == .init(chosen: nil, inUse: Self.watch.key))
+        try await store.deleteAll()
+        #expect(try await store.history() == nil)
+    }
+
     /// Watch A is chosen and can't be saved, then watch B, and then saving works again.
     @Test func choicesSurviveAFailedSave() async throws {
         var store = RecordStore(folder: folder), unsaved = UnsavedChoices()
@@ -359,10 +393,25 @@ import Testing
             try await store.finishRemovals([one.id])
             try await store.cleanFiles()
         }
+        // The whole way from the files to a year of values, with the memory it takes at most.
+        let used = Self.peakMemory(), end = Self.start.addingTimeInterval(1), last = LocalDay(Self.start, in: Self.utc)
+        let days = last.advanced(by: -364)...last
+        var history: RecordHistory?, values: DailyValues?
+        let reading = try await clock.measure { history = try await store.history() }
+        let calculating = try clock.measure { values = try DailyValues.rebuilt(#require(history), days: days, now: end) }
+        #expect(values?.values.count == 365 * 5 && values?.values.contains { $0.value != nil } == true)
+        print("MEASURED values: reading \(reading), calculating \(calculating), peak memory \(used) MB before, \(Self.peakMemory()) MB after")
         let size = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])
             .reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
         print("MEASURED \(count) records, import \(importing), next sync \(again), cleaning \(cleaning), \(size / 1000) kB")
         try await store.deleteAll()
+    }
+
+    /// The most this process has ever used, in MB.
+    private static func peakMemory() -> Int {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        return usage.ru_maxrss / 1_000_000
     }
 
     struct Fixed: ChangeSource {

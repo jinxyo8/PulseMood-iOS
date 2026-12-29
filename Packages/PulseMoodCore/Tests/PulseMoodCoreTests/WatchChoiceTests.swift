@@ -52,8 +52,9 @@ import Testing
         // One made while the first was being saved stays.
         unsaved.remove(first)
         #expect(unsaved.changes.map(\.value) == ["b"])
-        // Saving the same again adds nothing.
-        #expect(SettingChange.missing(from: log, of: log.suffix(1)).isEmpty)
+        // Saving the same again adds nothing, although the first one differs from the latest.
+        #expect(log.filter { $0.name == .mainWatchChoice }.count == 2)
+        #expect(SettingChange.missing(from: log, of: log).isEmpty)
     }
 
     @Test func aTimeWithoutAnyWatchIsNoted() {

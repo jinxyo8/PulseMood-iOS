@@ -14,6 +14,7 @@ The history of this repository starts with the version below. Earlier developmen
 - Calibration summary: a preview of how often data is recorded, with counts in groups of five.
 - On-device record: if you agree, the app keeps what it read and when it first saw it, and follows deletions in Health ([ADR-0004](docs/decisions/ADR-0004-on-device-record.md)). No result uses it yet.
 - The main watch says whether you chose it or the app did. With an on-device record, your choice survives a restart, and you can go back to automatic. Not yet checked on a real iPhone.
+- One value per night or day for overnight HRV, sleeping and resting heart rate, sleep duration and sleep regularity, or the reason there is none ([rules](docs/algorithms/baselines-and-trends.md)). Calculated from the on-device record, tested with made-up data, and not on screen yet.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
@@ -24,4 +25,4 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 96 tests of the calculations and rules, 14 of the storage, and 11 button tests on a simulated iPhone.
+- 119 tests of the calculations and rules, 15 of the storage, and 11 button tests on a simulated iPhone.

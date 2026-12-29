@@ -249,7 +249,7 @@ extension RecordState {
     }
 }
 
-/// A setting that changes results, noted with the time it took effect. Notes are only ever added.
+/// A setting or event that changes results, noted with the time it took effect. Notes are only ever added.
 public struct SettingChange: Codable, Hashable, Sendable {
     public enum Name: String, Codable, CaseIterable, Sendable {
         /// The watch results really used, as `WatchInUse.note`.
@@ -257,6 +257,8 @@ public struct SettingChange: Codable, Hashable, Sendable {
         /// What the user asked for, as `WatchChoice.note`. No note means automatic.
         case mainWatchChoice
         case parameterVersion, timeZone
+        /// Noted once, when the first import is complete. No results before that.
+        case firstImport
     }
     public var name: Name
     public var value: String
@@ -268,9 +270,11 @@ public struct SettingChange: Codable, Hashable, Sendable {
         self.date = date
     }
 
-    /// What of `made` still has to be noted, each with its own time. One that changes nothing is left out.
+    /// What of `made` still has to be noted, each with its own time. One that changes nothing, or is already there, is left out.
     public static func missing(from log: [SettingChange], of made: [SettingChange]) -> [SettingChange] {
         made.reduce(into: []) { out, change in
+            // Saved before, but the app didn't hear back.
+            if log.contains(change) { return }
             let latest = out.last { $0.name == change.name } ?? log.last { $0.name == change.name }
             if latest?.value != change.value { out.append(change) }
         }

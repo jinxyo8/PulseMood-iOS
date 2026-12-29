@@ -110,6 +110,9 @@ public actor RecordStore: RecordStorage {
     public func finishSync(at date: Date, session: UUID) throws {
         let context = try current(session)
         try infoRow(context)?.lastSync = date
+        if try !settingLog().contains(where: { $0.name == .firstImport }) {
+            context.insert(SettingRow(SettingChange(name: .firstImport, value: "done", date: date)))
+        }
         try save(context)
     }
 
@@ -179,6 +182,21 @@ public actor RecordStore: RecordStorage {
                     .incomplete(reason: "incomplete_replay (not readable now)"))
         }
         return (rows.compactMap { $0.entry?.record }, SampleLedger.status(asOf: time, days: days, tombstones: marks))
+    }
+
+    /// Everything daily values are made from, as of one moment and read once. Nil without a record.
+    public func history() throws -> RecordHistory? {
+        guard let context = try context(), let info = try info() else { return nil }
+        let metrics = Set(Signal.allCases.flatMap(\.inputs)).sorted { $0.rawValue < $1.rawValue }
+        var entries: [SampleLedger.Entry] = []
+        for name in metrics.map(\.rawValue) {
+            entries += try context.fetch(FetchDescriptor<RecordRow>(predicate: #Predicate { $0.metric == name }))
+                .compactMap(\.entry)
+        }
+        let states = try Dictionary(uniqueKeysWithValues: self.states().map { ($0.metric, $0) })
+        return RecordHistory(info: info, entries: entries,
+                             tombstones: try context.fetch(FetchDescriptor<MarkRow>()).compactMap(\.mark),
+                             states: states, settings: try settingLog())
     }
 
     // MARK: Files
