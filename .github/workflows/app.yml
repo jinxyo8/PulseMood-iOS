@@ -82,7 +82,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           HALF: ${{ matrix.half }}
           # The first half runs everything that isn't listed here, so a new test can't be forgotten.
-          SECOND: test7_CalibrationSummary test8_OnDeviceRecord test9_UncleanedReportStaysHidden test10_UnfinishedDeletionStaysHidden
+          SECOND: test7_CalibrationSummary test8_OnDeviceRecord test9_UncleanedReportStaysHidden test10_UnfinishedDeletionStaysHidden test12_Trends test13_TrendsFollowTheRecord
         run: |
           OPTION=-only-testing
           case "$HALF" in
@@ -140,6 +140,21 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen feasibility -calibration YES -AppleLanguages "($LANGUAGE)" > /dev/null
             sleep 7
             xcrun simctl io "$DEVICE" screenshot "screenshots/calibration-$LANGUAGE.png"
+          done
+          # The Trends screen: its pages, then the narrowest iPhone and large text.
+          trends() {
+            NAME=$1; shift
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen trends "$@" > /dev/null
+            sleep 14
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$NAME.png"
+          }
+          LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
+          for LANGUAGE in en zh-Hans; do
+            trends "trends-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
+            trends "trend-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
+            trends "trend-day-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
+            trends "trends-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "trend-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE -trend sleepDuration -trendLength 365
           done
           # What a read that found nothing, and one that lost types, leave behind.
           for STATE in "lastReport full,none overview" "partialData full,partial feasibility"; do

@@ -60,6 +60,19 @@ public struct TrendTexts: Sendable {
         }
     }
 
+    /// For the axis of a chart.
+    public func shortDate(_ day: LocalDay) -> String {
+        var style = Date.FormatStyle(locale: locale).day().month(.abbreviated)
+        style.timeZone = .gmt
+        return Date(timeIntervalSince1970: Double(day.number) * 86_400).formatted(style)
+    }
+
+    /// Models stay as Apple writes them. Other apps go by their identifier.
+    public func device(_ key: String) -> String {
+        let parts = key.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        return parts.count == 2 && parts[0].hasPrefix("com.apple.") && !parts[1].isEmpty ? parts[1] : parts[0]
+    }
+
     // MARK: The state of the screen
 
     public var notice: String {
@@ -112,6 +125,13 @@ public struct TrendTexts: Sendable {
         case .past: isDay ? t("From \(date(day)), not today", "\(date(day)) 的数值，不是今天的")
                           : t("From \(date(day)), not last night", "\(date(day)) 的数值，不是昨晚的")
         }
+    }
+
+    /// Why the newest value isn't from last night or today. Nil while that is still to be expected.
+    public func missingNow(_ s: Signal, _ recency: Recency, today: Trends.Day?) -> String? {
+        guard recency == .past, let today, today.value == nil else { return nil }
+        return s == .restingHeartRate ? t("There is no value for today yet.", "今天还没有数值。")
+            : t("Last night: \(noValue(today.baseline.observation))", "昨晚：\(noValue(today.baseline.observation))")
     }
 
     public func usual(_ b: Baseline) -> String {
@@ -181,7 +201,7 @@ public struct TrendTexts: Sendable {
 
     public func reason(_ r: MissingReason) -> String {
         switch r {
-        case .noSleep: t("No sleep was recorded that ended on this day.", "没有记录到在当天结束的睡眠。")
+        case .noSleep: t("No sleep was recorded.", "没有睡眠记录。")
         case .sleepTooShort: t("There was sleep, but less than 3 hours.", "有睡眠，但不足 3 小时。")
         case .sleepOutsideWindow: t("The sleep ended before 3:00 or after 15:00, so it doesn't count as a night.", "睡眠在 3:00 之前或 15:00 之后结束，因此不算作夜晚。")
         case .noSleepStages: t("The night has no core, deep or REM sleep, which this value needs.", "当晚没有核心、深度或快速眼动睡眠，而该值需要这些阶段。")

@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct PulseMoodApp: App {
-    enum Screen: String { case overview, sampling, coverage, feasibility }
+    enum Screen: String { case overview, trends, sampling, coverage, feasibility }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
@@ -13,6 +13,7 @@ struct PulseMoodApp: App {
         WindowGroup {
             TabView(selection: $screen) {
                 Tab("Overview", systemImage: "heart.text.square", value: Screen.overview) { OverviewView() }
+                Tab("Trends", systemImage: "chart.xyaxis.line", value: Screen.trends) { TrendsView() }
                 Tab("Sampling", systemImage: "waveform.path.ecg", value: Screen.sampling) { SamplingView() }
                 Tab("Coverage", systemImage: "clock", value: Screen.coverage) { CoverageView() }
                 Tab("Feasibility", systemImage: "checklist", value: Screen.feasibility) { FeasibilityView() }
@@ -23,6 +24,10 @@ struct PulseMoodApp: App {
                 }
             }
             .environment(model)
+            #if DEBUG
+            // The narrowest iPhone, for the screenshot step.
+            .frame(width: UserDefaults.standard.bool(forKey: "narrow") ? 320 : nil)
+            #endif
             .task { await start() }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // Inactive counts as away: the iPhone may be about to lock.

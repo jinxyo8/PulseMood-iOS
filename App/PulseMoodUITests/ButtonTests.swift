@@ -380,6 +380,107 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
     }
 
+    /// Every page of the Trends screen, in both languages. The made-up year has one gradual change.
+    func test12_Trends() {
+        app.launch()
+        app.tabBars.buttons["Trends"].tap()
+        XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssert(text(containing: "This isn't medical advice.").exists)
+        XCTAssertFalse(app.buttons["restingHeartRate"].exists, "No numbers without a record")
+
+        app.tabBars.buttons["Overview"].tap()
+        loadSampleData()
+        app.tabBars.buttons["Trends"].tap()
+        XCTAssert(app.buttons["overnightHRV"].waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssert(app.staticTexts["This is made-up sample data, not yours."].exists)
+        for signal in ["overnightHRV", "sleepingHeartRate", "restingHeartRate", "sleepDuration", "sleepRegularity"] {
+            let row = app.buttons[signal]
+            for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeUp() }
+            XCTAssert(row.label.contains("Data quality: ") && row.label.contains("Usual, last 30 days: "), row.label)
+        }
+        let row = app.buttons["restingHeartRate"]
+        for _ in 0..<8 where !(row.exists && row.isHittable) { app.swipeDown() }
+        row.tap()
+        XCTAssert(app.navigationBars["Resting heart rate"].waitForExistence(timeout: 5))
+        XCTAssert(text(containing: "This isn't medical advice.").exists, "On every page")
+        for days in ["90 days", "365 days", "30 days"] {
+            let button = app.buttons[days]
+            for _ in 0..<4 where !button.isHittable { app.swipeDown() }
+            button.tap()
+            XCTAssert(scrollTo("your median resting heart rate was"), days + app.debugDescription)
+            for _ in 0..<4 { app.swipeDown() }
+        }
+
+        // The newest day with a value, then what was known that evening.
+        tapRow(newestDayWithAValue())
+        XCTAssert(app.buttons["Known that day"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(scrollTo("Median of 30 days") && scrollTo("Confidence: "), app.debugDescription)
+        for _ in 0..<4 { app.swipeDown() }
+        app.buttons["Known that day"].tap()
+        XCTAssert(text(containing: "Readings that arrived later are left out.").waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Before this day"].waitForExistence(timeout: 40) || scrollTo("Median of 7 days"), app.debugDescription)
+        XCTAssertFalse(text(containing: "had no complete record").exists)
+
+        // Leaving the made-up data takes its results away.
+        app.tabBars.buttons["Overview"].tap()
+        for _ in 0..<8 { app.swipeUp() }
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        app.tabBars.buttons["Trends"].tap()
+        XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["Before this day"].exists)
+
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "trends", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        XCTAssert(app.buttons["overnightHRV"].waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<4 { expectNoEnglish(on: "trends"); app.swipeUp() }
+        for page in [["-trend", "restingHeartRate", "-trendLength", "90"], ["-trend", "sleepRegularity"],
+                     ["-trend", "overnightHRV", "-trendDay", "4"]] {
+            app.terminate()
+            app.launchArguments = ["-sampleData", "YES", "-screen", "trends", "-AppleLanguages", "(zh-Hans)"] + page
+            app.launch()
+            XCTAssert(text(containing: "根据健康数据今天的内容得出").waitForExistence(timeout: 60) || scrollTo("根据健康数据今天的内容得出"), app.debugDescription)
+            for _ in 0..<3 { expectNoEnglish(on: page[1]); app.swipeUp() }
+        }
+    }
+
+    /// Trends come from the record: they follow a deletion in Health and are gone once everything is deleted.
+    func test13_TrendsFollowTheRecord() {
+        launch(reads: "full")
+        read(keepingRecord: true)
+        app.tabBars.buttons["Trends"].tap()
+        let row = app.buttons["restingHeartRate"]
+        XCTAssert(row.waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<8 where !row.isHittable { app.swipeUp() }
+        XCTAssert(row.label.contains("bpm"), row.label)
+
+        // After a restart they are calculated again. Then every resting heart rate is deleted in Health.
+        app.terminate()
+        app.launchArguments = ["-fakeReads", "error", "-fakeDeletes", "restingHeartRate", "-screen", "trends"]
+        app.launch()
+        let gone = expectation(for: NSPredicate(format: "exists == true AND label CONTAINS 'No value in the last 365 days.'"), evaluatedWith: row)
+        wait(for: [gone], timeout: 60)
+        XCTAssertFalse(row.label.contains("bpm"), row.label)
+
+        app.tabBars.buttons["Overview"].tap()
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Trends"].tap()
+        XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(row.exists)
+    }
+
+    /// The start of its row, such as "28 Dec 2026". The list starts with today, which may not have one yet.
+    private func newestDayWithAValue() -> String {
+        XCTAssert(scrollTo("Days"))
+        app.swipeUp()
+        let rows = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' bpm'"))
+        XCTAssert(rows.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        return rows.firstMatch.label
+    }
+
     private func expectWatch(_ model: String, _ state: String) {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", model, state)).firstMatch
         _ = row.waitForExistence(timeout: 10)

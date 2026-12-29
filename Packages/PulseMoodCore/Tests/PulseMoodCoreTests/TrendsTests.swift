@@ -226,6 +226,26 @@ import Testing
         #expect(english.change(c)[0].contains("median sleep duration was 7 h 5 min, compared with 7 h 48 min"))
     }
 
+    @Test func theMadeUpYear() throws {
+        let now = at("2026-11-20 14:30", "America/New_York"), zone = TimeZone(identifier: "America/New_York")!
+        let h = SyntheticData.history(on: now, zone: zone), t = try Trends.rebuilt(h, now: now, zone: zone)
+        #expect(t.today == LocalDay(at("2026-11-20 12:00"), in: utc))
+        #expect(t.newest(.overnightHRV).map { $0.baseline.day >= t.today.advanced(by: -3) } == true)
+        #expect(t.newest(.restingHeartRate)?.baseline.day == t.today.advanced(by: -1), "Today's isn't complete yet")
+        #expect(t.changes.map(\.signal) == [.restingHeartRate] && t.changes(.restingHeartRate, last: 30).map(\.isRise) == [true])
+        #expect(try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -5), in: zone, now: now).baseline.month.used > 14)
+        #expect(throws: DailyValues.NotReady.beforeTheRecord) { try Trends.known(h, .overnightHRV, on: t.today.advanced(by: -220), in: zone, now: now) }
+    }
+
+    @Test func missingToday() {
+        let t = trends(.sleepDuration, last: nil), today = t[.sleepDuration, t.today]
+        #expect(english.missingNow(.sleepDuration, .past, today: today) == "Last night: No sleep was recorded.")
+        #expect(english.missingNow(.sleepDuration, .latestNight, today: today) == nil, "Tonight's sleep may just not be over")
+        #expect(chinese.missingNow(.restingHeartRate, .past, today: t[.restingHeartRate, t.today]) == "今天还没有数值。")
+        #expect(english.device(watch.key) == "Watch7,5" && english.device(thirdParty.key) == "com.example.tracker" && english.device("x") == "x")
+        #expect(english.shortDate(first) == "1 Jan" && chinese.shortDate(first) == "1月1日")
+    }
+
     /// Every sentence exists in both languages, and none leaves a word of English in the Chinese ones.
     @Test func everySentenceInBothLanguages() {
         let t = trends(last: nil), day = t[.restingHeartRate, t.today]!
@@ -255,7 +275,7 @@ import Testing
             for judging in ["good", "bad", "worse", "better", "healthy", "abnormal", "warning"] { #expect(!e.lowercased().contains(judging), "\(e)") }
             #expect(!z.contains("正常") && !z.contains("警告") && !z.contains("更差"))
         }
-        #expect(english.standing(day.standing, day) == "No sleep was recorded that ended on this day.", "The reason the day has none")
+        #expect(english.standing(day.standing, day) == "No sleep was recorded.", "The reason the day has none")
         #expect(english.usual(day.baseline) == "Usual, last 30 days: 64 bpm" && english.value(425, .sleepDuration) == "7 h 5 min")
     }
 }
