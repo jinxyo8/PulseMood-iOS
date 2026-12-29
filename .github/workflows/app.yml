@@ -46,7 +46,8 @@ jobs:
     # A standard runner, free for public repositories, with Xcode 26 and iOS 26. The simulator can't
     # run on the xcode-27 one for now: https://github.com/actions/runner-images/issues/15553
     runs-on: macos-26
-    timeout-minutes: 40
+    # Usually half an hour. A slow machine once needed more than 40 minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
