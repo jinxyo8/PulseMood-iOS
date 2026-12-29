@@ -14,6 +14,10 @@ There is no combined score, no daytime HRV and no notification. Every page says 
 | --- | --- | --- |
 | ![Trends screen](../images/trends.en.jpg) | ![Page of one signal](../images/trends-signal.en.jpg) | ![Page of one day](../images/trends-day.en.jpg) |
 
+On the narrowest iPhone with large text, names and explanations wrap instead of being cut off:
+
+![Trends and the page of one signal, 320 points wide with large text](../images/trends-large-text.en.jpg)
+
 All screenshots show made-up data.
 
 Trends come only from the on-device record. Three cases without results are told apart: there is no record, its first import isn't finished, or it couldn't be read. Types that can't be read now are named.

@@ -14,6 +14,10 @@
 | --- | --- | --- |
 | ![趋势界面](../images/trends.zh-CN.jpg) | ![一种信号的页面](../images/trends-signal.zh-CN.jpg) | ![某一天的页面](../images/trends-day.zh-CN.jpg) |
 
+在最窄的 iPhone 上使用大号文字时，名称和说明会换行，不会被截断：
+
+![320 点宽、大号文字下的趋势界面和一种信号的页面](../images/trends-large-text.zh-CN.jpg)
+
 所有截图均使用虚构数据。
 
 趋势只来自设备上的记录。没有结果时会区分三种情况：没有记录、首次导入尚未完成，或无法读取记录。目前无法读取的类型会列出名称。
