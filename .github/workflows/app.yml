@@ -57,6 +57,11 @@ jobs:
         with:
           persist-credentials: false
       - run: xcodebuild -version
+      # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator. They are
+      # here because free machines are often all taken, and a job of their own would need another one.
+      - name: Test the storage
+        if: ${{ matrix.half == 'second' }}
+        run: swift test --package-path Packages/PulseMoodStore
       - name: Build for the simulator
         run: |
           set -o pipefail
@@ -157,18 +162,6 @@ jobs:
           name: screenshots-${{ matrix.half }}
           path: screenshots
           retention-days: 7
-  storage:
-    # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator.
-    name: Storage tests
-    needs: changes
-    if: needs.changes.outputs.needed == 'true' && !inputs.only
-    runs-on: macos-26
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: swift test --package-path Packages/PulseMoodStore
   xcode27:
     # The app is released with Xcode 27, so check that it builds there. Not part of the required
     # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
@@ -191,7 +184,7 @@ jobs:
   result:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
     name: App result
-    needs: [changes, build, storage]
+    needs: [changes, build]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -200,14 +193,11 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
           BUILD: ${{ needs.build.result }}
-          STORAGE: ${{ needs.storage.result }}
-          ONLY: ${{ inputs.only }}
         run: |
-          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD, storage: $STORAGE"
+          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD"
           [ "$CHANGES" = success ] || exit 1
           if [ "$NEEDED" = true ]; then
-            [ "$BUILD" = success ] || exit 1
-            [ -n "$ONLY" ] || [ "$STORAGE" = success ]
+            [ "$BUILD" = success ]
           else
-            [ "$BUILD" = skipped ] && [ "$STORAGE" = skipped ]
+            [ "$BUILD" = skipped ]
           fi
