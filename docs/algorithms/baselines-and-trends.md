@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: one value per night or day is calculated (`DailyValues`), but not shown yet. Everything after that is planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day (`DailyValues`) and its baselines (`Baselines`) are calculated, but not shown yet. Gradual change, quality and confidence are planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 
@@ -66,7 +66,7 @@ A value, or a missing one, can also be marked `incomplete_replay`: something it 
 | Resting heart rate | That day's value |
 | Regularity | All 14 nights |
 
-Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known by that day. For this question alone, the sources of readings that can't be used now count too, but never their values. Effects of effects aren't followed further, such as the nights that judged the nights before.
+Each one also depends on what picked the main watch. That is nothing if the chosen watch was in use, readings since the newest one of the watch in use if it was picked automatically, and all 90 days if the chosen watch had no data. Losing access to a type only counts here if more than one watch is known by that day. For this question alone, the sources of readings of the signals' types that can't be used now count too, but never their values. Effects of effects aren't followed further, such as the nights that judged the nights before.
 
 ## Calculation
 
@@ -84,7 +84,24 @@ For day D, a window of N days uses D−N to D−1. **Day D itself is never inclu
 | 5th percentile | 60 of 90, and L4 |
 | Gradual change | 20 of the last 30, and 30 of the 60 before |
 
-Below these, the result is Unknown with `sparse_window`. Missing days are never filled in, and a long history never makes up for a thin window.
+Below these, the result is Unknown. Missing days are never filled in, and a long history never makes up for a thin window.
+
+- **Maturity** counts the valid values before that day: L1 from 7, L2 from 14, L3 from 30 and L4 from 60. It is the lower of all values so far and those in the last 90 days, for each signal alone.
+- **HRV** medians are taken as ln and turned back into milliseconds. Its Z-score stays on the ln scale.
+- **Quantiles** use linear interpolation (type 7). The percentile of a day is the share of the last 30 days at or below it. The 5th percentile is something else: a value in the signal's own unit.
+- **Regularity** only has medians. Neighbouring values share 13 of their 14 nights, so they say little about spread.
+- **A missing day** keeps its baseline, and a short history keeps the day's value. Too little spread takes away the comparison, not the medians.
+- **Incomplete values** (`incomplete_replay`) don't count in what was known that day, and such a day isn't compared. Rebuilt history uses them. Both say how many there are.
+
+| Code | Meaning |
+| --- | --- |
+| `insufficient_baseline` | Fewer valid values than needed so far |
+| `sparse_window` | There were enough once, but too few in this window |
+| `low_dispersion`, `zero_dispersion` | The values hardly differ. The second is for HRV |
+| `no_value` | The day itself has no value |
+| `incomplete_replay` | The day's value may have been different |
+
+Each window also lists its sources, the main watches and time zones in order, and how many values were missing or uncertain. Nothing of this is stored.
 
 ## How recent a night is
 
@@ -120,7 +137,7 @@ Two separate results, never merged into one number, each High, Medium, Low or Un
 - **Data quality:** enough readings, sleep stages, main watch, no missing types.
 - **Confidence:** maturity, valid values in the window, changes of watch or time zone, usable spread.
 
-Planned reason codes, besides those above and in the [data audit](data-audit.md): `insufficient_baseline`, `low_dispersion`, `device_change`, `time_zone_change`.
+Planned reason codes, besides those above and in the [data audit](data-audit.md): `device_change`, `time_zone_change`.
 
 ## Looking back
 

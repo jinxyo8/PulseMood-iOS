@@ -30,6 +30,17 @@ public enum Signal: String, CaseIterable, Sendable {
         }
     }
 
+    /// Its place in `allCases`, the order results are kept in.
+    var position: Int {
+        switch self {
+        case .overnightHRV: 0
+        case .sleepingHeartRate: 1
+        case .restingHeartRate: 2
+        case .sleepDuration: 3
+        case .sleepRegularity: 4
+        }
+    }
+
     /// Types whose loss can change the value.
     public var inputs: [MetricType] {
         switch self {
@@ -125,7 +136,16 @@ public struct DailyValues: Hashable, Sendable {
     public let values: [DailyValue]
 
     public subscript(_ signal: Signal, _ day: LocalDay) -> DailyValue? {
-        values.first { $0.signal == signal && $0.day == day }
+        guard let first = values.first?.day, day >= first, day <= values.last!.day else { return nil }
+        return values[(day.number - first.number) * Signal.allCases.count + signal.position]
+    }
+
+    /// For tests of what comes after. `values` holds every signal for every day, in order.
+    init(_ mode: Mode, asOf: Date, values: [DailyValue], parameters: DailyParameters = .init()) {
+        self.mode = mode
+        self.asOf = asOf
+        self.parameters = parameters
+        self.values = values
     }
 
     /// What the record says now about past days.

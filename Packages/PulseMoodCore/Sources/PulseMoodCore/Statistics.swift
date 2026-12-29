@@ -86,5 +86,19 @@ public struct RobustScale: Codable, Hashable, Sendable {
         }
     }
 
+    /// For signals with a smallest meaningful spread, in their own unit. A spread below it isn't used, and
+    /// the minimum never takes its place.
+    public init?(_ x: [Double], minimum: Double) {
+        guard let m = Stats.median(x), let mad = Stats.mad(x), let iqr = Stats.iqr(x) else { return nil }
+        median = m
+        if 1.4826 * mad >= minimum {
+            (scale, method) = (1.4826 * mad, .mad)
+        } else if iqr / 1.349 >= minimum {
+            (scale, method) = (iqr / 1.349, .iqr)
+        } else {
+            return nil
+        }
+    }
+
     public func z(_ x: Double) -> Double { (x - median) / scale }
 }
