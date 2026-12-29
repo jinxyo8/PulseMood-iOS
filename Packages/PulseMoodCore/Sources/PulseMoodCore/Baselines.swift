@@ -22,11 +22,12 @@ public struct BaselineParameters: Hashable, Sendable {
             && minHeartRateSpread > 0 && minSleepSpread > 0
     }
 
-    func minSpread(_ signal: Signal) -> Double? {
+    /// Nil when the values hardly differ. HRV values are logarithms.
+    func spread(_ x: [Double], _ signal: Signal) -> RobustScale? {
         switch signal {
-        case .overnightHRV: nil
-        case .sleepingHeartRate, .restingHeartRate: minHeartRateSpread
-        case .sleepDuration, .sleepRegularity: minSleepSpread
+        case .overnightHRV: RobustScale(x, fallback: daily.audit.dispersionFallback)
+        case .sleepingHeartRate, .restingHeartRate: RobustScale(x, minimum: minHeartRateSpread)
+        case .sleepDuration, .sleepRegularity: RobustScale(x, minimum: minSleepSpread)
         }
     }
 }
@@ -166,6 +167,12 @@ public struct Baselines: Hashable, Sendable {
         (1...count).reversed().compactMap { daily[signal, day.advanced(by: -$0)] }.filter { Self.isValid($0, daily.mode) }
     }
 
+    /// Every day from the first on. Nil where a value may not count.
+    func series(_ signal: Signal) -> [DailyValue?] {
+        stride(from: signal.position, to: daily.values.count, by: Signal.allCases.count)
+            .map { Self.isValid(daily.values[$0], daily.mode) ? daily.values[$0] : nil }
+    }
+
     /// The nights these regularity values were really made of, each once and in order.
     func nights(behind days: [LocalDay]) -> [DailyValue] {
         let window = parameters.daily.regularityNights
@@ -216,8 +223,7 @@ public struct Baselines: Hashable, Sendable {
         if let reason = shortage(month.used, p.minMonth) ?? (maturity.tier < p.comparisonTier ? .insufficientBaseline : nil) {
             reasons.append(reason)
         } else {
-            spread = p.minSpread(signal).map { RobustScale(monthly, minimum: $0) }
-                ?? RobustScale(monthly, fallback: p.daily.audit.dispersionFallback)
+            spread = p.spread(monthly, signal)
             if spread == nil { reasons.append(isLog ? .zeroDispersion : .lowDispersion) }
         }
         if target.value == nil { reasons.append(.noValue) }

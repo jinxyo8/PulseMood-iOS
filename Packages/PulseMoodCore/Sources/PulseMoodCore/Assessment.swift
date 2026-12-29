@@ -99,7 +99,7 @@ private extension ConfidenceTier {
     }
 }
 
-private extension DailyValue {
+extension DailyValue {
     /// The watch that really made it. Being the main one isn't enough.
     var maker: String? { watch.inUse.flatMap { sources.contains($0) ? $0 : nil } }
 }
