@@ -554,8 +554,9 @@ final class ButtonTests: XCTestCase {
         answerRecordQuestion(keep: keepingRecord)
         // The button is off while a read runs; give it a moment to turn off before waiting for it to come back.
         sleep(1)
+        // On a slow machine, looking at the screen once can take almost half a minute while a year is read.
         let done = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: button)
-        wait(for: [done], timeout: 30)
+        wait(for: [done], timeout: 90)
     }
 
     /// Asked before every read until a record is kept.
