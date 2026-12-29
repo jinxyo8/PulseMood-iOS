@@ -270,11 +270,13 @@ final class ButtonTests: XCTestCase {
         }
     }
 
-    /// On iOS 27 "Don't Allow" is a row at the end of the Health sheet's long list.
+    /// "Don't Allow" is a row at the end of the Health sheet's long list on iOS 27, and a button above it before.
     private func refuseHealthAccess() {
         let sheet = app.navigationBars["Health Access"]
         XCTAssert(sheet.waitForExistence(timeout: 30), app.debugDescription)
-        let refuse = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")).firstMatch
+        let refuse = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow' AND elementType IN %@",
+                                  [XCUIElement.ElementType.button, .staticText].map(\.rawValue))).firstMatch
         for _ in 0..<8 where !(refuse.exists && refuse.isHittable) { app.swipeUp() }
         refuse.tap()
         // iOS then says that access can be turned on later.
