@@ -327,6 +327,7 @@ final class AuditModel {
             throw DeletionUnfinished(reason: error)
         }
         parameters = AuditParameters()
+        isSharingPaused = false
         isDeletionPending = false
     }
 
