@@ -135,7 +135,16 @@ func parallel<T: Sendable>(_ count: Int, _ work: @escaping @Sendable (Int) -> T)
 
 // MARK: Numbers for the report
 
-struct Estimate: Encodable { var value: Double; var low: Double; var high: Double }
+/// Written as [value, low, high], where the last two are the 95% interval.
+struct Estimate: Encodable {
+    var value: Double
+    var low: Double
+    var high: Double
+    func encode(to encoder: any Encoder) throws {
+        var list = encoder.unkeyedContainer()
+        for x in [value, low, high] { try list.encode((x * 10_000).rounded() / 10_000) }
+    }
+}
 
 /// Histories are independent, the days in one aren't. So one history is one observation.
 func mean(_ x: [Double]) -> Estimate {
@@ -326,7 +335,8 @@ let checks = [false, true].flatMap { heavy in
     }
 }
 let encoder = JSONEncoder()
-encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
+encoder.outputFormatting = .sortedKeys
 let report = Report(seed: seedSet, histories: histories, parameterVersion: ChangeParameters().version, checks: checks, gates: gates,
                     selected: limits.first { l in gates.filter { $0.limit == l }.allSatisfy(\.isMet) }, rows: all, joint: joint)
-print(String(decoding: try encoder.encode(report), as: UTF8.self))
+// One row per line, so that two runs are easy to compare.
+print(String(decoding: try encoder.encode(report), as: UTF8.self).replacing("},{", with: "},\n{"))

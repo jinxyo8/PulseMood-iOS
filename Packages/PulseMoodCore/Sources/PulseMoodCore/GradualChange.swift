@@ -26,7 +26,7 @@ public struct ChangeParameters: Hashable, Sendable {
     public init() {}
 }
 
-/// Finds lasting changes in a row of daily numbers, one day at a time. It never looks ahead.
+/// Finds changes that hold for weeks in a row of daily numbers, one day at a time. It never looks ahead.
 public struct ChangeDetector: Hashable, Sendable {
     public struct Note: Hashable, Sendable {
         /// Place in the row of the day the note was made, and of the first night that counted.

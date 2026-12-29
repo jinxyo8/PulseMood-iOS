@@ -2,7 +2,7 @@
 
 [简体中文](baselines-and-trends.zh-CN.md)
 
-**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), and their quality and confidence (`Assessments`) are calculated, but not shown yet. Gradual change is planned for v0.2.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
+**Status: one value per night or day (`DailyValues`), its baselines (`Baselines`), their quality and confidence (`Assessments`), and notes on gradual change (`GradualChanges`) are calculated, but not shown yet.** Every number here is provisional until it has been checked against real data. The decisions behind it are in [ADR-0001](../decisions/ADR-0001-baselines-and-trends.md).
 
 ## Scope
 
@@ -121,14 +121,15 @@ The test: cut the history at day D and calculate, then add later data and calcul
 
 ## Gradual change
 
-The last 30 days are compared with the 60 days before them. A note appears when the medians differ by at least 0.75 of the earlier spread on 14 nights within 21 days.
+The last 30 days are compared with the 60 days before them. A note appears when the medians differ by at least 0.9 of the earlier spread on 14 nights within 21 days.
 
 - Rises and falls are counted separately. A valid night below the limit resets the count.
-- Up to three missing nights in a row pause the count, and the fourth resets it.
-- One change gives one note.
+- Up to three missing nights in a row pause the count, and the fourth resets it. A change that was already noted stays noted.
+- One change normally gives one note. If a night dips below the limit, the same change can be noted again.
+- Regularity gets no notes. Its neighbouring values share 13 of their 14 nights.
 - The 14 nights share most of their data. They show that a change lasts, and aren't 14 separate confirmations.
 
-This rule is an experiment. Its false notes and missed changes will be measured in simulations, published with the code that implements it. Wording stays neutral, such as "lower than in the two months before", never "worse". If the watch or its system changed between the two periods, the note says that this may explain it.
+The limit was chosen in [simulations](gradual-change.md), which also show what the rule misses and where it is wrong. It hasn't been checked on real data. Wording stays neutral, such as "lower than in the two months before", never "worse". If more than one watch made the values, or it isn't clear which did, the note says that this may explain it. A new watchOS version isn't noticed.
 
 ## Quality and confidence
 
