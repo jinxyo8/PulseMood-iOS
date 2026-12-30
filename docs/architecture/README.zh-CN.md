@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PulseMoodCore` | Foundation | 数据类型、清洗、统计、审计、校准摘要、报告和说明 |
 | `pulsemood-audit` | `PulseMoodCore` | 命令行工具，用虚构数据或快照文件生成报告 |
-| `pulsemood-simulation` | `PulseMoodCore` | 命令行工具，用虚构历史测试渐进变化规则（[结果](../algorithms/gradual-change.zh-CN.md)） |
+| `pulsemood-simulation` | `PulseMoodCore` | 命令行工具，用虚构历史测试[渐进变化](../algorithms/gradual-change.zh-CN.md)和[夜间恢复](../algorithms/overnight-recovery.zh-CN.md)的规则 |
 | `PulseMoodIngestion` | HealthKit、`PulseMoodCore` | 把健康数据转换为快照 |
 | `PulseMoodStore` | SwiftData、`PulseMoodCore` | 保存设备上的记录 |
 | `PulseMood` | SwiftUI、Charts、以上软件包 | iPhone 应用 |

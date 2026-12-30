@@ -4,6 +4,7 @@ import PulseMoodCore
 // Runs the shipped detector on made-up histories and writes the results as JSON.
 // swift run -c release pulsemood-simulation <seed> > results.json
 // The protocol and the targets were fixed before the first run: docs/algorithms/gradual-change.md.
+// With "recovery" before the seed, it runs the simulation in Recovery.swift instead.
 
 // MARK: Made-up numbers
 
@@ -262,6 +263,11 @@ func jointRows(_ name: String, _ correlation: Double, shared: Double, disturbanc
 }
 
 // MARK: The protocol
+
+if CommandLine.arguments.dropFirst().first == "recovery" {
+    try recoverySimulation(seed: CommandLine.arguments.dropFirst(2).first.flatMap { Int($0) } ?? 1)
+    exit(0)
+}
 
 let correlations = [0, 0.3, 0.6], sizes = [0.5, 1, 1.5, 2]
 var scenarios: [Scenario] = []

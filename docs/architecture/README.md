@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PulseMoodCore` | Foundation | Data types, cleaning, statistics, the audit, the calibration summary, reports and explanations |
 | `pulsemood-audit` | `PulseMoodCore` | Command-line tool. Prints a report from made-up data or from a snapshot file |
-| `pulsemood-simulation` | `PulseMoodCore` | Command-line tool. Tests the rule for gradual change on made-up histories ([results](../algorithms/gradual-change.md)) |
+| `pulsemood-simulation` | `PulseMoodCore` | Command-line tool. Tests the rules for [gradual change](../algorithms/gradual-change.md) and [overnight recovery](../algorithms/overnight-recovery.md) on made-up histories |
 | `PulseMoodIngestion` | HealthKit, `PulseMoodCore` | Turns Health data into a snapshot |
 | `PulseMoodStore` | SwiftData, `PulseMoodCore` | Keeps the on-device record |
 | `PulseMood` | SwiftUI, Charts, the packages above | The iPhone app |
