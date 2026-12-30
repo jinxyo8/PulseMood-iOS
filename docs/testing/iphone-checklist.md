@@ -92,6 +92,18 @@ These need the on-device record. Note pass or fail, never the result itself.
 | D5 | Tap **Delete saved data**, close the app fully and reopen it | "No on-device record". The result doesn't come back |
 | D6 | Open **Data > Recovery results** and look at 30, 90 and 365 days | Counts for four limits. Nothing can be shared |
 
+## Breathing and the reminder
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| B1 | In **Today**, tap **Breathe for a minute**, then **Start** | A light tap at each change. It ends by itself after a minute |
+| B2 | Start again and lock the iPhone after 10 seconds. Unlock it | "Stopped". It doesn't go on by itself |
+| B3 | Turn on **Remind me**, allow notifications, and choose a time two minutes from now. Lock the iPhone | One quiet notification at that time, with nothing about you |
+| B4 | Tap the notification | The exercise is open but hasn't started |
+| B5 | Choose a time two minutes from now, then turn the reminder off and lock the iPhone | No notification |
+| B6 | Turn it on, then turn off notifications for PulseMood in Settings and go back | The app says that the iPhone doesn't let it |
+| B7 | Open **Data > Breathing suggestions** and look at 30, 90 and 365 days | Counts for two rules. No suggestion is ever shown |
+
 ## Trends
 
 These need the on-device record, with its first update finished. Compare on the iPhone only and note pass or fail, never the numbers.

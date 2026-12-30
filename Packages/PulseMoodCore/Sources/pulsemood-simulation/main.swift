@@ -269,6 +269,10 @@ if CommandLine.arguments.dropFirst().first == "recovery" {
     try recoverySimulation(seed: numbers.first.flatMap { Int($0) } ?? 1, added: numbers.dropFirst().first.flatMap { Double($0) })
     exit(0)
 }
+if let i = CommandLine.arguments.firstIndex(of: "suggestions") {
+    try suggestionSimulation(seed: CommandLine.arguments.dropFirst(i + 1).first.flatMap { Int($0) } ?? 1)
+    exit(0)
+}
 
 let correlations = [0, 0.3, 0.6], sizes = [0.5, 1, 1.5, 2]
 var scenarios: [Scenario] = []

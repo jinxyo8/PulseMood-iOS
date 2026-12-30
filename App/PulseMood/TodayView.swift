@@ -4,12 +4,14 @@ import SwiftUI
 /// The last night in one line, how certain that is, and which signals say so. Rules: docs/algorithms/today-screen.md.
 struct TodayView: View {
     @Environment(AuditModel.self) private var model
+    @Environment(ReminderTaps.self) private var taps
     @State private var clock = Date.now
+    @State private var path = TodayView.startPath
     /// Opens the page where the record is started.
     let openOverview: () -> Void
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if model.isSampleData { Section { SampleNote() } }
                 if model.isDeletionPending {
@@ -32,12 +34,30 @@ struct TodayView: View {
                 } else {
                     Section { HStack(spacing: 12) { ProgressView(); Text("Looking at last night") } }
                 }
+                // Always here, whatever the result says.
+                Section { NavigationLink(value: BreathePage()) { Label("Breathe for a minute", systemImage: "wind") } }
                 Section { Label(TrendTexts.app.notice, systemImage: "info.circle").font(.footnote) }
             }
             .navigationTitle("Today")
             .navigationDestination(for: TrendDay.self) { DayView(signal: $0.signal, day: $0.day) }
+            .navigationDestination(for: BreathePage.self) { _ in BreatheView() }
+        }
+        .onChange(of: taps.wantsToBreathe, initial: true) { _, wants in
+            guard wants else { return }
+            path = NavigationPath([BreathePage()])
+            taps.wantsToBreathe = false
         }
         .modifier(KeepsTrends(clock: $clock))
+    }
+}
+
+extension TodayView {
+    /// For the screenshot step: `-breathe YES`.
+    private static var startPath: NavigationPath {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "breathe") { return NavigationPath([BreathePage()]) }
+        #endif
+        return NavigationPath()
     }
 }
 

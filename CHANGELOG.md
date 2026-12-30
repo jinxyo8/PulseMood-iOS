@@ -22,6 +22,8 @@ The history of this repository starts with the version below. Earlier developmen
 - The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
 - Today tab: last night's result, the signals behind it and how old it is ([rules](docs/algorithms/today-screen.md)). It opens at once with the last result, which is saved on the iPhone without any measured value.
 - **Data > Recovery results** counts the results on your past nights with four limits, to help choose one.
+- One minute of breathing, from the Today tab, and a reminder at a time you choose ([rules](docs/algorithms/breathing-and-reminders.md)). The reminder is off at first and doesn't depend on any measurement.
+- **Data > Breathing suggestions** counts how often the app would have suggested a minute of breathing because of your nights. It never does.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
@@ -33,5 +35,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 230 tests of the calculations and rules, 16 of the storage, and 15 button tests on a simulated iPhone.
+- 249 tests of the calculations and rules, 16 of the storage, and 17 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

@@ -1461,16 +1461,6 @@
         }
       }
     },
-    "This removes the report and the record, and stops recording. The originals stay in the Health app." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这会删除报告和记录，并停止记录。“健康”应用中的原始数据会保留。"
-          }
-        }
-      }
-    },
     "This shows how often your data is recorded, so the next version can be set up for you. It has no health readings, dates or device names." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2147,6 +2137,466 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "数据依据有限"
+          }
+        }
+      }
+    },
+    "This removes the report and the record, and stops recording and reminders. The originals stay in the Health app." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会删除报告和记录，并停止记录和提醒。原始数据仍保留在“健康”应用中。"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
+    "Start again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
+    "Breathe" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸"
+          }
+        }
+      }
+    },
+    "Breathe in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气"
+          }
+        }
+      }
+    },
+    "Breathe out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼气"
+          }
+        }
+      }
+    },
+    "4 seconds in, 6 seconds out, for one minute. PulseMood doesn't save that you did it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气 4 秒，呼气 6 秒，持续一分钟。PulseMood 不会记录你做过练习。"
+          }
+        }
+      }
+    },
+    "Round %lld of %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 轮，共 %2$lld 轮"
+          }
+        }
+      }
+    },
+    "Breathe comfortably. Follow the rhythm only if it feels natural. Stop at any time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舒服地呼吸。觉得自然时再跟随节奏，随时可以停止。"
+          }
+        }
+      }
+    },
+    "Stopped. You can start again whenever you like." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止。随时可以重新开始。"
+          }
+        }
+      }
+    },
+    "The minute is over." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一分钟结束了。"
+          }
+        }
+      }
+    },
+    "Remind me" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒我"
+          }
+        }
+      }
+    },
+    "Time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间"
+          }
+        }
+      }
+    },
+    "Not today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天不提醒"
+          }
+        }
+      }
+    },
+    "Reminder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒"
+          }
+        }
+      }
+    },
+    "The iPhone doesn't let PulseMood show notifications." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 不允许 PulseMood 显示通知。"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
+          }
+        }
+      }
+    },
+    "Some reminders couldn't be planned. PulseMood tries again the next time you open it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分提醒未能安排。下次打开时 PulseMood 会重试。"
+          }
+        }
+      }
+    },
+    "A quiet notification at this time. It says nothing about your health and doesn't depend on your data. If you don't open PulseMood for four weeks, the reminders stop." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这个时间显示一条安静的通知。它不涉及你的健康，也不取决于你的数据。如果四周没有打开 PulseMood，提醒会停止。"
+          }
+        }
+      }
+    },
+    "A minute to breathe?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸一分钟？"
+          }
+        }
+      }
+    },
+    "Breathe for a minute" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸一分钟"
+          }
+        }
+      }
+    },
+    "Weekdays" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星期"
+          }
+        }
+      }
+    },
+    "When PulseMood would have suggested a minute of breathing because of your nights. It only counts here. You never get such a suggestion." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据你的夜间数据，PulseMood 会在哪些时候建议做一分钟呼吸练习。这里只是统计，你不会真的收到这类建议。"
+          }
+        }
+      }
+    },
+    "Breathing suggestions" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸建议统计"
+          }
+        }
+      }
+    },
+    "Nights that could be judged" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以判断的夜晚"
+          }
+        }
+      }
+    },
+    "The night and the two before it all need a result, and the last one has to be based on good data." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当晚和之前两晚都要有结果，并且当晚的数据依据充分。"
+          }
+        }
+      }
+    },
+    "Before any pause" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未计间隔限制时"
+          }
+        }
+      }
+    },
+    "Held back: less than 7 days after the last one" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被拦下：距上一次不足 7 天"
+          }
+        }
+      }
+    },
+    "Held back: already 4 in 30 days" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被拦下：30 天内已有 4 次"
+          }
+        }
+      }
+    },
+    "Suggestions left" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最终剩下的建议"
+          }
+        }
+      }
+    },
+    "Most nights in a row without one" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长连续多少晚没有建议"
+          }
+        }
+      }
+    },
+    "Two rules side by side" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两种规则对比"
+          }
+        }
+      }
+    },
+    "The last night was “less than usual”, and so were one or both of the two nights before it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当晚为“恢复低于平时”，并且之前两晚中有一晚或两晚也是如此。"
+          }
+        }
+      }
+    },
+    "There was no suggestion in this period." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这段时间没有建议。"
+          }
+        }
+      }
+    },
+    "This couldn't be worked out." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法得出结果。"
+          }
+        }
+      }
+    },
+    "Looking back" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在回看"
+          }
+        }
+      }
+    },
+    "On the day itself" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当天能否得知"
+          }
+        }
+      }
+    },
+    "Whether the data had arrived by the end of that day, for the newest suggestions of the rule with 2 of 3 nights. Late data never leads to a suggestion afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "针对“3 晚中 2 晚”规则最近的几次建议，查看数据在当天结束前是否已经到达。迟到的数据不会事后触发建议。"
+          }
+        }
+      }
+    },
+    "A higher or lower number doesn't show that breathing helps, or that you need it. PulseMood doesn't save or share these numbers." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次数多少并不说明呼吸练习有效，也不说明你需要它。PulseMood 不会保存或分享这些数字。"
+          }
+        }
+      }
+    },
+    "In time" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来得及"
+          }
+        }
+      }
+    },
+    "Data came too late" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据来得太晚"
+          }
+        }
+      }
+    },
+    "Before the record began" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "早于本机记录开始"
+          }
+        }
+      }
+    },
+    "2 of 3 nights" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 晚中 2 晚"
+          }
+        }
+      }
+    },
+    "3 of 3 nights" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 晚全部"
+          }
+        }
+      }
+    },
+    "How often PulseMood would have suggested a minute of breathing. It only counts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 会有多少次建议做一分钟呼吸练习。只做统计。"
           }
         }
       }

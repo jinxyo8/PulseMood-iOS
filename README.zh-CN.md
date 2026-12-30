@@ -69,7 +69,7 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 
 ## 方法公开
 
-每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)、[趋势页面](docs/algorithms/trends-screen.zh-CN.md)、仍在试用的[夜间恢复](docs/algorithms/overnight-recovery.zh-CN.md)，以及[“今天”页面](docs/algorithms/today-screen.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
+每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)、[趋势页面](docs/algorithms/trends-screen.zh-CN.md)、仍在试用的[夜间恢复](docs/algorithms/overnight-recovery.zh-CN.md)、[“今天”页面](docs/algorithms/today-screen.zh-CN.md)，以及[呼吸练习与提醒](docs/algorithms/breathing-and-reminders.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
 
 ## 隐私
 

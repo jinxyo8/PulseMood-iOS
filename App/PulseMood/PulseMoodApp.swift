@@ -1,5 +1,6 @@
 import PulseMoodCore
 import SwiftUI
+import UserNotifications
 
 @main
 struct PulseMoodApp: App {
@@ -7,8 +8,14 @@ struct PulseMoodApp: App {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
+    private let taps = ReminderTaps.shared
     @State private var screen = PulseMoodApp.startScreen
     @State private var dataPath = PulseMoodApp.startPage.map { [$0] } ?? []
+
+    init() {
+        // Before the start is over, so that a tap that opened the app isn't missed.
+        UNUserNotificationCenter.current().delegate = ReminderTaps.shared
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -25,6 +32,8 @@ struct PulseMoodApp: App {
                 }
             }
             .environment(model)
+            .environment(model.reminders)
+            .environment(taps)
             #if DEBUG
             // The narrowest iPhone, for the screenshot step.
             .frame(width: UserDefaults.standard.bool(forKey: "narrow") ? 320 : nil)
@@ -33,7 +42,12 @@ struct PulseMoodApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // Inactive counts as away: the iPhone may be about to lock.
                 if phase == .active { model.resume() } else { model.pause() }
+                if phase == .active { Task { await model.reminders.refresh() } }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                Task { await model.reminders.refresh() }
+            }
+            .onChange(of: taps.wantsToBreathe) { _, wants in if wants { screen = .today } }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
                 model.lock()
             }

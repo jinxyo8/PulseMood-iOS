@@ -73,7 +73,7 @@ struct OverviewView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete saved data", role: .destructive) { Task { await model.deleteEverything() } }
         } message: {
-            Text("This removes the report and the record, and stops recording. The originals stay in the Health app.")
+            Text("This removes the report and the record, and stops recording and reminders. The originals stay in the Health app.")
         }
     }
 }

@@ -23,7 +23,11 @@ final class ButtonTests: XCTestCase {
         if tab.exists { return tab.tap() }
         app.tabBars.buttons.element(boundBy: 2).tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'data-' AND label == %@", name)).firstMatch
-        if !row.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        if !row.waitForExistence(timeout: 2) {
+            // The last rows may be below the edge of the screen. Otherwise a page is open on top.
+            if app.navigationBars["Data"].exists { app.swipeUp() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+            if !row.waitForExistence(timeout: 2) { app.swipeUp() }
+        }
         XCTAssert(row.waitForExistence(timeout: 5), name + app.debugDescription)
         row.tap()
     }
@@ -528,6 +532,29 @@ final class ButtonTests: XCTestCase {
         for _ in 0..<7 { expectNoEnglish(on: "recovery results"); app.swipeUp() }
     }
 
+    /// Counting suggestions that are never made, in both languages.
+    func test17_SuggestionCount() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
+        launchApp()
+        show("Breathing suggestions")
+        XCTAssert(app.navigationBars["Breathing suggestions"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(text(containing: "You never get such a suggestion").waitForExistence(timeout: 60), app.debugDescription)
+        app.buttons["365 days"].tap()
+        for part in ["Nights that could be judged", "Before any pause", "Suggestions left", "Most nights in a row without one"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        // The newest suggestions, each with an answer.
+        XCTAssert(scrollTo("doesn't show that breathing helps"), app.debugDescription)
+        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'In time' OR label CONTAINS 'Data came too late' OR label CONTAINS 'Before the record began'"))
+        XCTAssert(answer.firstMatch.waitForExistence(timeout: 90), app.debugDescription)
+
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "suggestions", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        XCTAssert(text(containing: "不会真的收到").waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<4 { expectNoEnglish(on: "breathing suggestions"); app.swipeUp() }
+    }
+
     /// Last night in words: from sample data, then from the record, also right after a restart, and gone with the record.
     func test15_Today() {
         app.launchArguments = ["-screen", "today"]
@@ -574,6 +601,54 @@ final class ButtonTests: XCTestCase {
         launch(reads: "error", screen: "today")
         XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(result.exists)
+    }
+
+    /// The exercise stops when asked and when the app is left. The reminder is off until it is turned on, and goes with everything else.
+    func test16_BreatheAndRemind() {
+        func open(_ notifications: String) {
+            app.terminate()
+            app.launchArguments = ["-screen", "today", "-fakeReads", "full", "-fakeNotifications", notifications]
+            launchApp()
+            let row = app.buttons["Breathe for a minute"]
+            XCTAssert(row.waitForExistence(timeout: 20), app.debugDescription)
+            for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+            row.tap()
+            XCTAssert(app.buttons["Start"].waitForExistence(timeout: 5), app.debugDescription)
+        }
+        open("deny")
+        XCTAssert(text(containing: "Breathe comfortably.").exists, app.debugDescription)
+        app.buttons["Start"].tap()
+        XCTAssert(text(containing: "Round 1 of 6").waitForExistence(timeout: 5), app.debugDescription)
+        keepPicture("breathe-running")
+        XCTAssertFalse(app.switches["Remind me"].exists, "Nothing else while it runs")
+        app.buttons["Stop"].tap()
+        XCTAssert(text(containing: "Stopped.").waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Start again"].tap()
+        XCTAssert(text(containing: "Round 1 of 6").waitForExistence(timeout: 5), app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssert(text(containing: "Stopped.").waitForExistence(timeout: 10), "It doesn't go on by itself. " + app.debugDescription)
+
+        let remind = app.switches["Remind me"]
+        XCTAssertEqual(remind.value as? String, "0")
+        remind.switches.firstMatch.tap()
+        XCTAssert(text(containing: "The iPhone doesn't let PulseMood show notifications.").waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(remind.value as? String, "0")
+
+        open("allow")
+        remind.switches.firstMatch.tap()
+        XCTAssert(app.switches["Not today"].waitForExistence(timeout: 5), app.debugDescription)
+        keepPicture("breathe-reminder")
+        open("allow")
+        XCTAssertEqual(remind.value as? String, "1", "Kept after a restart")
+
+        show("Overview")
+        read()
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+        open("allow")
+        XCTAssertEqual(remind.value as? String, "0", "Gone with everything else")
     }
 
     /// Without the note that it is from before the restart, which goes once it has been calculated again.

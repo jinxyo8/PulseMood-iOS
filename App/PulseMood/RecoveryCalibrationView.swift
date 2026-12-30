@@ -53,10 +53,10 @@ struct RecoveryCalibrationView: View {
         }
         Section {
             ForEach(OvernightRecovery.State.allCases.filter { $0 != .notEnoughData }, id: \.self) { state in
-                LimitsRow(title: words.title(state), values: c.counts.map { ($0.limit, words.percent($0.nights[state] ?? 0, of: c.judged)) })
+                SideBySideRow(title: words.title(state), values: c.counts.map { (words.limit($0.limit), words.percent($0.nights[state] ?? 0, of: c.judged)) })
             }
-            LimitsRow(title: String(localized: "Another result than the night before"),
-                      values: c.counts.map { ($0.limit, words.percent($0.changed, of: c.pairs)) })
+            SideBySideRow(title: String(localized: "Another result than the night before"),
+                      values: c.counts.map { (words.limit($0.limit), words.percent($0.changed, of: c.pairs)) })
         } header: {
             Text("All limits side by side")
         } footer: {
@@ -128,11 +128,11 @@ struct RecoveryCalibrationView: View {
     }
 }
 
-/// One line of numbers below its title, with the limit above each number.
-private struct LimitsRow: View {
+/// One line of numbers below its title, with a caption above each number.
+struct SideBySideRow: View {
     @Environment(\.dynamicTypeSize) private var size
     let title: String
-    let values: [(limit: Double, share: String)]
+    let values: [(caption: String, number: String)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -140,10 +140,10 @@ private struct LimitsRow: View {
             // Below each other with large text.
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
             layout {
-                ForEach(values, id: \.limit) { value in
+                ForEach(values, id: \.caption) { value in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: RecoveryTexts.app.limit(value.limit)).font(.caption).foregroundStyle(.secondary)
-                        Text(verbatim: value.share).monospacedDigit()
+                        Text(verbatim: value.caption).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: value.number).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)

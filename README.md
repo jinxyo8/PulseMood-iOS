@@ -69,7 +69,7 @@ There are no third-party libraries. More in [architecture](docs/architecture/REA
 
 ## Open about its methods
 
-Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md), [baselines and trends](docs/algorithms/baselines-and-trends.md), the [Trends screen](docs/algorithms/trends-screen.md) , [overnight recovery](docs/algorithms/overnight-recovery.md), which is still being tried out, and the [Today screen](docs/algorithms/today-screen.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
+Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md), [baselines and trends](docs/algorithms/baselines-and-trends.md), the [Trends screen](docs/algorithms/trends-screen.md) , [overnight recovery](docs/algorithms/overnight-recovery.md), which is still being tried out, the [Today screen](docs/algorithms/today-screen.md), and [breathing and reminders](docs/algorithms/breathing-and-reminders.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
 
 ## Privacy
 

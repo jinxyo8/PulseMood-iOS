@@ -31,7 +31,7 @@ struct RecoveryScenario: Sendable {
     var missing = 0.1, thin = 0.05
 }
 
-private let length = 365, scoredDays = 90..<365, start = 180, recoveryHistories = 200
+let length = 365, scoredDays = 90..<365, start = 180, recoveryHistories = 200
 private let plannedLimits = [0.67, 1.0, 1.5]
 
 private struct RecoveryRow: Encodable {
@@ -50,40 +50,46 @@ private struct RecoveryRow: Encodable {
     var changes: Estimate?
 }
 
+/// The nights of one history, and which of them count.
+func madeUpNights(_ s: RecoveryScenario, _ random: inout Random) -> (nights: [MadeUpNight], counted: [Int]) {
+    // Correlated normal or heavy-tailed numbers. Sleep goes only a little with the others.
+    let a = s.coupling, b = 0.2, c = (1 - a * a).squareRoot(), d = b * (1 - a) / c, e = (1 - b * b - d * d).squareRoot()
+    var x = [0.0, 0, 0], nights: [MadeUpNight] = [], counted: [Int] = []
+    let q = (1 - s.correlation * s.correlation).squareRoot()
+    for i in -100..<length {
+        let n = (0..<3).map { _ in s.isHeavy ? random.heavy() : random.normal() }
+        let new = [n[0], a * n[0] + c * n[1], b * n[0] + d * n[1] + e * n[2]]
+        for k in 0..<3 { x[k] = s.correlation * x[k] + q * new[k] }
+        guard i >= 0 else { continue }
+        var effect = RecoveryEffect(), isCounted = scoredDays.contains(i), watch = "watch-1"
+        switch s.kind {
+        case .nothing: break
+        case .nights(let f): if i % 15 == 7 { effect = f } else { isCounted = false }
+        case .spells(let f): if i % 60 < 7 { effect = f } else { isCounted = false }
+        case .drift(let size, let after):
+            let part = min(1, max(0, Double(i - start) / 60))
+            effect = .init(hrv: size * part, heart: size * part, sleep: 0)
+            isCounted = (after ? start + 60..<start + 120 : start..<start + 60).contains(i)
+        case .watch(let size, let after):
+            if i >= start { effect.hrv = size; watch = "watch-2" }
+            isCounted = (after ? start + 30..<start + 90 : start..<start + 30).contains(i)
+        }
+        // ln of the HRV, and a heart rate that is lower when the night is better.
+        var night = MadeUpNight((hrv: exp(3.8 + 0.2 * (x[0] + effect.hrv)), heartRate: 56 - 3 * (x[1] + effect.heart), sleep: 430 + 45 * (x[2] + effect.sleep)))
+        night.watch = watch
+        night.isThin = random.uniform() < s.thin
+        if random.uniform() < s.missing { night.values = nil }
+        nights.append(night)
+        if isCounted, night.values != nil { counted.append(i) }
+    }
+    return (nights, counted)
+}
+
 private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int, _ limits: [Double]) -> [RecoveryRow] {
     typealias Night = (state: OvernightRecovery.State, certainty: ConfidenceTier, follows: Bool)
     let results: [[[Night]]] = parallel(recoveryHistories) { h in
         var random = seed(seedSet, 20_000 + index, h)
-        // Correlated normal or heavy-tailed numbers. Sleep goes only a little with the others.
-        let a = s.coupling, b = 0.2, c = (1 - a * a).squareRoot(), d = b * (1 - a) / c, e = (1 - b * b - d * d).squareRoot()
-        var x = [0.0, 0, 0], nights: [MadeUpNight] = [], counted: [Int] = []
-        let q = (1 - s.correlation * s.correlation).squareRoot()
-        for i in -100..<length {
-            let n = (0..<3).map { _ in s.isHeavy ? random.heavy() : random.normal() }
-            let new = [n[0], a * n[0] + c * n[1], b * n[0] + d * n[1] + e * n[2]]
-            for k in 0..<3 { x[k] = s.correlation * x[k] + q * new[k] }
-            guard i >= 0 else { continue }
-            var effect = RecoveryEffect(), isCounted = scoredDays.contains(i), watch = "watch-1"
-            switch s.kind {
-            case .nothing: break
-            case .nights(let f): if i % 15 == 7 { effect = f } else { isCounted = false }
-            case .spells(let f): if i % 60 < 7 { effect = f } else { isCounted = false }
-            case .drift(let size, let after):
-                let part = min(1, max(0, Double(i - start) / 60))
-                effect = .init(hrv: size * part, heart: size * part, sleep: 0)
-                isCounted = (after ? start + 60..<start + 120 : start..<start + 60).contains(i)
-            case .watch(let size, let after):
-                if i >= start { effect.hrv = size; watch = "watch-2" }
-                isCounted = (after ? start + 30..<start + 90 : start..<start + 30).contains(i)
-            }
-            // ln of the HRV, and a heart rate that is lower when the night is better.
-            var night = MadeUpNight((hrv: exp(3.8 + 0.2 * (x[0] + effect.hrv)), heartRate: 56 - 3 * (x[1] + effect.heart), sleep: 430 + 45 * (x[2] + effect.sleep)))
-            night.watch = watch
-            night.isThin = random.uniform() < s.thin
-            if random.uniform() < s.missing { night.values = nil }
-            nights.append(night)
-            if isCounted, night.values != nil { counted.append(i) }
-        }
+        let (nights, counted) = madeUpNights(s, &random)
         let all = Assessments.madeUp(nights, days: scoredDays.lowerBound...length - 1)
         return limits.map { limit in
             var p = RecoveryParameters()

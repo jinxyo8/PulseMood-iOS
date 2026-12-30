@@ -63,6 +63,17 @@ final class AuditModel {
     }
     private var sampleHistory: RecordHistory?
 
+    /// Separate from everything about Health. It is here only because "Delete saved data" ends it too.
+    let reminders: ReminderKeeper = {
+        #if DEBUG && targetEnvironment(simulator)
+        let fake: (any ReminderCenter)? = FakeReminders()
+        let center = fake ?? SystemReminders()
+        #else
+        let center: any ReminderCenter = SystemReminders()
+        #endif
+        return ReminderKeeper(UserDefaults.standard.decoded("reminder") ?? .init(), center: center) { UserDefaults.standard.encode($0, "reminder") }
+    }()
+
     private var snapshot: HealthSnapshot?
     private let parameters = AuditParameters()
     private var watchChoice = WatchChoice.automatic
@@ -407,6 +418,7 @@ final class AuditModel {
         trends.hold()
         try? today.discard()
         startsRecord = false
+        await reminders.deleteAll()
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
             // step may still write the report, so wait for it before deleting that.
@@ -477,6 +489,11 @@ final class AuditModel {
     /// What was known at the end of a day. Nil if there is no answer at the moment. Coming back asks again.
     func knownDay(_ signal: Signal, _ day: LocalDay) async -> Result<Trends.Known, any Error>? {
         await trends.known(signal, on: day, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
+    }
+
+    /// Which suggestions could have been made on their own day. Nil as above.
+    func suggestionTimings(_ days: [LocalDay]) async -> Result<[SuggestionCount.Timing], any Error>? {
+        await trends.timings(of: days, .proposed, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
     }
 
     private var loadHistory: @Sendable () async throws -> RecordHistory? {
