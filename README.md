@@ -26,13 +26,13 @@ The current release is a **data audit and calibration tool**. It doesn't score r
 | Reports sampling, gaps, coverage and what they could support | Works |
 | Explains every row and section when tapped | Works |
 | Marks old and incomplete reports, and keeps the last good one | Works |
-| Previews a small calibration summary you can choose to share | Works in the simulator, not yet checked on a real iPhone |
-| Keeps an on-device record of what it read, if you agree | Works in the simulator, not yet checked on a real iPhone |
+| Previews a small calibration summary you can choose to share | Works |
+| Keeps an on-device record of what it read, if you agree | Works |
 | English and Simplified Chinese | Works |
-| Shows personal baselines and trends from that record | Works in the simulator with made-up data. The rules are provisional |
+| Shows personal baselines and trends from that record | Works. The rules are provisional |
 | Recovery, mood logging, daytime load, alerts, Apple Watch app, widgets | Planned later. No code yet |
 
-The first version (0.1) has been run on a real iPhone. Everything added since has been tested only on a simulated one. See the [roadmap](docs/roadmap/README.md).
+"Works" means that automated tests pass on a simulated iPhone and that it was tried on one real iPhone. What is still open is in the [roadmap](docs/roadmap/README.md#next).
 
 ## What it reads
 
