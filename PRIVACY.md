@@ -25,7 +25,7 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 - Health keeps deletion notices only for a while, so the app also compares the full list about once a week. A deletion can therefore take that long to follow, or longer if you don't open PulseMood.
 - If a type can't be read any more, its earlier records stay but aren't used. The app can't tell whether you turned off access.
 - Trends and recovery results are worked out from the record on the iPhone, kept in memory only, and never shared.
-- The one exception is the last result of the Today tab. It is saved as words and dates without any measured value, so that it is there at once. It is thrown away at the latest after 48 hours, and as soon as something it was made from is deleted ([details](docs/algorithms/today-screen.md)).
+- The one exception is the last result of the Today tab. It is saved as words and dates without any measured value, so that it is there at once. It is thrown away at the latest at noon of the next day, and as soon as something it was made from is deleted ([details](docs/algorithms/today-screen.md)).
 - Nothing is recorded in the background, and nothing expires. The record stays until you delete it.
 
 The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record and the saved result and stops recording. The originals stay in the Health app.

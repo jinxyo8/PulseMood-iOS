@@ -82,7 +82,7 @@ struct PhoneView: View {
                 Section {
                     Button(t("Copy the results", "拷贝结果")) { UIPasteboard.general.string = results }
                 } footer: {
-                    Text(t("Times and yes or no only. No health data.", "只包含时间和是否成功，不含健康数据。"))
+                    Text(t("Times of the test messages and yes or no only. The times it was woken are left out.", "只包含测试消息的时间和是否成功，不含被唤醒的时间。"))
                 }
             }
             .navigationTitle(t("PulseMood trial", "PulseMood 试验"))
@@ -97,6 +97,7 @@ struct PhoneView: View {
         (["paired \(link.isPaired), installed \(link.isInstalled), on face \(link.isOnFace), face sends left \(link.faceSendsLeft)",
           "problem: \(link.problem ?? "none")", "background: \(sleep.state)"]
             + link.answers.map { "no. \($0.number) \($0.way.rawValue)\($0.isDeletion ? " deletion" : ""): \(String(format: "%.1f", $0.seconds)) s, watch app \($0.wasOpen ? "open" : "closed")\($0.wasRefused ? ", turned down" : ""), face asked \(link.asked[$0.number]?.clock ?? "-"), seen \(link.seen[$0.number]?.clock ?? "-"), sent \($0.sentAt.clock)" }
-            + sleep.log).joined(separator: "\n")
+            // Without the time, which would say when someone woke up.
+            + sleep.log.map { "woken" + ($0.range(of: ": app").map { r in String($0[r.lowerBound...]) } ?? "") }).joined(separator: "\n")
     }
 }

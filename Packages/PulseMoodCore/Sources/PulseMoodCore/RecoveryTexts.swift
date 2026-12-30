@@ -22,9 +22,9 @@ public struct RecoveryTexts: Sendable {
     public func meaning(_ s: OvernightRecovery.State) -> String {
         switch s {
         case .more: t("HRV and sleeping heart rate both point to more recovery than usual.", "HRV 和睡眠心率都显示恢复高于平时。")
-        case .usual: t("No signal is clearly away from your usual.", "没有信号明显偏离平时。")
+        case .usual: t("Your overnight measurements show no clear overall change in recovery.", "夜间测量结果没有显示恢复有明显的整体变化。")
         case .less: t("At least two signals point to less recovery than usual, and none to more.", "至少两个信号显示恢复低于平时，没有信号显示高于平时。")
-        case .oneSignal: t("Only one signal is clearly away from your usual.", "只有一个信号明显偏离平时。")
+        case .oneSignal: t("One signal points to a change in recovery.", "有一个信号显示恢复发生变化。")
         case .disagree: t("Some signals point to more recovery than usual, others to less.", "有的信号显示恢复高于平时，有的显示低于平时。")
         case .notEnoughData: t("HRV or heart rate of this night can't be compared.", "这一晚的 HRV 或心率无法比较。")
         }
@@ -33,7 +33,7 @@ public struct RecoveryTexts: Sendable {
     /// Nil: the signal can't be used.
     public func direction(_ d: OvernightRecovery.Direction?, _ s: Signal) -> String {
         switch d {
-        case .clearlyHigher: s == .sleepDuration ? t("Clearly longer than usual", "明显长于平时") : t("Clearly higher than usual", "明显高于平时")
+        case .clearlyHigher: s == .sleepDuration ? t("Longer than usual. Extra sleep alone doesn't determine recovery.", "长于平时。多睡本身不能决定恢复情况。") : t("Clearly higher than usual", "明显高于平时")
         case .clearlyLower: s == .sleepDuration ? t("Clearly shorter than usual", "明显短于平时") : t("Clearly lower than usual", "明显低于平时")
         case .similar: t("Close to usual", "与平时接近")
         case nil: t("Can't be used", "无法使用")

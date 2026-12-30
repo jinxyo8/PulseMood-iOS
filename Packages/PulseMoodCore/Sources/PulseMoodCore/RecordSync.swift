@@ -101,7 +101,8 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
     var batchSize = 2000
     var now: @Sendable () -> Date = { .now }
     var zone: @Sendable () -> TimeZone = { .current }
-    private var willDelete: @Sendable (Set<UUID>) async -> Void = { _ in }
+    private var willDelete: @Sendable (Set<UUID>) async throws -> Void = { _ in }
+    private var willChangeAccess: @Sendable (MetricType) async throws -> Void = { _ in }
 
     public init(source: Source, storage: Storage) {
         self.source = source
@@ -110,11 +111,14 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
 
     /// One type that can't be read doesn't stop the others. The first error is thrown at the end.
     /// `willDelete` runs before a deletion is stored, so nothing made from those readings is shared meanwhile.
+    /// `willChangeAccess` runs before it is stored that more or less of a type can be used.
+    /// If one of them throws, that isn't stored, and the next run tries again.
     /// Cancelling stops it before the next save, also when an answer from Health arrives afterwards.
     public func run(progress: @Sendable (MetricType) async -> Void = { _ in },
-                    willDelete: @escaping @Sendable (Set<UUID>) async -> Void = { _ in }) async throws {
+                    willDelete: @escaping @Sendable (Set<UUID>) async throws -> Void = { _ in },
+                    willChangeAccess: @escaping @Sendable (MetricType) async throws -> Void = { _ in }) async throws {
         var step = self
-        step.willDelete = willDelete
+        (step.willDelete, step.willChangeAccess) = (willDelete, willChangeAccess)
         try await step.updateAll(progress)
     }
 
@@ -189,7 +193,12 @@ public struct RecordSync<Source: ChangeSource, Storage: RecordStorage>: Sendable
     private func store(_ commit: RecordCommit, _ session: UUID) async throws {
         try Task.checkCancellation()
         if !commit.deleted.isEmpty {
-            await willDelete(commit.deleted)
+            try await willDelete(commit.deleted)
+            try Task.checkCancellation()
+        }
+        let state = commit.state, before = try await storage.state(of: state.metric)
+        if (state.readableFrom, state.unavailableSince) != (before.readableFrom, before.unavailableSince) {
+            try await willChangeAccess(state.metric)
             try Task.checkCancellation()
         }
         try await storage.commit(commit, observedAt: now(), zone: zone(), session: session)

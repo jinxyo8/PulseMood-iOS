@@ -66,9 +66,9 @@ struct KeepsTrends: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: model.trends.revision) { await model.updateTrends() }
-            .task(id: clock) {
+            .task(id: [clock.timeIntervalSince1970, Double(model.today.snapshot?.number ?? 0)]) {
                 // Goes on counting while the app is away, so it is never late by more than a moment.
-                let wait = Recency.nextChange(after: clock, in: .current).timeIntervalSinceNow
+                let wait = model.today.nextChange(after: clock, zone: .current).timeIntervalSinceNow
                 guard (try? await Task.sleep(for: .seconds(max(wait, 1)))) != nil else { return }
                 tick()
             }

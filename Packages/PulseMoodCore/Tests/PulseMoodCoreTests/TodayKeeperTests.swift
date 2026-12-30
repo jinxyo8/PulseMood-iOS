@@ -7,10 +7,11 @@ import Testing
     private final class File: TodayFile, @unchecked Sendable {
         var data: Data?
         var isLocked = false
+        var canDelete = true, canSave = true
         func check() throws { if isLocked { throw CocoaError(.fileReadNoPermission) } }
         func load() throws -> Data? { try check(); return data }
-        func save(_ new: Data) throws { try check(); data = new }
-        func delete() throws { try check(); data = nil }
+        func save(_ new: Data) throws { try check(); if canSave { data = new } else { throw CocoaError(.fileWriteUnknown) } }
+        func delete() throws { try check(); if canDelete { data = nil } else { throw CocoaError(.fileWriteUnknown) } }
     }
 
     private let now = at("2026-06-01 09:00")
@@ -68,7 +69,7 @@ import Testing
     @Test func goesWithWhatItWasMadeFrom() throws {
         let k = keeper()
         k.update(Self.made, record: record, now: now, zone: utc)
-        k.discard()
+        try k.discard()
         #expect(k.snapshot == nil && file.data == nil)
 
         k.update(Self.made, record: record, now: now, zone: utc)
@@ -76,6 +77,55 @@ import Testing
         #expect(k.snapshot != nil)
         k.expire(now: at("2026-06-02 12:00"))
         #expect(k.snapshot == nil && file.data == nil)
+    }
+
+    /// A deletion in Health is only stored once this has worked, so a restart can't bring the result back.
+    @Test func aFailedDeletionCantBringItBack() throws {
+        let k = keeper()
+        k.update(Self.made, record: record, now: now, zone: utc)
+        // The file can't be removed: it is emptied.
+        file.canDelete = false
+        try k.discard()
+        let restarted = keeper()
+        restarted.open(now: now)
+        #expect(k.snapshot == nil && restarted.snapshot == nil)
+        // Nothing works: the change must wait, and says so.
+        (file.canDelete, file.canSave) = (true, true)
+        k.update(Self.made, record: record, now: now, zone: utc)
+        (file.canDelete, file.canSave) = (false, false)
+        #expect(throws: CocoaError.self) { try k.discard() }
+        #expect(k.snapshot == nil)
+    }
+
+    /// The saved one goes even while made-up data is on the screen, which stays.
+    @Test func sampleDataOnTheScreenDoesntProtectIt() throws {
+        let k = keeper()
+        k.update(Self.made, record: record, now: now, zone: utc)
+        k.leave()
+        k.update(Self.made, record: nil, now: now, zone: utc)
+        try k.discard(keepingScreen: true)
+        #expect(k.snapshot != nil && file.data == nil)
+    }
+
+    /// Reading Health again and again doesn't keep a night any longer.
+    @Test func repeatedReadsExtendNothing() throws {
+        let k = keeper()
+        k.update(Self.made, record: record, now: now, zone: utc)
+        let first = try #require(k.snapshot)
+        for hours in [3.0, 10, 20] {
+            var later = record
+            later.lastSync = now.addingTimeInterval(hours * 3600)
+            for zone in ["Asia/Tokyo", "America/Los_Angeles", "UTC"] {
+                k.update(Self.made, record: later, now: now.addingTimeInterval(hours * 3600), zone: TimeZone(identifier: zone)!)
+                guard let s = k.snapshot, s.kind == .result else { continue }
+                #expect(s.night == first.night && s.validUntil == first.validUntil && s.expiresAt == first.expiresAt && s.datedFrom == first.datedFrom)
+            }
+        }
+        // After its deadline, in every place.
+        for zone in ["Asia/Tokyo", "America/Los_Angeles", "UTC"] {
+            k.update(Self.made, record: record, now: at("2026-06-02 12:00"), zone: TimeZone(identifier: zone)!)
+            #expect(k.snapshot?.kind == .unavailable && file.data == nil, "\(zone)")
+        }
     }
 
     @Test func sampleDataIsNeverSaved() throws {

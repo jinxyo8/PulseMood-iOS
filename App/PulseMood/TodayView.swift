@@ -116,7 +116,7 @@ private struct NothingNewSection: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: RecoveryTexts.app.noNewNight).font(.title.bold())
-                if let trends = model.trends.trends, let today = trends[.sleepDuration, trends.today] {
+                if let trends = model.trends.trends, let today = trends[.sleepDuration, trends.today], today.baseline.observation.missing != nil {
                     Text(verbatim: TrendTexts.app.noValue(today.baseline.observation))
                 }
                 Text("A night counts once your Apple Watch has recorded your sleep and Health on this iPhone has it. Older nights are in Trends.")
@@ -168,8 +168,11 @@ private struct UpdateSection: View {
             if let read = snapshot.healthReadAt {
                 LabeledContent("Health read", value: read.formatted(date: .abbreviated, time: .shortened))
             }
-            if model.today.isFromEarlier || model.trends.isCalculating || model.isUpdatingRecord {
+            if model.trends.isCalculating || model.isUpdatingRecord {
                 HStack(spacing: 12) { ProgressView(); Text("Looking for something newer") }
+            } else if model.trends.problem != nil, !model.isSampleData {
+                Label("Showing the previous result. The latest calculation couldn't finish.", systemImage: "exclamationmark.triangle")
+                Button("Try again") { model.trends.invalidate() }
             }
             if model.recordFailed, !model.isSampleData {
                 Label("The last update didn't finish. PulseMood tries again the next time you open it.", systemImage: "exclamationmark.triangle")

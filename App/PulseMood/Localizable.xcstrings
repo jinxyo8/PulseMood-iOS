@@ -2051,6 +2051,26 @@
         }
       }
     },
+    "Showing the previous result. The latest calculation couldn't finish." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在显示上一次的结果，最近一次计算未能完成。"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
+    },
     "Looking for something newer" : {
       "localizations" : {
         "zh-Hans" : {

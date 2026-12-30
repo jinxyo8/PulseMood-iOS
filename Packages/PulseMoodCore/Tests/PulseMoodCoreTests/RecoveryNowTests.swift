@@ -7,7 +7,7 @@ import Testing
     private func at(_ text: String) -> Date { PulseMoodCoreTests.at(text, zone.identifier) }
 
     /// 60 nights that end on this day. The last ones can be missing.
-    private func trends(upTo last: String, without missing: Int = 0, on now: String) -> Trends {
+    private func trends(upTo last: String, without missing: Int = 0, on now: String, sleptIn slept: String? = nil, seenIn seen: TimeZone? = nil) -> Trends {
         let end = LocalDay(at(last), in: zone).number, start = end - 60
         var nights = (0...60).map { i in
             let x = (Double(i * 7 % 30) + 0.5) / 30 * 2.7 - 1.35
@@ -18,10 +18,11 @@ import Testing
         let daily = DailyValues.madeUp(nights), moved = daily.values.map { v in
             var v = v
             v.day = v.day.advanced(by: start)
+            v.timeZoneId = slept ?? zone.identifier
             return v
         }
         let baselines = Baselines(DailyValues(.rebuilt, asOf: .distantFuture, values: moved), LocalDay(number: start + 30)...LocalDay(number: end), .init())
-        return Trends(Assessments(baselines), [], today: LocalDay(at(now), in: zone))
+        return Trends(Assessments(baselines), [], today: LocalDay(at(now), in: seen ?? zone))
     }
     private func now(_ trends: Trends, _ time: String) -> RecoveryNow { RecoveryNow(trends, now: at(time), zone: zone) }
 
@@ -29,29 +30,58 @@ import Testing
 
     @Test func lastNightThenItsDateThenNothing() throws {
         let done = trends(upTo: "2026-03-10 08:00", on: "2026-03-10 08:00")
-        guard case .night(let night, isLast: true) = now(done, "2026-03-10 08:00") else { return #expect(Bool(false)) }
+        guard case .night(let night, _) = now(done, "2026-03-10 08:00") else { return #expect(Bool(false)) }
         #expect(night.day.description == "2026-03-10" && night.state != .notEnoughData)
 
         let nextDay = trends(upTo: "2026-03-11 08:00", without: 1, on: "2026-03-11 08:00")
         for time in ["2026-03-11 00:00", "2026-03-11 11:59"] {
-            guard case .night(let night, isLast: false) = now(nextDay, time) else { #expect(Bool(false), "\(time)"); continue }
-            #expect(night.day.description == "2026-03-10")
+            guard case .night(let night, let times) = now(nextDay, time) else { #expect(Bool(false), "\(time)"); continue }
+            #expect(night.day.description == "2026-03-10" && times.datedFrom == at("2026-03-11 00:00"))
         }
         #expect(now(nextDay, "2026-03-11 12:00") == .nothingNew(.noSleep))
         #expect(now(trends(upTo: "2026-03-11 08:00", without: 2, on: "2026-03-11 08:00"), "2026-03-11 08:00") == .nothingNew(.noSleep), "Never the night before that")
     }
 
+    // MARK: Travelling
+
+    /// The night keeps the clock of the place where it ended, wherever and however often it is calculated again.
+    @Test(arguments: [("Asia/Tokyo", "America/Los_Angeles"), ("America/Los_Angeles", "Asia/Tokyo")])
+    func anotherTimeZoneMovesNothing(slept: String, seen: String) throws {
+        func there(_ text: String) -> Date { PulseMoodCoreTests.at(text, slept) }
+        let here = TimeZone(identifier: seen)!, midnight = there("2026-03-11 00:00"), noon = there("2026-03-11 12:00"), end = there("2026-03-12 00:00")
+        var wasShown = 0
+        for hours in stride(from: 0.0, through: 60, by: 1) {
+            let time = there("2026-03-10 07:00").addingTimeInterval(hours * 3600), today = LocalDay(time, in: here)
+            // As it would be rebuilt then: only days up to today.
+            let last = min(today, LocalDay(number: LocalDay(there("2026-03-10 07:00"), in: TimeZone(identifier: slept)!).number))
+            guard last.description == "2026-03-10" else { continue }
+            let made = trends(upTo: "2026-03-10 12:00", on: "2026-03-10 12:00", sleptIn: slept)
+            let result = RecoveryNow(Trends(made.assessments, [], today: today), now: time, zone: here)
+            guard case .night(let night, let times) = result else {
+                #expect(time >= noon || today > night0.advanced(by: 1), "\(time)")
+                continue
+            }
+            wasShown += 1
+            #expect(time < noon && night.day == night0)
+            #expect((times.datedFrom, times.validUntil, times.expiresAt) == (midnight, noon, end))
+            let s = RecoverySnapshot(result, record: 1, number: 1, healthReadAt: time, now: time)
+            #expect(s.expiresAt == end && s.phase(at: time) == (time < midnight ? .lastNight : .dated))
+        }
+        #expect(wasShown > 10)
+    }
+    private var night0: LocalDay { LocalDay(at("2026-03-10 12:00"), in: zone) }
+
     // MARK: The snapshot
 
     private func snapshot(_ time: String = "2026-03-10 08:00", record: Int = 1, number: Int = 1) -> RecoverySnapshot {
         let day = String(time.prefix(10)) + " 08:00"
-        return RecoverySnapshot(now(trends(upTo: day, on: day), time), record: record, number: number, healthReadAt: at(time), now: at(time), zone: zone)
+        return RecoverySnapshot(now(trends(upTo: day, on: day), time), record: record, number: number, healthReadAt: at(time), now: at(time))
     }
 
     @Test func goesOutOfDateByItself() throws {
         let s = snapshot()
         #expect(s.kind == .result && s.night?.description == "2026-03-10")
-        #expect(s.datedFrom == at("2026-03-11 00:00") && s.validUntil == at("2026-03-11 12:00") && s.expiresAt == at("2026-03-12 08:00"))
+        #expect(s.datedFrom == at("2026-03-11 00:00") && s.validUntil == at("2026-03-11 12:00") && s.expiresAt == at("2026-03-12 00:00"))
         #expect(s.phase(at: at("2026-03-10 23:59")) == .lastNight)
         #expect(s.phase(at: at("2026-03-11 00:00")) == .dated && s.phase(at: at("2026-03-11 11:59")) == .dated)
         #expect(s.phase(at: at("2026-03-11 12:00")) == .nothingNew && s.phase(at: .distantFuture) == .nothingNew)
@@ -103,7 +133,7 @@ import Testing
 
     @Test func noNight() {
         let empty = trends(upTo: "2026-03-11 08:00", without: 2, on: "2026-03-11 08:00")
-        let s = RecoverySnapshot(now(empty, "2026-03-11 08:00"), record: 1, number: 1, healthReadAt: nil, now: at("2026-03-11 08:00"), zone: zone)
+        let s = RecoverySnapshot(now(empty, "2026-03-11 08:00"), record: 1, number: 1, healthReadAt: nil, now: at("2026-03-11 08:00"))
         #expect(s.kind == .unavailable && s.phase(at: at("2026-03-11 08:00")) == .nothingNew && s.changes(after: .distantPast).isEmpty)
         #expect(!s.isUsable(at: at("2026-03-11 08:00")) && snapshot().isUsable(at: at("2026-03-10 09:00")))
     }

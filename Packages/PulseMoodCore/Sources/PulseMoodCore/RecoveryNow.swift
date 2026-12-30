@@ -2,21 +2,36 @@ import Foundation
 
 /// The night that Today is about at a certain moment.
 public enum RecoveryNow: Hashable, Sendable {
-    /// `isLast` is false for yesterday's night, which stays until noon with its date.
-    case night(OvernightRecovery, isLast: Bool)
+    case night(OvernightRecovery, Times)
     /// Nothing new. Why today has no night, if that is known.
     case nothingNew(MissingReason?)
 
-    public init(_ trends: Trends, now: Date, zone: TimeZone, parameters: RecoveryParameters = .init()) {
-        let all = trends.assessments, today = LocalDay(now, in: zone), before = today.advanced(by: -1)
-        if all.hasNight(today), let night = OvernightRecovery(all, today, parameters: parameters) {
-            self = .night(night, isLast: true)
-        } else if Recency(.sleepDuration, before, now: now, zone: zone) == .latestNight, all.hasNight(before),
-                  let night = OvernightRecovery(all, before, parameters: parameters) {
-            self = .night(night, isLast: false)
-        } else {
-            self = .nothingNew(all.baselines[.sleepDuration, today]?.observation.missing)
+    /// Until when a night counts, by the clock of the place where it ended. Travelling, reading Health again or
+    /// sending it later changes none of this.
+    public struct Times: Hashable, Sendable {
+        /// Midnight. From here on, the night is shown with its date.
+        public let datedFrom: Date
+        /// Noon of the next day.
+        public let validUntil: Date
+        /// Midnight after that, so never more than 48 hours after the night ended.
+        public let expiresAt: Date
+
+        init(_ night: LocalDay, in zone: TimeZone) {
+            datedFrom = DayEnd.midnight(after: night, in: zone)
+            validUntil = Recency.nextChange(after: datedFrom, in: zone)
+            expiresAt = DayEnd.midnight(after: night.advanced(by: 1), in: zone)
         }
+    }
+
+    /// `zone` only says which day it is here. Never goes back further than the newest night.
+    public init(_ trends: Trends, now: Date, zone: TimeZone, parameters: RecoveryParameters = .init()) {
+        let all = trends.assessments, today = LocalDay(now, in: zone)
+        self = .nothingNew(all.baselines[.sleepDuration, today]?.observation.missing)
+        guard let day = [today, today.advanced(by: -1)].first(where: all.hasNight),
+              let slept = all.baselines[.sleepDuration, day]?.observation.timeZoneId,
+              let night = OvernightRecovery(all, day, parameters: parameters) else { return }
+        let times = Times(day, in: TimeZone(identifier: slept) ?? zone)
+        if now < times.validUntil { self = .night(night, times) }
     }
 }
 
@@ -59,27 +74,26 @@ public struct RecoverySnapshot: Codable, Hashable, Sendable {
     public let madeAt: Date
     /// From this midnight on, the night is shown with its date.
     public private(set) var datedFrom: Date?
-    /// Noon of the next day. All three moments are fixed here, so that another time zone doesn't move them.
+    /// Noon of the next day. All three moments follow from the night alone, so nothing moves them.
     public private(set) var validUntil: Date?
     /// Whatever happens, never used after this.
     public let expiresAt: Date
 
-    private init(_ kind: Kind, record: Int, number: Int, now: Date) {
-        (self.kind, self.record, self.number, madeAt, expiresAt) = (kind, record, number, now, now.addingTimeInterval(48 * 3600))
+    private init(_ kind: Kind, record: Int, number: Int, now: Date, expiresAt: Date? = nil) {
+        (self.kind, self.record, self.number, madeAt, self.expiresAt) = (kind, record, number, now, expiresAt ?? now.addingTimeInterval(48 * 3600))
     }
 
-    public init(_ recovery: RecoveryNow, record: Int, number: Int, healthReadAt: Date?, now: Date, zone: TimeZone) {
-        guard case .night(let night, _) = recovery else {
+    public init(_ recovery: RecoveryNow, record: Int, number: Int, healthReadAt: Date?, now: Date) {
+        guard case .night(let night, let times) = recovery else {
             self.init(.unavailable, record: record, number: number, now: now)
             self.healthReadAt = healthReadAt
             return
         }
-        self.init(.result, record: record, number: number, now: now)
+        self.init(.result, record: record, number: number, now: now, expiresAt: times.expiresAt)
         self.healthReadAt = healthReadAt
         (self.night, state, certainty, causes) = (night.day, night.state, night.certainty, night.causes)
         readings = night.findings.map { Reading(signal: $0.signal, direction: $0.direction) }
-        let midnight = DayEnd.midnight(after: night.day, in: zone)
-        (datedFrom, validUntil) = (midnight, Recency.nextChange(after: midnight, in: zone))
+        (datedFrom, validUntil) = (times.datedFrom, times.validUntil)
     }
 
     public static func cleared(record: Int, number: Int, now: Date) -> RecoverySnapshot { .init(.cleared, record: record, number: number, now: now) }

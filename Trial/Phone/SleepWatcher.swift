@@ -12,6 +12,8 @@ final class SleepWatcher {
     private let store = HKHealthStore()
     private let type = HKCategoryType(.sleepAnalysis)
     private var query: HKObserverQuery?
+    /// Goes up with every stop. A read that was still running then writes nothing more.
+    private var session = 0
 
     /// After every start of the app, also one by Health itself.
     func resume() {
@@ -39,6 +41,7 @@ final class SleepWatcher {
     }
 
     func stop() async {
+        session += 1
         if let query { store.stop(query) }
         query = nil
         try? await store.disableBackgroundDelivery(for: type)
@@ -63,20 +66,23 @@ final class SleepWatcher {
 
     private func woken(at called: Date, problem: Int?) async {
         let isOpen = UIApplication.shared.applicationState != .background, isUnlocked = UIApplication.shared.isProtectedDataAvailable
+        let mine = session
         var result = problem.map { "error \($0)" } ?? ""
         if problem == nil {
             do { result = try await readNew() ? "new sleep read" : "nothing new" } catch { result = "couldn't read, error \((error as NSError).code)" }
         }
-        let time = { (d: Date) in d.formatted(date: .numeric, time: .standard) }
-        log.insert("woken \(time(called)), done \(Date.now.formatted(date: .omitted, time: .standard)): app \(isOpen ? "open" : "in the background"), iPhone \(isUnlocked ? "unlocked" : "locked"), \(result)", at: 0)
+        guard mine == session else { return }
+        log.insert("woken \(called.formatted(date: .numeric, time: .standard)): app \(isOpen ? "open" : "in the background"), Health data \(isUnlocked ? "readable" : "protected"), \(result), took \(String(format: "%.1f", Date.now.timeIntervalSince(called))) s", at: 0)
         log = Array(log.prefix(50))
         UserDefaults.standard.set(log, forKey: "log")
     }
 
     /// Whether there is anything added since the last time. Only the place in the list is kept, which says nothing about sleep.
     private func readNew() async throws -> Bool {
+        let mine = session
         let place = UserDefaults.standard.data(forKey: "place").flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0) }
         let found = try await HKAnchoredObjectQueryDescriptor(predicates: [.categorySample(type: type)], anchor: place).result(for: store)
+        guard mine == session else { return false }
         UserDefaults.standard.set(try NSKeyedArchiver.archivedData(withRootObject: found.newAnchor, requiringSecureCoding: true), forKey: "place")
         return !found.addedSamples.isEmpty
     }

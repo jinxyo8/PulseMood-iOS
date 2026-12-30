@@ -44,7 +44,6 @@ final class AuditModel {
     private(set) var recordInfo: RecordInfo?
     /// Types whose records are kept but not used, because nothing of them can be read now.
     private(set) var unavailableInRecord: [MetricType] = []
-    private var knownUnavailable: Set<MetricType>?
     private(set) var recordProgress: String?
     private(set) var recordFailed = false
     private let updates = ForegroundTask()
@@ -272,14 +271,18 @@ final class AuditModel {
     }
 
     /// Before a deletion is stored. An open preview closes, because its share buttons hold a finished copy.
-    private func pauseSharing(for deleted: Set<UUID>) {
-        if !isSampleData {
-            trends.hold()
-            today.discard()
-        }
+    private func pauseSharing(for deleted: Set<UUID>) throws {
+        try discardToday()
         guard saved?.snapshot.records.contains(where: { deleted.contains($0.id) }) == true else { return }
         isSharingPaused = true
         if !isSampleData { previewingCalibration = false }
+    }
+
+    /// Before the record changes. It must be gone from the disk by then, or a restart could bring it back.
+    /// Nothing is calculated until the update ends, so an old one can't be saved again either.
+    private func discardToday() throws {
+        if !isSampleData { trends.hold() }
+        try today.discard(keepingScreen: isSampleData)
     }
 
     private var changeSource: any ChangeSource {
@@ -292,7 +295,8 @@ final class AuditModel {
     private func synchronize(from source: some ChangeSource) async throws {
         try await RecordSync(source: source, storage: records).run(
             progress: { await self.showRecordProgress($0) },
-            willDelete: { await self.pauseSharing(for: $0) })
+            willDelete: { try await self.pauseSharing(for: $0) },
+            willChangeAccess: { if TodayKeeper.inputs.contains($0) { try await self.discardToday() } })
     }
 
     private func showRecordProgress(_ metric: MetricType) {
@@ -315,11 +319,7 @@ final class AuditModel {
     private func refreshRecordInfo() async {
         do {
             recordInfo = try await records.info()
-            let unavailable = try await records.states().filter { $0.unavailableSince != nil }.map(\.metric)
-            // Not at the start: then it was the same when the result was saved.
-            if let known = knownUnavailable, !isSampleData, !Set(unavailable).symmetricDifference(known).isDisjoint(with: TodayKeeper.inputs) { today.discard() }
-            knownUnavailable = Set(unavailable)
-            unavailableInRecord = unavailable
+            unavailableInRecord = try await records.states().filter { $0.unavailableSince != nil }.map(\.metric)
         } catch {
             recordFailed = true
         }
@@ -354,7 +354,11 @@ final class AuditModel {
             if UserDefaults.standard.bool(forKey: "failNotes") { throw CocoaError(.fileWriteUnknown) }
             #endif
             guard updates.mayRun else { throw CancellationError() }
+            try today.discard(keepingScreen: isSampleData)
             try await records.note(made)
+            // A calculation with the watch from before may have finished meanwhile.
+            if !isSampleData { trends.invalidate() }
+            try? today.discard(keepingScreen: isSampleData)
             unsavedChoices.remove(made)
             choiceSaveFailed = false
         } catch {
@@ -367,7 +371,7 @@ final class AuditModel {
         guard let snapshot, !isWorking else { return }
         // A choice made on sample data only changes what is on screen.
         if !isSampleData {
-            today.discard()
+            try? today.discard()
             watchChoice = choice
             isChoiceRestored = true
             unsavedChoices.add(choice, at: .now)
@@ -389,7 +393,7 @@ final class AuditModel {
             do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
             self.isDeletionPending = true
             self.trends.hold()
-            self.today.discard()
+            try? self.today.discard()
             self.clearReport()
             self.updates.cancel()
             try await self.finishDeletion()
@@ -401,7 +405,7 @@ final class AuditModel {
         guard store.isDeleting else { return }
         isDeletionPending = true
         trends.hold()
-        today.discard()
+        try? today.discard()
         startsRecord = false
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
@@ -457,6 +461,8 @@ final class AuditModel {
         guard !isDeletionPending, !trends.isOnHold else { return }
         if trends.isCurrent, let made = trends.trends, isSampleData || recordInfo != nil {
             today.update(made, record: isSampleData ? nil : recordInfo, now: .now, zone: .current)
+        } else if trends.isCurrent, trends.problem == .noRecord, !isSampleData {
+            try? today.discard()
         } else {
             today.expire(now: .now)
         }
@@ -475,6 +481,9 @@ final class AuditModel {
 
     private var loadHistory: @Sendable () async throws -> RecordHistory? {
         let records = records, sample = isSampleData ? sampleHistory : nil
+        #if DEBUG && targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "failTrends") { return { throw CocoaError(.fileReadUnknown) } }
+        #endif
         return {
             if let sample { return sample }
             return try await records.history()

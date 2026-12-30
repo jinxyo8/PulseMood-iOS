@@ -556,6 +556,15 @@ final class ButtonTests: XCTestCase {
         if !before.contains("No new night") {
             tapRow("Overnight HRV")
             XCTAssert(app.buttons["Known that day"].waitForExistence(timeout: 5), app.debugDescription)
+
+            // The saved result stays, says that it is the previous one, and offers another try.
+            launch(reads: "error", screen: "today", failing: ["-failTrends", "1"])
+            XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(result.label, before)
+            app.buttons["Try again"].tap()
+            XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
+            launch(reads: "error", screen: "today")
+            expectResult()
         }
 
         show("Overview")
@@ -637,9 +646,9 @@ final class ButtonTests: XCTestCase {
         XCTAssert(last.exists, app.debugDescription)
     }
 
-    private func launch(reads: String, language: String? = nil, screen: String = "overview") {
+    private func launch(reads: String, language: String? = nil, screen: String = "overview", failing: [String] = []) {
         app.terminate()
-        app.launchArguments = ["-fakeReads", reads, "-screen", screen] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
+        app.launchArguments = ["-fakeReads", reads, "-screen", screen] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []) + failing
         launchApp()
     }
 
