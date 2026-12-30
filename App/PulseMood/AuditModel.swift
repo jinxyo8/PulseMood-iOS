@@ -58,8 +58,8 @@ final class AuditModel {
     /// Made from the record. Calculated only while the Trends screen is open, and never saved.
     let trends = TrendsKeeper()
     /// What Today shows. Saved, so that it is there at once the next time.
-    let today = TodayKeeper(file: TodayStore(), lastNumber: UserDefaults.standard.integer(forKey: "snapshotNumber")) {
-        UserDefaults.standard.set($0, forKey: "snapshotNumber")
+    let today = TodayKeeper(file: TodayStore(), last: UserDefaults.standard.decoded("snapshotPlace") ?? .init()) {
+        UserDefaults.standard.encode($0, "snapshotPlace")
     }
     private var sampleHistory: RecordHistory?
 
@@ -354,11 +354,11 @@ final class AuditModel {
             if UserDefaults.standard.bool(forKey: "failNotes") { throw CocoaError(.fileWriteUnknown) }
             #endif
             guard updates.mayRun else { throw CancellationError() }
+            // Until it is stored, a calculation would still use the watch from before.
+            if !isSampleData { trends.hold(.watchChoice) }
+            defer { if trends.isOnHold { trends.release(.watchChoice) } }
             try today.discard(keepingScreen: isSampleData)
             try await records.note(made)
-            // A calculation with the watch from before may have finished meanwhile.
-            if !isSampleData { trends.invalidate() }
-            try? today.discard(keepingScreen: isSampleData)
             unsavedChoices.remove(made)
             choiceSaveFailed = false
         } catch {

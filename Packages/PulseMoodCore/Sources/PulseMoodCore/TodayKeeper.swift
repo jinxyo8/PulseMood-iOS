@@ -15,15 +15,22 @@ public final class TodayKeeper {
     public private(set) var snapshot: RecoverySnapshot?
     /// It was made earlier, and nothing newer has been calculated since the app opened.
     public private(set) var isFromEarlier = false
-    /// The last number used. It says nothing about the user and must survive a deletion.
-    private var lastNumber: Int { didSet { keepNumber(lastNumber) } }
+    /// The last number used and the record it was for. They say nothing about the user and must survive a deletion.
+    public struct Place: Codable, Hashable, Sendable {
+        public var record = 0
+        public var number = 0
+        public init() {}
+    }
+    private var last: Place { didSet { keepPlace(last) } }
+    /// Hears of every new result of the user's own, and of every one thrown away. For the Watch.
+    @ObservationIgnored public var onChange: ((RecoverySnapshot) -> Void)?
     /// Without one of these there can't be a result, or not the same one.
     public static let inputs = Set(OvernightRecovery.signals.flatMap(\.inputs))
     private let file: any TodayFile
-    private let keepNumber: (Int) -> Void
+    private let keepPlace: (Place) -> Void
 
-    public init(file: any TodayFile, lastNumber: Int, keepNumber: @escaping (Int) -> Void) {
-        (self.file, self.lastNumber, self.keepNumber) = (file, lastNumber, keepNumber)
+    public init(file: any TodayFile, last: Place, keepPlace: @escaping (Place) -> Void) {
+        (self.file, self.last, self.keepPlace) = (file, last, keepPlace)
     }
 
     /// At the start, unless a deletion is unfinished. What can't be used any more is deleted.
@@ -37,14 +44,17 @@ public final class TodayKeeper {
     /// After every calculation, and when noon or midnight has passed. `record` is nil for sample data, which is never saved.
     public func update(_ trends: Trends, record: RecordInfo?, now: Date, zone: TimeZone) {
         let next = RecoverySnapshot(RecoveryNow(trends, now: now, zone: zone), record: record.map { Int($0.startedAt.timeIntervalSince1970) } ?? 0,
-                                    number: RecoverySnapshot.number(after: lastNumber, now: now), healthReadAt: record?.lastSync, now: now)
+                                    number: RecoverySnapshot.number(after: last.number, now: now), healthReadAt: record?.lastSync, now: now)
         isFromEarlier = false
         if let snapshot, snapshot.saysTheSame(as: next) { return }
         // After a flight to the west it can be the day before that night again. Its own times still count.
         if let snapshot, snapshot.record == next.record, let night = snapshot.night, night > trends.today, snapshot.isUsable(at: now) { return }
-        lastNumber = next.number
+        last.number = next.number
         snapshot = next
         guard record != nil else { return }
+        last.record = next.record
+        // After saving, so that the Watch is never ahead of what a restart would show here.
+        defer { onChange?(next) }
         // If it can't be saved, the next start calculates it. An older one must not stay in its place.
         do {
             if next.isUsable(at: now) { try file.save(next.encoded()) } else { try file.delete() }
@@ -58,10 +68,17 @@ public final class TodayKeeper {
     /// `keepingScreen` is for sample data, which has nothing to do with the saved one.
     public func discard(keepingScreen: Bool = false) throws {
         if !keepingScreen { leave() }
+        onChange?(cleared(now: .now))
         do { try file.delete() } catch {
             // Without its content it can't be opened either.
             try file.save(Data())
         }
+    }
+
+    /// Newer than everything before it, for the Watch.
+    public func cleared(now: Date) -> RecoverySnapshot {
+        last.number = RecoverySnapshot.number(after: last.number, now: now)
+        return .cleared(record: last.record, number: last.number, now: now)
     }
 
     /// Takes it off the screen only, for changes between sample data and the user's own.

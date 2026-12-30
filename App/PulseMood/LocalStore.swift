@@ -72,3 +72,9 @@ private extension URL {
         try folder.setResourceValues(values)
     }
 }
+
+/// Small settings that say nothing about health.
+extension UserDefaults {
+    func decoded<T: Decodable>(_ key: String) -> T? { data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+    func encode<T: Encodable>(_ value: T, _ key: String) { set(try? JSONEncoder().encode(value), forKey: key) }
+}

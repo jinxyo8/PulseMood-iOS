@@ -4,7 +4,7 @@ import Testing
 
 @MainActor @Suite struct TodayKeeperTests {
     /// A file in memory that can be locked.
-    private final class File: TodayFile, @unchecked Sendable {
+    final class File: TodayFile, @unchecked Sendable {
         var data: Data?
         var isLocked = false
         var canDelete = true, canSave = true
@@ -16,7 +16,11 @@ import Testing
 
     private let now = at("2026-06-01 09:00")
     private let file = File()
-    private func keeper(_ last: Int = 0) -> TodayKeeper { TodayKeeper(file: file, lastNumber: last) { _ in } }
+    private func keeper(_ last: Int = 0) -> TodayKeeper {
+        var place = TodayKeeper.Place()
+        place.number = last
+        return TodayKeeper(file: file, last: place) { _ in }
+    }
     /// Calculated once for all tests.
     private static let made = try! Trends.rebuilt(SyntheticData.history(on: at("2026-06-01 09:00"), zone: utc), now: at("2026-06-01 09:00"), zone: utc)
     private var record: RecordInfo { RecordInfo(startedAt: at("2026-01-01 00:00"), lastSync: now) }

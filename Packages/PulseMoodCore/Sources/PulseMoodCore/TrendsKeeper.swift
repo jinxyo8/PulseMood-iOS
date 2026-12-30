@@ -12,8 +12,10 @@ public final class TrendsKeeper {
     /// Goes up with every change that makes results out of date. Watch it to know when to calculate again.
     public private(set) var revision = 0
     public private(set) var isCalculating = false
-    /// While a deletion is being applied. Nothing is calculated or shown until it ends.
-    public private(set) var isOnHold = false
+    /// What must be stored before anything is calculated or shown again.
+    public enum Hold: Hashable, Sendable { case record, watchChoice }
+    private var holds: Set<Hold> = []
+    public var isOnHold: Bool { !holds.isEmpty }
     private var finished: Int?
     /// False from the moment something changed until it has been calculated again.
     public var isCurrent: Bool { finished == revision }
@@ -33,13 +35,14 @@ public final class TrendsKeeper {
         if clearing { (trends, problem) = (nil, nil) }
     }
 
-    public func hold() {
-        isOnHold = true
+    public func hold(_ reason: Hold = .record) {
+        holds.insert(reason)
         invalidate(clearing: true)
     }
 
-    public func release() {
-        isOnHold = false
+    /// One of two reasons ending doesn't end the other.
+    public func release(_ reason: Hold = .record) {
+        holds.remove(reason)
         invalidate()
     }
 

@@ -51,12 +51,13 @@ final class SleepWatcher {
     }
 
     private func watch() {
+        let mine = session
         let new = HKObserverQuery(sampleType: type, predicate: nil) { @Sendable [weak self] _, done, error in
             let called = Date.now, code = error.map { ($0 as NSError).code }
             // Health wants to hear back once this is dealt with. It isn't marked as safe to pass on, but it is only called once.
             nonisolated(unsafe) let done = done
             Task { @MainActor in
-                await self?.woken(at: called, problem: code)
+                await self?.woken(at: called, problem: code, session: mine)
                 done()
             }
         }
@@ -64,15 +65,15 @@ final class SleepWatcher {
         store.execute(new)
     }
 
-    private func woken(at called: Date, problem: Int?) async {
+    private func woken(at called: Date, problem: Int?, session mine: Int) async {
+        guard mine == session else { return }
         let isOpen = UIApplication.shared.applicationState != .background, isUnlocked = UIApplication.shared.isProtectedDataAvailable
-        let mine = session
         var result = problem.map { "error \($0)" } ?? ""
         if problem == nil {
             do { result = try await readNew() ? "new sleep read" : "nothing new" } catch { result = "couldn't read, error \((error as NSError).code)" }
         }
         guard mine == session else { return }
-        log.insert("woken \(called.formatted(date: .numeric, time: .standard)): app \(isOpen ? "open" : "in the background"), Health data \(isUnlocked ? "readable" : "protected"), \(result), took \(String(format: "%.1f", Date.now.timeIntervalSince(called))) s", at: 0)
+        log.insert("woken \(called.formatted(date: .numeric, time: .standard)): app \(isOpen ? "open" : "in the background"), protected data \(isUnlocked ? "available" : "not available"), \(result), took \(String(format: "%.1f", Date.now.timeIntervalSince(called))) s", at: 0)
         log = Array(log.prefix(50))
         UserDefaults.standard.set(log, forKey: "log")
     }

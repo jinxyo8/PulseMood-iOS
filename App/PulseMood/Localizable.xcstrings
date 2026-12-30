@@ -2071,6 +2071,16 @@
         }
       }
     },
+    "Previous result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一次的结果"
+          }
+        }
+      }
+    },
     "Looking for something newer" : {
       "localizations" : {
         "zh-Hans" : {

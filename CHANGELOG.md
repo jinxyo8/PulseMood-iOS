@@ -33,5 +33,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 222 tests of the calculations and rules, 16 of the storage, and 15 button tests on a simulated iPhone.
+- 230 tests of the calculations and rules, 16 of the storage, and 15 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

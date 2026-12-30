@@ -549,10 +549,10 @@ final class ButtonTests: XCTestCase {
         show("Today")
         expectResult()
         XCTAssertFalse(app.staticTexts["This is made-up sample data, not yours."].exists)
-        let before = result.label
+        let before = words
         launch(reads: "error", screen: "today")
         expectResult()
-        XCTAssertEqual(result.label, before, "The same after a restart")
+        XCTAssertEqual(words, before, "The same after a restart")
         if !before.contains("No new night") {
             tapRow("Overnight HRV")
             XCTAssert(app.buttons["Known that day"].waitForExistence(timeout: 5), app.debugDescription)
@@ -560,7 +560,7 @@ final class ButtonTests: XCTestCase {
             // The saved result stays, says that it is the previous one, and offers another try.
             launch(reads: "error", screen: "today", failing: ["-failTrends", "1"])
             XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
-            XCTAssertEqual(result.label, before)
+            XCTAssertEqual(words, before)
             app.buttons["Try again"].tap()
             XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
             launch(reads: "error", screen: "today")
@@ -576,6 +576,8 @@ final class ButtonTests: XCTestCase {
         XCTAssertFalse(result.exists)
     }
 
+    /// Without the note that it is from before the restart, which goes once it has been calculated again.
+    private var words: String { result.label.replacingOccurrences(of: "Previous result, ", with: "") }
     private var result: XCUIElement { app.descendants(matching: .any)["todayResult"].firstMatch }
 
     /// Which one depends on the time of day: before the made-up night is over, it is the one before or none.

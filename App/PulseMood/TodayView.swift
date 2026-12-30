@@ -54,6 +54,7 @@ private struct ResultSection: View {
                     Text(verbatim: words.night(night, isLast: snapshot.phase(at: now) == .lastNight, locale: .current))
                         .font(.subheadline).foregroundStyle(Color.explanation)
                     Text(verbatim: words.title(state)).font(.title.bold())
+                    if model.today.isFromEarlier { Text("Previous result").font(.subheadline).foregroundStyle(Color.explanation) }
                     if snapshot.certainty == .medium { Label(words.limitedData, systemImage: "circle.lefthalf.filled").font(.subheadline) }
                     Text(verbatim: words.meaning(state))
                     ForEach(snapshot.causes, id: \.self) { Text(verbatim: words.cause($0)).foregroundStyle(Color.explanation) }
