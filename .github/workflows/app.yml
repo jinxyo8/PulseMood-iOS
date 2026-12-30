@@ -154,10 +154,14 @@ jobs:
             trends "trends-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)"
             trends "trend-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
             trends "trend-day-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
-            for PAGE in today data recovery suggestions; do
+            for PAGE in today data recovery suggestions tone; do
               trends "$PAGE-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -screen "$PAGE"
               trends "$PAGE-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -screen "$PAGE" -narrow YES $LARGE
             done
+            trends "mood-$LANGUAGE" -screen mood -sampleNotes YES -AppleLanguages "($LANGUAGE)"
+            trends "mood-narrow-$LANGUAGE" -screen mood -sampleNotes YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "week-$LANGUAGE" -screen mood -week YES -sampleNotes YES -AppleLanguages "($LANGUAGE)"
+            trends "week-narrow-$LANGUAGE" -screen mood -week YES -sampleNotes YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
             trends "breathe-$LANGUAGE" -screen today -breathe YES -AppleLanguages "($LANGUAGE)"
             trends "breathe-narrow-$LANGUAGE" -screen today -breathe YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
             trends "trends-narrow-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE

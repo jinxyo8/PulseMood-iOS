@@ -48,8 +48,10 @@ public struct ReminderPlan: Codable, Hashable, Sendable {
     /// Shows the question of the system, if it was never asked.
     func ask() async -> Bool
     func add(_ request: ReminderPlan.Request) async throws
-    /// Both those that wait and those already delivered.
+    /// Both those that wait and those already delivered. The iPhone may need a moment for it.
     func removeAll() async
+    /// How many wait or are still shown.
+    func remaining() async -> Int
 }
 
 /// Keeps the notifications in step with the plan. Nothing is asked or planned before the user turns it on.
@@ -99,24 +101,35 @@ public final class ReminderKeeper {
         await apply(now: now)
     }
 
-    /// With "Delete saved data". Also forgets the time.
-    public func deleteAll() async {
-        (plan, isBlocked, hasFailed) = (ReminderPlan(), false, false)
+    /// Whether the user ever set anything here.
+    public var hasSettings: Bool { plan != ReminderPlan() }
+
+    /// With "Delete saved data". Also forgets the time. False if the iPhone still has one afterwards: then it has to be tried again.
+    public func deleteAll() async -> Bool {
+        (plan, isBlocked) = (ReminderPlan(), false)
         await apply()
+        return !hasFailed
     }
 
     /// When the app opens or the time zone changes. Notices permission that was taken away or given in Settings.
-    public func refresh(now: @escaping @MainActor () -> Date = { .now }) async {
-        guard plan.isOn else { return }
-        await apply(now: now)
+    /// Also when it is turned off: the app may have been ended before the old ones were gone.
+    public func refresh(now: @escaping @MainActor () -> Date = { .now }) async { await apply(now: now) }
+
+    /// Needs no permission. The iPhone removes them a moment later, so this looks whether they are gone.
+    private func clear() async -> Bool {
+        for wait in [0, 50, 200, 500] {
+            if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
+            await center.removeAll()
+            if await center.remaining() == 0 { return true }
+        }
+        return false
     }
 
     private func apply(now: @escaping @MainActor () -> Date = { .now }) async {
         let before = work
         let mine = Task {
             await before?.value
-            await center.removeAll()
-            hasFailed = false
+            hasFailed = await !clear()
             guard plan.isOn else { return }
             isBlocked = await center.permission() != .allowed
             guard !isBlocked else { return }

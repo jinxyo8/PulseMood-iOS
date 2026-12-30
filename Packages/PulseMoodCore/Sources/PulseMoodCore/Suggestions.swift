@@ -41,68 +41,76 @@ public struct SuggestionCount: Hashable, Sendable {
     public private(set) var overLimit = 0
     /// What is left.
     public private(set) var suggestions: [LocalDay] = []
-    /// Most nights in a row without a suggestion.
+    /// Most nights in a row without a suggestion, within the period.
     public private(set) var longestWithout = 0
 
     public init(_ rule: SuggestionRule, _ trends: Trends, last count: Int) {
         self.init(rule, trends.assessments, days: trends.today.advanced(by: -count)...trends.today.advanced(by: -1))
     }
 
-    /// The two nights before the first day are used if they were calculated.
     init(_ rule: SuggestionRule, _ assessments: Assessments, days wanted: ClosedRange<LocalDay>) {
         let all = assessments.baselines.days
         let days = max(wanted.lowerBound, all.lowerBound)...min(wanted.upperBound, all.upperBound)
-        let from = max(all.lowerBound.number, days.lowerBound.number - SuggestionRule.nights + 1)
-        let nights = (from...days.upperBound.number).map { n in
+        let nights = (all.lowerBound.number...days.upperBound.number).map { n in
             let night = OvernightRecovery(assessments, LocalDay(number: n))!
             return (state: night.state, certainty: night.certainty)
         }
-        self.init(rule, nights, first: LocalDay(number: from), counting: days)
+        self.init(rule, nights, first: all.lowerBound, counting: days)
     }
 
+    /// Always decides from the first night on and only then looks at the period. Otherwise a shorter period would forget
+    /// an earlier suggestion and its pause, and give another answer for the same night.
     package init(_ rule: SuggestionRule, _ nights: [(state: OvernightRecovery.State, certainty: ConfidenceTier)], first: LocalDay, counting days: ClosedRange<LocalDay>) {
         self.rule = rule
         total = days.upperBound.number - days.lowerBound.number + 1
-        var without = 0
-        for number in days.lowerBound.number...days.upperBound.number {
-            let i = number - first.number, day = LocalDay(number: number)
-            var isSuggested = false
-            switch rule.verdict(Array(nights[max(0, i - SuggestionRule.nights + 1)...i])) {
-            case .notEligible: break
-            case .nothing: eligible += 1
-            case .candidate:
-                eligible += 1
+        var made: [Int] = [], without = 0
+        for i in 0...(days.upperBound.number - first.number) {
+            let number = first.number + i, isCounted = days.contains(LocalDay(number: number))
+            let verdict = rule.verdict(Array(nights[max(0, i - SuggestionRule.nights + 1)...i]))
+            let isInPause = made.last.map { number - $0 < SuggestionRule.pause } ?? false
+            let isOverLimit = made.count { number - $0 < SuggestionRule.window } >= SuggestionRule.mostInWindow
+            let isSuggested = verdict == .candidate && !isInPause && !isOverLimit
+            if isSuggested { made.append(number) }
+            guard isCounted else { continue }
+            if verdict != .notEligible { eligible += 1 }
+            if verdict == .candidate {
                 candidates += 1
-                if let last = suggestions.last, number - last.number < SuggestionRule.pause {
-                    inPause += 1
-                } else if suggestions.count(where: { number - $0.number < SuggestionRule.window }) >= SuggestionRule.mostInWindow {
-                    overLimit += 1
-                } else {
-                    suggestions.append(day)
-                    isSuggested = true
-                }
+                if isInPause { inPause += 1 } else if isOverLimit { overLimit += 1 }
             }
+            if isSuggested { suggestions.append(LocalDay(number: number)) }
             without = isSuggested ? 0 : without + 1
             longestWithout = max(longestWithout, without)
         }
     }
 
-    /// Whether the app could have known by the end of that day. Late data never leads to a suggestion afterwards.
+    /// Whether the three nights already fulfilled the rule with what was known by the end of that day. It leaves out the pause
+    /// and the limit as they were then, so it doesn't say that a suggestion could have been delivered.
     public enum Timing: Hashable, Sendable {
-        case inTime, late
-        /// There was no complete record yet, so nobody can say.
+        case eligible, notEligible
+        /// There was no complete record yet.
         case beforeTheRecord
+        /// Something was deleted since or can't be read now, or the end of the day is only a guess.
+        case unknown
     }
 
     public static func timing(of day: LocalDay, _ rule: SuggestionRule, in history: RecordHistory, now: Date) throws -> Timing {
-        let days = day.advanced(by: 1 - SuggestionRule.nights)...day
+        let days = day.advanced(by: 1 - SuggestionRule.nights)...day, end = DayEnd(day, in: history, now: now)
         let known: Baselines
-        do {
-            known = try Baselines.asKnown(history, days: days, at: DayEnd(day, in: history, now: now).lastMoment)
-        } catch { return .beforeTheRecord }
+        do throws(DailyValues.NotReady) {
+            known = try Baselines.asKnown(history, days: days, at: end.lastMoment)
+        } catch {
+            switch error { case .beforeTheRecord, .firstImportUnfinished: return .beforeTheRecord }
+        }
         try Task.checkCancellation()
-        let all = Assessments(known)
-        let nights = (days.lowerBound.number...days.upperBound.number).compactMap { OvernightRecovery(all, LocalDay(number: $0)) }
-        return rule.verdict(nights.map { ($0.state, $0.certainty) }) == .candidate ? .inTime : .late
+        let list = (days.lowerBound.number...days.upperBound.number).map(LocalDay.init(number:))
+        let isComplete = list.allSatisfy { day in
+            OvernightRecovery.signals.allSatisfy { signal in
+                guard let b = known[signal, day] else { return false }
+                return !b.observation.isIncomplete && b.month.incomplete == 0 && b.month.lost == 0
+            }
+        }
+        guard isComplete, end.doubt == nil else { return .unknown }
+        let all = Assessments(known), nights = list.compactMap { OvernightRecovery(all, $0) }
+        return rule.verdict(nights.map { ($0.state, $0.certainty) }) == .candidate ? .eligible : .notEligible
     }
 }

@@ -28,9 +28,11 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 - The one exception is the last result of the Today tab. It is saved as words and dates without any measured value, so that it is there at once. It is thrown away at the latest at noon of the next day, and as soon as something it was made from is deleted ([details](docs/algorithms/today-screen.md)).
 - Nothing is recorded in the background, and nothing expires. The record stays until you delete it.
 
+**Mood notes, if you write any.** The word, labels, text, time and time zone of each note, in a file of their own. They are never part of a report, a notification or the calibration summary. You can delete one, all, or everything, and export them yourself as a table that isn't encrypted ([details](docs/algorithms/mood-notes.md)). They aren't in backups, so without an export they are lost with the iPhone.
+
 **The reminder, if you turn it on.** Its time and weekdays are kept with the app's settings, which can be part of an iPhone backup. The iPhone shows the notifications itself. They say nothing about you, and nothing measured decides when they come. PulseMood doesn't keep that you did a breathing exercise.
 
-The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record and the saved result, and stops recording and reminders. The originals stay in the Health app.
+The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record, the saved result and your mood notes, and stops recording and reminders. The originals stay in the Health app.
 
 ## What you can share
 
@@ -40,6 +42,7 @@ Nothing is sent automatically. You open the share menu, and the app you choose t
 | --- | --- | --- |
 | Report (English, Chinese) | Dates, time zone, device names, counts, coverage, average HRV | Individual readings |
 | Report as JSON | The same, as data | Individual readings and their identifiers |
+| Mood notes, as a table | Date, time, time zone, word and labels of each note. Your texts and own labels only if you turn them on | Everything measured |
 | Calibration summary | How often data is recorded, in groups of five | Readings, dates, time zone, device and app names |
 
 The calibration summary can also hold two numbers about how much your HRV varies. They are health information. They are off every time the preview opens, and you see every line before sharing.

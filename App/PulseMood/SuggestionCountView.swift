@@ -11,7 +11,7 @@ struct SuggestionCountView: View {
     /// Looking back takes a while, so only the newest suggestions are looked at.
     private static let looked = 5
 
-    private struct Request: Hashable { var period: Int, revision: Int, attempt: Int, day: LocalDay? }
+    private struct Request: Hashable { var period: Int, revision: Int, attempt: Int, isReady: Bool, day: LocalDay? }
     private struct Timings { var revision: Int, days: [LocalDay], result: Result<[SuggestionCount.Timing], any Error> }
 
     var body: some View {
@@ -33,7 +33,7 @@ struct SuggestionCountView: View {
         .navigationTitle("Breathing suggestions")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.trends.revision) { await model.updateTrends() }
-        .task(id: Request(period: period, revision: model.trends.revision, attempt: model.trends.attempt, day: model.trends.trends?.today)) { await look() }
+        .task(id: Request(period: period, revision: model.trends.revision, attempt: model.trends.attempt, isReady: model.trends.isCurrent, day: model.trends.trends?.today)) { await look() }
     }
 
     @ViewBuilder private func results(_ two: SuggestionCount, _ three: SuggestionCount) -> some View {
@@ -74,9 +74,9 @@ struct SuggestionCountView: View {
                 HStack(spacing: 12) { ProgressView(); Text("Looking back") }
             }
         } header: {
-            Text("On the day itself")
+            Text("What was known on that day")
         } footer: {
-            Text("Whether the data had arrived by the end of that day, for the newest suggestions of the rule with 2 of 3 nights. Late data never leads to a suggestion afterwards.")
+            Text("Whether the three nights already met the rule with 2 of 3 by the end of that day, for the newest suggestions. It doesn't say that a suggestion could have been sent. Late data never leads to one afterwards.")
         }
         Section {
             Text("A higher or lower number doesn't show that breathing helps, or that you need it. PulseMood doesn't save or share these numbers.")
@@ -96,9 +96,10 @@ struct SuggestionCountView: View {
 
     private func name(_ timing: SuggestionCount.Timing) -> LocalizedStringKey {
         switch timing {
-        case .inTime: "In time"
-        case .late: "Data came too late"
+        case .eligible: "Rule was met then"
+        case .notEligible: "Rule wasn't met then"
         case .beforeTheRecord: "Before the record began"
+        case .unknown: "Can't be determined"
         }
     }
 

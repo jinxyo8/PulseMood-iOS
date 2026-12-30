@@ -21,7 +21,7 @@ final class ButtonTests: XCTestCase {
         let tab = app.tabBars.buttons[name]
         XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         if tab.exists { return tab.tap() }
-        app.tabBars.buttons.element(boundBy: 2).tap()
+        app.tabBars.buttons.element(boundBy: 3).tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'data-' AND label == %@", name)).firstMatch
         if !row.waitForExistence(timeout: 2) {
             // The last rows may be below the edge of the screen. Otherwise a page is open on top.
@@ -545,7 +545,7 @@ final class ButtonTests: XCTestCase {
         }
         // The newest suggestions, each with an answer.
         XCTAssert(scrollTo("doesn't show that breathing helps"), app.debugDescription)
-        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'In time' OR label CONTAINS 'Data came too late' OR label CONTAINS 'Before the record began'"))
+        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'met then' OR label CONTAINS 'be determined' OR label CONTAINS 'Before the record began'"))
         XCTAssert(answer.firstMatch.waitForExistence(timeout: 90), app.debugDescription)
 
         app.terminate()
@@ -553,6 +553,102 @@ final class ButtonTests: XCTestCase {
         launchApp()
         XCTAssert(text(containing: "不会真的收到").waitForExistence(timeout: 60), app.debugDescription)
         for _ in 0..<4 { expectNoEnglish(on: "breathing suggestions"); app.swipeUp() }
+    }
+
+    /// The tone changes one line on Today, only for a new night, and is still there after a restart.
+    func test18_Tone() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
+        launchApp()
+        show("Tone")
+        let playful = text(containing: "A little morning check-in.")
+        XCTAssert(playful.waitForExistence(timeout: 5), app.debugDescription)
+        playful.tap()
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "today"]
+        launchApp()
+        expectResult()
+        let isNew = result.label.hasPrefix("Last night") && !result.label.contains("Not enough data")
+        XCTAssertEqual(result.label.contains("A little morning check-in."), isNew, result.label)
+        XCTAssertFalse(result.label.contains("Your overnight readings are ready."), result.label)
+
+        app.terminate()
+        app.launchArguments = ["-screen", "tone", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        XCTAssert(text(containing: "早上来打个招呼").waitForExistence(timeout: 10), app.debugDescription)
+        expectNoEnglish(on: "tone")
+    }
+
+    /// Writing, changing and exporting a note. It survives a restart, and goes with everything else.
+    func test19_MoodNotes() {
+        app.launchArguments = ["-screen", "mood"]
+        launchApp()
+        let calm = app.buttons["mood-calm"]
+        XCTAssert(calm.waitForExistence(timeout: 20), app.debugDescription)
+        calm.tap()
+        XCTAssert(app.navigationBars["New note"].waitForExistence(timeout: 5), app.debugDescription)
+        app.switches["Work"].firstMatch.tap()
+        XCTAssert(scrollTo("Up to 500 characters."))
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Text, if you like'")).firstMatch
+        XCTAssert(field.waitForExistence(timeout: 5), app.debugDescription)
+        field.tap()
+        field.typeText("Own words 7")
+        app.buttons["Save"].tap()
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Own words 7'")).firstMatch
+        XCTAssert(note.waitForExistence(timeout: 5) || scrollTo("Own words 7"), app.debugDescription)
+
+        // Changed after a restart.
+        app.terminate()
+        launchApp()
+        XCTAssert(calm.waitForExistence(timeout: 20))
+        XCTAssert(scrollTo("Own words 7"), app.debugDescription)
+        note.tap()
+        XCTAssert(app.navigationBars["Change note"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.navigationBars["Change note"].waitForNonExistence(timeout: 5))
+
+        // The export leaves the text out until it is asked for.
+        app.swipeDown()
+        tapRow("Export notes")
+        XCTAssert(app.navigationBars["Export notes"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(scrollTo("Preview: 1 notes"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+        app.swipeDown()
+        app.switches["Include what you wrote yourself"].switches.firstMatch.tap()
+        XCTAssert(scrollTo("Own words 7"), app.debugDescription)
+
+        // There are only notes, and "Delete saved data" reaches them.
+        app.terminate()
+        app.launchArguments = ["-screen", "overview"]
+        launchApp()
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(dialogText.waitForNonExistence(timeout: 5))
+        app.terminate()
+        app.launchArguments = ["-screen", "mood"]
+        launchApp()
+        XCTAssert(calm.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Export notes"].exists)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+    }
+
+    /// A week in two parts, with made-up notes and nights, in both languages.
+    func test20_WeeklyLookBack() {
+        app.launchArguments = ["-sampleData", "YES", "-sampleNotes", "YES", "-screen", "mood"]
+        launchApp()
+        tapRow("Weekly look back")
+        XCTAssert(app.navigationBars["Weekly look back"].waitForExistence(timeout: 5), app.debugDescription)
+        for part in ["What you noted", "Days with a note", "What your watch measured", "Nights with a result", "shown next to each other"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        app.terminate()
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        let row = app.buttons["每周回顾"]
+        XCTAssert(row.waitForExistence(timeout: 20), app.debugDescription)
+        expectNoEnglish(on: "mood")
+        row.tap()
+        XCTAssert(text(containing: "你记下的").waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<4 { expectNoEnglish(on: "week"); app.swipeUp() }
     }
 
     /// Last night in words: from sample data, then from the record, also right after a restart, and gone with the record.
@@ -651,8 +747,10 @@ final class ButtonTests: XCTestCase {
         XCTAssertEqual(remind.value as? String, "0", "Gone with everything else")
     }
 
-    /// Without the note that it is from before the restart, which goes once it has been calculated again.
-    private var words: String { result.label.replacingOccurrences(of: "Previous result, ", with: "") }
+    /// Without the note that it is from before the restart, which goes once it has been calculated again, and the line that comes then.
+    private var words: String {
+        result.label.replacingOccurrences(of: "Previous result, ", with: "").replacingOccurrences(of: ", Your overnight readings are ready.", with: "")
+    }
     private var result: XCUIElement { app.descendants(matching: .any)["todayResult"].firstMatch }
 
     /// Which one depends on the time of day: before the made-up night is over, it is the one before or none.
@@ -779,7 +877,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(sheet.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
-    private var dialogText: XCUIElement { text(containing: "The originals stay in the Health app.") }
+    private var dialogText: XCUIElement { text(containing: "Your Health data stays in the Health app.") }
 
     private func loadSampleData() {
         XCTAssert(app.buttons["Use sample data"].waitForExistence(timeout: 20))

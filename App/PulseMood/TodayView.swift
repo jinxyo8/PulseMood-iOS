@@ -63,6 +63,7 @@ extension TodayView {
 
 private struct ResultSection: View {
     @Environment(AuditModel.self) private var model
+    @AppStorage("tone") private var tone = Tone.plain
     let snapshot: RecoverySnapshot
     let now: Date
 
@@ -77,6 +78,9 @@ private struct ResultSection: View {
                     if model.today.isFromEarlier { Text("Previous result").font(.subheadline).foregroundStyle(Color.explanation) }
                     if snapshot.certainty == .medium { Label(words.limitedData, systemImage: "circle.lefthalf.filled").font(.subheadline) }
                     Text(verbatim: words.meaning(state))
+                    if let line = tone.line(for: snapshot, isEarlier: model.today.isFromEarlier, now: now, .app) {
+                        Text(verbatim: line).foregroundStyle(Color.explanation)
+                    }
                     ForEach(snapshot.causes, id: \.self) { Text(verbatim: words.cause($0)).foregroundStyle(Color.explanation) }
                 }
                 .padding(.vertical, 4)

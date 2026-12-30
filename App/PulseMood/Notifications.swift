@@ -9,6 +9,7 @@ struct SystemReminders: ReminderCenter {
     func ask() async -> Bool { await Self.request() }
     func add(_ request: ReminderPlan.Request) async throws { try await Self.plan(request) }
     func removeAll() async { await Self.clear() }
+    func remaining() async -> Int { await Self.count() }
 
     private nonisolated static func status() async -> ReminderKeeper.Permission {
         await withCheckedContinuation { answer in
@@ -41,6 +42,16 @@ struct SystemReminders: ReminderCenter {
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
     }
+
+    private nonisolated static func count() async -> Int {
+        let center = UNUserNotificationCenter.current()
+        let waiting = await withCheckedContinuation { answer in
+            center.getPendingNotificationRequests { @Sendable requests in answer.resume(returning: requests.count) }
+        }
+        return await withCheckedContinuation { answer in
+            center.getDeliveredNotifications { @Sendable shown in answer.resume(returning: waiting + shown.count) }
+        }
+    }
 }
 
 /// A tap on a reminder opens the exercise. It never starts by itself.
@@ -68,5 +79,6 @@ final class FakeReminders: ReminderCenter {
     func ask() async -> Bool { isAllowed }
     func add(_ request: ReminderPlan.Request) async throws {}
     func removeAll() async {}
+    func remaining() async -> Int { 0 }
 }
 #endif

@@ -20,7 +20,7 @@ private struct SuggestionRow: Encodable {
     var suggestions: Estimate
     /// Of the histories, those without any suggestion.
     var without: Double
-    /// Of the spells of worse nights, those with a suggestion on one of their days or the day after.
+    /// Of the complete spells of seven worse nights, those with a suggestion on one of their days or the day after.
     var spells: Estimate?
 }
 
@@ -63,7 +63,7 @@ func suggestionSimulation(seed seedSet: Int) throws {
             let suggested = counts.map { $0.suggestions.map(\.number) }
             var spells: Estimate?
             if case .spells = s.kind {
-                let starts = stride(from: 0, to: length, by: 60).filter { $0 >= scoredDays.lowerBound }
+                let starts = stride(from: 0, to: length, by: 60).filter { $0 >= scoredDays.lowerBound && $0 + 7 < length }
                 spells = mean(suggested.map { d in Double(starts.count { s in d.contains { (s...s + 7).contains($0) } }) / Double(starts.count) })
             }
             rows.append(.init(scenario: s.name, correlation: s.correlation, noise: s.isHeavy ? "heavy" : "normal", missing: s.missing, needed: rule.needed,

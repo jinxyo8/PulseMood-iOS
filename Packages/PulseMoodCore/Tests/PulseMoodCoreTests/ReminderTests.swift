@@ -23,7 +23,13 @@ import Testing
             if fails { throw CocoaError(.featureUnsupported) }
             waiting.append(request)
         }
-        func removeAll() async { await Task.yield(); (waiting, delivered) = ([], 0) }
+        /// How often it takes no notice, as the iPhone may for a moment.
+        var isDeaf = 0
+        func removeAll() async {
+            await Task.yield()
+            if isDeaf > 0 { isDeaf -= 1 } else { (waiting, delivered) = ([], 0) }
+        }
+        func remaining() async -> Int { waiting.count + delivered }
     }
     private let zone = TimeZone(identifier: "America/Los_Angeles")!
     private func at(_ text: String) -> Date { PulseMoodCoreTests.at(text, zone.identifier) }
@@ -78,9 +84,40 @@ import Testing
             c.state = .allowed
             await k.refresh()
             c.delivered = 2
-            if deletes { await k.deleteAll() } else { await k.turnOff() }
+            if deletes { #expect(await k.deleteAll()) } else { await k.turnOff() }
             #expect(c.waiting.isEmpty && c.delivered == 0 && !k.plan.isOn && !saved.isOn && saved.hour == (deletes ? 15 : 9))
         }
+    }
+
+    /// The app was ended after "off" was saved and before the iPhone had removed them. The iPhone keeps them, so the next start has to.
+    @Test(arguments: [ReminderKeeper.Permission.allowed, .denied, .notAsked]) func endedWhileTurningOff(state: ReminderKeeper.Permission) async throws {
+        let c = Center()
+        c.state = .allowed
+        await ReminderKeeper(plan(), center: c) { _ in }.refresh()
+        c.delivered = 1
+        c.state = state
+        #expect(c.waiting.count >= 27)
+        var off = plan()
+        off.isOn = false
+        let next = ReminderKeeper(off, center: c) { _ in }
+        await next.refresh()
+        #expect(c.waiting.isEmpty && c.delivered == 0 && c.asked == 0 && !next.isBlocked)
+    }
+
+    /// Removing is looked at and repeated. If it never works, deleting isn't done.
+    @Test func removingTakesAMoment() async {
+        let c = Center(), k = ReminderKeeper(plan(), center: c) { _ in }
+        c.state = .allowed
+        await k.refresh()
+        c.isDeaf = 2
+        await k.turnOff()
+        #expect(c.waiting.isEmpty && !k.hasFailed && k.hasSettings == false)
+        await k.turnOn()
+        #expect(k.hasSettings)
+        c.isDeaf = 100
+        #expect(await !k.deleteAll() && !c.waiting.isEmpty)
+        c.isDeaf = 0
+        #expect(await k.deleteAll() && c.waiting.isEmpty && !k.hasSettings)
     }
 
     @Test func permission() async {
@@ -114,7 +151,7 @@ import Testing
 
     @Test func turnedOffWhileTheQuestionIsOpen() async {
         let c = Center(), k = ReminderKeeper(.init(), center: c) { _ in }
-        c.duringTheQuestion = { await k.deleteAll() }
+        c.duringTheQuestion = { _ = await k.deleteAll() }
         await k.turnOn()
         #expect(!k.plan.isOn && c.waiting.isEmpty)
     }

@@ -13,6 +13,10 @@ final class AuditModel {
         case failed(String)
     }
 
+    private struct RemindersLeft: LocalizedError {
+        var errorDescription: String? { String(localized: "A reminder couldn't be removed yet.") }
+    }
+
     struct DeletionUnfinished: LocalizedError {
         let reason: any Error
         var errorDescription: String? {
@@ -74,6 +78,14 @@ final class AuditModel {
         return ReminderKeeper(UserDefaults.standard.decoded("reminder") ?? .init(), center: center) { UserDefaults.standard.encode($0, "reminder") }
     }()
 
+    /// What the user writes down. It has its own file and touches nothing that is measured.
+    let moods: MoodKeeper = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "sampleNotes") { return MoodKeeper(SampleNotes()) }
+        #endif
+        return MoodKeeper(MoodStore())
+    }()
+
     private var snapshot: HealthSnapshot?
     private let parameters = AuditParameters()
     private var watchChoice = WatchChoice.automatic
@@ -92,12 +104,15 @@ final class AuditModel {
 
     var isWorking: Bool { if case .working = phase { true } else { false } }
     var isUpdatingRecord: Bool { updates.isRunning }
-    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending }
+    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending || reminders.hasSettings || moods.hasSomething }
 
     func loadSaved() async {
         guard report == nil, !isWorking else { return }
         // Not before an unfinished deletion is done.
-        if !store.isDeleting { today.open(now: .now) }
+        if !store.isDeleting {
+            today.open(now: .now)
+            moods.open()
+        }
         await showLastReport()
         hasStarted = true
         trends.invalidate()
@@ -181,6 +196,8 @@ final class AuditModel {
         // At once, not in the task: the app may be left again before that runs.
         updates.update(isActive: true, isUnlocked: UIApplication.shared.isProtectedDataAvailable)
         trends.resume(now: .now, zone: .current)
+        // The file can't be read while the iPhone is locked.
+        if hasStarted, !store.isDeleting { moods.open() }
         Task { await catchUp() }
     }
 
@@ -404,6 +421,7 @@ final class AuditModel {
             do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
             self.isDeletionPending = true
             self.trends.hold()
+            self.moods.close()
             try? self.today.discard()
             self.clearReport()
             self.updates.cancel()
@@ -416,9 +434,10 @@ final class AuditModel {
         guard store.isDeleting else { return }
         isDeletionPending = true
         trends.hold()
+        moods.close()
         try? today.discard()
         startsRecord = false
-        await reminders.deleteAll()
+        let remindersAreGone = await reminders.deleteAll()
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
             // step may still write the report, so wait for it before deleting that.
@@ -427,6 +446,8 @@ final class AuditModel {
             recordInfo = nil
             unavailableInRecord = []
             recordFailed = false
+            // Only then is the mark removed that makes the app try again after a restart.
+            guard remindersAreGone else { throw RemindersLeft() }
             try await cleaner.finishDeleting()
         } catch {
             throw DeletionUnfinished(reason: error)
@@ -437,6 +458,7 @@ final class AuditModel {
         choiceSaveFailed = false
         isSharingPaused = false
         isDeletionPending = false
+        moods.open()
         trends.release()
     }
 

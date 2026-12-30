@@ -69,11 +69,11 @@ struct OverviewView: View {
             }
         }
         .navigationTitle("Overview")
-        .alert("Delete the saved copy of your Health data?", isPresented: $confirmsDelete) {
+        .alert("Delete everything PulseMood has saved?", isPresented: $confirmsDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete saved data", role: .destructive) { Task { await model.deleteEverything() } }
         } message: {
-            Text("This removes the report and the record, and stops recording and reminders. The originals stay in the Health app.")
+            Text("This removes the report, the record and your mood notes, and stops recording and reminders. Your Health data stays in the Health app. PulseMood has no other copy of your notes.")
         }
     }
 }

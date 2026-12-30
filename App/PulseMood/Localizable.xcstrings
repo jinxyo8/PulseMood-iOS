@@ -461,16 +461,6 @@
         }
       }
     },
-    "Delete the saved copy of your Health data?" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要删除已保存的健康数据副本吗？"
-          }
-        }
-      }
-    },
     "Deleting" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2141,16 +2131,6 @@
         }
       }
     },
-    "This removes the report and the record, and stops recording and reminders. The originals stay in the Health app." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这会删除报告和记录，并停止记录和提醒。原始数据仍保留在“健康”应用中。"
-          }
-        }
-      }
-    },
     "Start" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2511,52 +2491,12 @@
         }
       }
     },
-    "On the day itself" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当天能否得知"
-          }
-        }
-      }
-    },
-    "Whether the data had arrived by the end of that day, for the newest suggestions of the rule with 2 of 3 nights. Late data never leads to a suggestion afterwards." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "针对“3 晚中 2 晚”规则最近的几次建议，查看数据在当天结束前是否已经到达。迟到的数据不会事后触发建议。"
-          }
-        }
-      }
-    },
     "A higher or lower number doesn't show that breathing helps, or that you need it. PulseMood doesn't save or share these numbers." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "次数多少并不说明呼吸练习有效，也不说明你需要它。PulseMood 不会保存或分享这些数字。"
-          }
-        }
-      }
-    },
-    "In time" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "来得及"
-          }
-        }
-      }
-    },
-    "Data came too late" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据来得太晚"
           }
         }
       }
@@ -2597,6 +2537,626 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PulseMood 会有多少次建议做一分钟呼吸练习。只做统计。"
+          }
+        }
+      }
+    },
+    "Rule was met then" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当时符合规则"
+          }
+        }
+      }
+    },
+    "Rule wasn't met then" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当时不符合规则"
+          }
+        }
+      }
+    },
+    "Can't be determined" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确定"
+          }
+        }
+      }
+    },
+    "What was known on that day" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当天已知的情况"
+          }
+        }
+      }
+    },
+    "Whether the three nights already met the rule with 2 of 3 by the end of that day, for the newest suggestions. It doesn't say that a suggestion could have been sent. Late data never leads to one afterwards." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "针对最近的几次建议，查看这三晚在当天结束前是否已符合“3 晚中 2 晚”规则。这并不表示当时能够发出建议。迟到的数据不会事后触发建议。"
+          }
+        }
+      }
+    },
+    "No weekday is chosen, so there are no reminders." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有选择任何一天，因此不会有提醒。"
+          }
+        }
+      }
+    },
+    "A reminder couldn't be removed yet." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一条提醒暂时无法移除。"
+          }
+        }
+      }
+    },
+    "Tone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语气"
+          }
+        }
+      }
+    },
+    "How PulseMood says the line below last night's result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "昨晚结果下方那句话的说法。"
+          }
+        }
+      }
+    },
+    "This line is the same whatever the result is. The tone never changes the result, its reasons or how old it is." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无论结果如何，这句话都一样。语气绝不会改变结果、依据或结果的新旧。"
+          }
+        }
+      }
+    },
+    "This removes the report, the record and your mood notes, and stops recording and reminders. Your Health data stays in the Health app. PulseMood has no other copy of your notes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会清除报告、记录和你的心情记录，并停止记录和提醒。健康数据仍保留在“健康”应用中。PulseMood 没有心情记录的其他副本。"
+          }
+        }
+      }
+    },
+    "Delete everything PulseMood has saved?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除 PulseMood 保存的所有内容吗？"
+          }
+        }
+      }
+    },
+    "Your notes can't be read right now. Nothing is written until they can." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在无法读取你的记录。在能够读取之前，不会写入任何内容。"
+          }
+        }
+      }
+    },
+    "These notes were made with a newer version of PulseMood. Update the app to read them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些记录由更新版本的 PulseMood 创建。请更新应用后查看。"
+          }
+        }
+      }
+    },
+    "Mood" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心情"
+          }
+        }
+      }
+    },
+    "How do you feel?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你现在感觉怎么样？"
+          }
+        }
+      }
+    },
+    "Five words, none better than another. Write as often as you like, or not at all. Notes stay on this iPhone and never change a result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "五个词没有好坏之分。想写多少次都可以，也可以不写。记录只保存在这部 iPhone 上，绝不会改变任何结果。"
+          }
+        }
+      }
+    },
+    "Weekly look back" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每周回顾"
+          }
+        }
+      }
+    },
+    "Labels" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签"
+          }
+        }
+      }
+    },
+    "Export notes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出记录"
+          }
+        }
+      }
+    },
+    "That didn't work" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未能完成"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
+    "The note couldn't be saved. Nothing has changed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存，内容没有任何改变。"
+          }
+        }
+      }
+    },
+    "This couldn't be deleted. It is still there." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法删除，内容仍然保留。"
+          }
+        }
+      }
+    },
+    "Delete all notes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除全部记录"
+          }
+        }
+      }
+    },
+    "Delete all mood notes?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除全部心情记录吗？"
+          }
+        }
+      }
+    },
+    "This removes every note and your own labels. PulseMood has no copy. Nothing else is deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会清除每一条记录和你自己的标签。PulseMood 没有副本。其他内容不会删除。"
+          }
+        }
+      }
+    },
+    "Added later" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事后补记"
+          }
+        }
+      }
+    },
+    "When" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间"
+          }
+        }
+      }
+    },
+    "Labels, if you like" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签（可选）"
+          }
+        }
+      }
+    },
+    "Text, if you like" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字（可选）"
+          }
+        }
+      }
+    },
+    "Up to %lld characters." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 %lld 个字。"
+          }
+        }
+      }
+    },
+    "Delete this note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除这条记录"
+          }
+        }
+      }
+    },
+    "New note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新记录"
+          }
+        }
+      }
+    },
+    "Change note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改记录"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
+    "This note was deleted" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条记录已被删除"
+          }
+        }
+      }
+    },
+    "Your own label" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的标签"
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加"
+          }
+        }
+      }
+    },
+    "Swipe to take one away. Older notes keep it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻扫可移除。以前的记录会保留它。"
+          }
+        }
+      }
+    },
+    "Bring back PulseMood's labels" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复 PulseMood 的标签"
+          }
+        }
+      }
+    },
+    "A table of all your notes, for you to keep or to open in a spreadsheet. It holds nothing that was measured." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含全部记录的表格，可自行保存或用电子表格打开。不包含任何测量数据。"
+          }
+        }
+      }
+    },
+    "Include what you wrote yourself" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含你自己写的内容"
+          }
+        }
+      }
+    },
+    "Your texts and the names of your own labels. Without them, the table only says that a note had an own label." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包括你写的文字和自定义标签的名称。不包含时，表格只会注明有自定义标签。"
+          }
+        }
+      }
+    },
+    "Save as a file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存为文件"
+          }
+        }
+      }
+    },
+    "Saved. PulseMood keeps no copy of the file, and “Delete saved data” doesn't reach it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存。PulseMood 不保留该文件的副本，“删除已保存的数据”也不会删除它。"
+          }
+        }
+      }
+    },
+    "The file wasn't saved." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件未保存。"
+          }
+        }
+      }
+    },
+    "You choose the place. Whoever can open the file there can read it. It isn't encrypted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由你选择保存位置。能在那里打开该文件的人都能读到内容。文件没有加密。"
+          }
+        }
+      }
+    },
+    "Preview: %lld notes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览：%lld 条记录"
+          }
+        }
+      }
+    },
+    "Week" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周"
+          }
+        }
+      }
+    },
+    "Finished weeks, Monday to Sunday." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已结束的周，从周一到周日。"
+          }
+        }
+      }
+    },
+    "There is no finished week with a note or a night yet." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有包含记录或夜晚的完整一周。"
+          }
+        }
+      }
+    },
+    "Days with a note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有记录的天数"
+          }
+        }
+      }
+    },
+    "Days without a note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有记录的天数"
+          }
+        }
+      }
+    },
+    "A summary needs notes on at least %lld days. Your notes are all in the list." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至少需要 %lld 天有记录才能汇总。你的记录都在列表中。"
+          }
+        }
+      }
+    },
+    "What you noted" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你记下的"
+          }
+        }
+      }
+    },
+    "Counted in days. A day with several notes can count for several words, so the numbers can add up to more than 7." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按天数统计。一天有多条记录时可以计入多个词，因此总和可能超过 7。"
+          }
+        }
+      }
+    },
+    "Nights with a result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有结果的夜晚"
+          }
+        }
+      }
+    },
+    "A summary needs at least %lld nights with a result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "至少需要 %lld 晚有结果才能汇总。"
+          }
+        }
+      }
+    },
+    "Nothing was measured for this week, or there is no on-device record." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一周没有测量数据，或者没有设备上的记录。"
+          }
+        }
+      }
+    },
+    "What your watch measured" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表测到的"
+          }
+        }
+      }
+    },
+    "A night belongs to the day you woke up." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每一晚计入醒来的那一天。"
           }
         }
       }

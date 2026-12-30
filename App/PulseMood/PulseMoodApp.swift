@@ -4,7 +4,7 @@ import UserNotifications
 
 @main
 struct PulseMoodApp: App {
-    enum Screen: String { case today, trends, data }
+    enum Screen: String { case today, trends, mood, data }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
@@ -24,6 +24,7 @@ struct PulseMoodApp: App {
                     TodayView { (screen, dataPath) = (.data, [.overview]) }
                 }
                 Tab("Trends", systemImage: "chart.xyaxis.line", value: Screen.trends) { TrendsView() }
+                Tab("Mood", systemImage: "square.and.pencil", value: Screen.mood) { MoodView() }
                 Tab("Data", systemImage: "heart.text.square", value: Screen.data) { DataView(path: $dataPath) }
             }
             .sheet(item: $model.explaining) { topic in
@@ -61,6 +62,7 @@ struct PulseMoodApp: App {
         #if DEBUG
         // Set by the screenshot step in .github/workflows/app.yml.
         if UserDefaults.standard.bool(forKey: "sampleData") {
+            model.moods.open()
             await model.useSampleData()
             model.explaining = UserDefaults.standard.string(forKey: "explain").flatMap(ExplanationTopic.init)
             model.previewingCalibration = UserDefaults.standard.bool(forKey: "calibration")

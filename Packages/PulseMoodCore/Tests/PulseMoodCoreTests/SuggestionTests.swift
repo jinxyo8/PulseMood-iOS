@@ -57,19 +57,59 @@ import Testing
         #expect(c.total == 1 && c.suggestions.map(\.number) == [2] && c.longestWithout == 0)
     }
 
-    /// With the whole path from readings: before the record nobody can say, and data that comes later is late.
-    @Test func couldItHaveComeInTime() throws {
+    /// The same night gets the same answer in every period, because an earlier suggestion and its pause still count.
+    @Test(arguments: [SuggestionRule.proposed, .stricter]) func thePeriodChangesNoAnswer(rule: SuggestionRule) {
+        // Suggested on day 29, still paused on day 31.
+        let text = String(repeating: "u", count: 27) + "llllluu"
+        func part(_ days: ClosedRange<Int>, _ text: String) -> SuggestionCount {
+            SuggestionCount(rule, nights(text), first: LocalDay(number: 0), counting: LocalDay(number: days.lowerBound)...LocalDay(number: days.upperBound))
+        }
+        let late = part(30...33, text)
+        #expect(late.suggestions.isEmpty && late.candidates == 2 && late.inPause == 2 && late.longestWithout == 4 && late.eligible == 4)
+        // Pauses and the limit, over a year.
+        var random = SystemRandomNumberGenerator()
+        let year = String((0..<365).map { _ in "llllllu-".randomElement(using: &random)! }), all = part(0...364, year)
+        #expect(all.overLimit > 0 && all.inPause > 0)
+        for days in [335...364, 275...364, 1...364, 0...300, 100...101] {
+            let some = part(days, year)
+            #expect(some.suggestions == all.suggestions.filter { days.contains($0.number) }, "\(year) \(days)")
+            #expect(some.candidates == some.inPause + some.overLimit + some.suggestions.count && some.total == days.count)
+        }
+        #expect(part(0...150, year).suggestions == part(0...150, String(year.prefix(151))).suggestions)
+    }
+
+    /// With the whole path from readings.
+    @Test func whatWasKnownThen() throws {
         let now = at("2026-06-01 09:00"), history = SyntheticData.history(on: now, zone: utc)
         let trends = try Trends.rebuilt(history, now: now, zone: utc)
         let year = SuggestionCount(.proposed, trends, last: 365)
         #expect(year.total == 365 && year.eligible > 0)
         // The button test needs one to look at.
         #expect(!year.suggestions.isEmpty)
-        let started = history.info.startedAt
-        for ago in [1, 2, 3, 10, 200] {
-            let day = trends.today.advanced(by: -ago)
-            let timing = try SuggestionCount.timing(of: day, .proposed, in: history, now: now)
-            if day < LocalDay(started, in: utc) { #expect(timing == .beforeTheRecord) } else { #expect(timing != .beforeTheRecord) }
+        let today = trends.today, day = today.advanced(by: -10)
+        func timing(_ day: LocalDay, _ history: RecordHistory) throws -> SuggestionCount.Timing { try SuggestionCount.timing(of: day, .proposed, in: history, now: now) }
+        #expect(try timing(today.advanced(by: -210), history) == .beforeTheRecord)
+        let then = try timing(day, history)
+        #expect(then == .eligible || then == .notEligible)
+        // Nothing arrived before the next day: the nights had no result by then.
+        var late = history
+        late.entries = history.entries.map { e in
+            var e = e
+            if e.record.end > at("2026-05-20 12:00"), e.record.end < at("2026-05-22 23:00") { e.firstObservedAt = at("2026-05-25 12:00") }
+            return e
+        }
+        #expect(try timing(day, late) == .notEligible)
+        // The first import wasn't over yet.
+        var importing = history
+        importing.settings = history.settings.map { $0.name == .firstImport ? .init(name: .firstImport, value: "done", date: at("2026-05-30 12:00")) : $0 }
+        #expect(try timing(day, importing) == .beforeTheRecord)
+        // A reading was deleted since. What it said then is gone, also when it only belongs to the nights compared with.
+        for night in ["2026-05-21", "2026-05-05"] {
+            var deleted = history
+            let i = try #require(deleted.entries.firstIndex { $0.record.metric == .hrvSDNN && LocalDay($0.record.end, in: utc).description == night })
+            let e = deleted.entries.remove(at: i)
+            deleted.tombstones = [.init(metric: .hrvSDNN, day: LocalDay(e.record.end, in: utc), firstObservedAt: e.firstObservedAt, deletedAt: now)]
+            #expect(try timing(day, deleted) == .unknown, "\(night)")
         }
     }
 

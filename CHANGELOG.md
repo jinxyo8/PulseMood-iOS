@@ -24,10 +24,12 @@ The history of this repository starts with the version below. Earlier developmen
 - **Data > Recovery results** counts the results on your past nights with four limits, to help choose one.
 - One minute of breathing, from the Today tab, and a reminder at a time you choose ([rules](docs/algorithms/breathing-and-reminders.md)). The reminder is off at first and doesn't depend on any measurement.
 - **Data > Breathing suggestions** counts how often the app would have suggested a minute of breathing because of your nights. It never does.
+- **Data > Tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).
+- Mood tab: notes with one of five words, labels and a text, in a file of their own, with an export you start yourself. A weekly look back shows notes and nights next to each other and never links them ([rules](docs/algorithms/mood-notes.md)).
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
-- There are three tabs now: Today, Trends and Data. Overview, Sampling, Coverage and Feasibility are in Data.
+- There are four tabs now: Today, Trends, Mood and Data. Overview, Sampling, Coverage and Feasibility are in Data.
 - A read that brings nothing back keeps the last report and marks it as old.
 - A read that lost some data types says which, and lowers the results that need them.
 - When a baseline has almost no spread, the interquartile range is tried before the result becomes Unknown ([ADR-0002](docs/decisions/ADR-0002-low-spread.md)).
@@ -35,5 +37,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 249 tests of the calculations and rules, 16 of the storage, and 17 button tests on a simulated iPhone.
+- 270 tests of the calculations and rules, 16 of the storage, and 20 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

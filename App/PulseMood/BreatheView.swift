@@ -116,6 +116,7 @@ private struct ReminderSection: View {
                         Toggle(isOn: chosen(day)) { Text(verbatim: Calendar.current.weekdaySymbols[day - 1]) }
                     }
                 }
+                if plan.weekdays.isEmpty { Label("No weekday is chosen, so there are no reminders.", systemImage: "info.circle") }
                 let today = LocalDay(.now, in: .current)
                 Toggle("Not today", isOn: Binding(get: { plan.pausedDay == today }, set: { off in Task { await reminders.pause(off ? today : nil) } }))
             }

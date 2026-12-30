@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum DataPage: String { case overview, sampling, coverage, feasibility, recovery, suggestions }
+enum DataPage: String { case overview, sampling, coverage, feasibility, recovery, suggestions, tone }
 
 /// Everything about the data itself: reading it, what there is of it, and the technical pages.
 struct DataView: View {
@@ -33,6 +33,11 @@ struct DataView: View {
                 } footer: {
                     Text("How often PulseMood would have suggested a minute of breathing. It only counts.")
                 }
+                Section {
+                    link("Tone", "text.bubble", .tone)
+                } footer: {
+                    Text("How PulseMood says the line below last night's result.")
+                }
             }
             .navigationTitle("Data")
             .navigationDestination(for: DataPage.self) { page in
@@ -43,6 +48,7 @@ struct DataView: View {
                 case .feasibility: FeasibilityView()
                 case .recovery: RecoveryCalibrationView()
                 case .suggestions: SuggestionCountView()
+                case .tone: ToneView()
                 }
             }
         }

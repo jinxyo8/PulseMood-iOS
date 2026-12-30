@@ -40,6 +40,11 @@ public struct RecoveryTexts: Sendable {
         }
     }
 
+    /// For counting nights, without the note about longer sleep.
+    public func short(_ d: OvernightRecovery.Direction, _ s: Signal) -> String {
+        s == .sleepDuration && d == .clearlyHigher ? t("Longer than usual", "长于平时") : direction(d, s)
+    }
+
     /// The night itself isn't named by a date while it is the last one.
     public func night(_ day: LocalDay, isLast: Bool, locale: Locale) -> String {
         let date = TrendTexts(language, locale: locale).shortDate(day)
