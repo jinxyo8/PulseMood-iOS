@@ -55,6 +55,10 @@ final class AuditModel {
     /// The user asked to delete everything and it isn't finished. Nothing is opened, read or recorded before it is.
     private(set) var isDeletionPending = false
 
+    /// Made from the record. Calculated only while the Trends screen is open, and never saved.
+    let trends = TrendsKeeper()
+    private var sampleHistory: RecordHistory?
+
     private var snapshot: HealthSnapshot?
     private let parameters = AuditParameters()
     private var watchChoice = WatchChoice.automatic
@@ -79,6 +83,7 @@ final class AuditModel {
         guard report == nil, !isWorking else { return }
         await showLastReport()
         hasStarted = true
+        trends.invalidate()
         await updateRecord()
     }
 
@@ -148,7 +153,7 @@ final class AuditModel {
     private func showSaved(_ audit: SavedAudit, isFresh: Bool) async {
         await analyze(audit.snapshot, saved: audit, choice: watchChoice)
         saved = audit
-        isSampleData = false
+        leaveSampleData()
         self.isFresh = isFresh
     }
 
@@ -158,6 +163,7 @@ final class AuditModel {
     func resume() {
         // At once, not in the task: the app may be left again before that runs.
         updates.update(isActive: true, isUnlocked: UIApplication.shared.isProtectedDataAvailable)
+        trends.resume(now: .now, zone: .current)
         Task { await catchUp() }
     }
 
@@ -169,10 +175,16 @@ final class AuditModel {
     }
 
     /// Nothing is recorded while the app is away. The next update continues where this one stopped.
-    func pause() { updates.update(isActive: false) }
+    func pause() {
+        updates.update(isActive: false)
+        trends.cancel()
+    }
 
     /// The files are about to be locked with the iPhone.
-    func lock() { updates.update(isUnlocked: false) }
+    func lock() {
+        updates.update(isUnlocked: false)
+        trends.cancel()
+    }
 
     func unlock() {
         // Otherwise, coming to the front does the same.
@@ -184,6 +196,7 @@ final class AuditModel {
         do {
             try await records.begin(at: .now, zone: .current)
             startsRecord = false
+            trends.invalidate()
             await saveWatchChoices()
         } catch {
             recordFailed = true
@@ -200,7 +213,11 @@ final class AuditModel {
     private func runRecordUpdate() async {
         if recordInfo == nil { await refreshRecordInfo() }
         guard recordInfo != nil, !isDeletionPending, !Task.isCancelled else { return }
-        defer { recordProgress = nil }
+        defer {
+            recordProgress = nil
+            // Whatever was stored or removed, also if this was stopped halfway. A pending deletion releases it itself.
+            if !isDeletionPending { trends.release() }
+        }
         recordProgress = String(localized: "Updating the record")
         // Only if it couldn't be read before the report was made.
         let choice = watchChoice
@@ -249,6 +266,7 @@ final class AuditModel {
 
     /// Before a deletion is stored. An open preview closes, because its share buttons hold a finished copy.
     private func pauseSharing(for deleted: Set<UUID>) {
+        if !isSampleData { trends.hold() }
         guard saved?.snapshot.records.contains(where: { deleted.contains($0.id) }) == true else { return }
         isSharingPaused = true
         if !isSampleData { previewingCalibration = false }
@@ -346,6 +364,7 @@ final class AuditModel {
             await self.analyze(snapshot, saved: audit, choice: choice)
         }
         try? await noteSettings()
+        if !isSampleData { trends.invalidate() }
     }
 
     /// Once the mark is on disk, everything made from the old report goes, whether or not the files can be deleted now.
@@ -354,6 +373,7 @@ final class AuditModel {
         await perform(String(localized: "Deleting")) {
             do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
             self.isDeletionPending = true
+            self.trends.hold()
             self.clearReport()
             self.updates.cancel()
             try await self.finishDeletion()
@@ -364,6 +384,7 @@ final class AuditModel {
     private func finishDeletion() async throws {
         guard store.isDeleting else { return }
         isDeletionPending = true
+        trends.hold()
         startsRecord = false
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
@@ -383,6 +404,7 @@ final class AuditModel {
         choiceSaveFailed = false
         isSharingPaused = false
         isDeletionPending = false
+        trends.release()
     }
 
     private func clearReport() {
@@ -393,7 +415,41 @@ final class AuditModel {
         calibration = nil
         saved = nil
         isFresh = false
+        leaveSampleData()
+    }
+
+    private func leaveSampleData() {
+        guard isSampleData else { return }
         isSampleData = false
+        sampleHistory = nil
+        trends.invalidate(clearing: true)
+    }
+
+    // MARK: Trends
+
+    /// Does nothing while the app is away or locked. Coming back asks again.
+    func updateTrends() async {
+        guard isSampleData || (hasStarted && !isDeletionPending && updates.mayRun) else { return }
+        await trends.update(now: .now, zone: .current, from: loadHistory)
+    }
+
+    /// At midnight, or when the clock was changed, with the screen still open.
+    func dayMayHaveChanged() {
+        guard isSampleData || updates.mayRun else { return }
+        trends.resume(now: .now, zone: .current)
+    }
+
+    /// What was known at the end of a day. Nil if there is no answer at the moment. Coming back asks again.
+    func knownDay(_ signal: Signal, _ day: LocalDay) async -> Result<Trends.Known, any Error>? {
+        await trends.known(signal, on: day, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
+    }
+
+    private var loadHistory: @Sendable () async throws -> RecordHistory? {
+        let records = records, sample = isSampleData ? sampleHistory : nil
+        return {
+            if let sample { return sample }
+            return try await records.history()
+        }
     }
 
     #if DEBUG
@@ -402,9 +458,13 @@ final class AuditModel {
         await perform(String(localized: "Making sample data")) {
             let days = self.windowDays
             let end = Calendar.current.startOfDay(for: .now), zone = TimeZone.current.identifier
-            let made = await Task.detached { SyntheticData.snapshot(days: days, endingAt: end, timeZoneId: zone) }.value
+            let (made, history) = await Task.detached {
+                (SyntheticData.snapshot(days: days, endingAt: end, timeZoneId: zone), SyntheticData.history(on: .now, zone: .current))
+            }.value
             await self.analyze(made, choice: .automatic)
             self.isSampleData = true
+            self.sampleHistory = history
+            self.trends.invalidate(clearing: true)
         }
     }
     #endif

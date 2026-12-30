@@ -2,7 +2,7 @@
 
 [English](baselines-and-trends.md)
 
-**状态：每晚或每天一个值（`DailyValues`）、其基线（`Baselines`）、质量与置信度（`Assessments`）以及渐进变化提示（`GradualChanges`）已可计算，但尚未显示。** 在用真实数据核对之前，这里的所有数值都是暂定的。相关决定见 [ADR-0001](../decisions/ADR-0001-baselines-and-trends.zh-CN.md)。
+**状态：每晚或每天一个值（`DailyValues`）、其基线（`Baselines`）、质量与置信度（`Assessments`）以及渐进变化提示（`GradualChanges`）已可计算，并显示在[趋势页面](trends-screen.zh-CN.md)。** 在用真实数据核对之前，这里的所有数值都是暂定的。相关决定见 [ADR-0001](../decisions/ADR-0001-baselines-and-trends.zh-CN.md)。
 
 ## 范围
 

@@ -138,13 +138,19 @@ private struct RecordSection: View {
                 } else if let date = model.recordInfo?.lastSync {
                     LabeledContent("Last updated", value: date.formatted(date: .abbreviated, time: .shortened))
                 }
-                if !model.unavailableInRecord.isEmpty {
-                    let names = model.unavailableInRecord.map { $0.name(.app) }.formatted(.list(type: .and, width: .narrow))
-                    Text("Can't be read now: \(names). Earlier records are kept but not used.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                if !model.unavailableInRecord.isEmpty { UnavailableTypes() }
             }
         }
+    }
+}
+
+struct UnavailableTypes: View {
+    @Environment(AuditModel.self) private var model
+
+    var body: some View {
+        let names = model.unavailableInRecord.map { $0.name(.app) }.formatted(.list(type: .and, width: .narrow))
+        Text("Can't be read now: \(names). Earlier records are kept but not used.")
+            .font(.footnote).foregroundStyle(.secondary)
     }
 }
 

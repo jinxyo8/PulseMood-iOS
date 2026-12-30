@@ -6,9 +6,9 @@
 
 > **这不是医疗器械。** PulseMood 不诊断、治疗或监测任何疾病。如果你担心自己的健康，请咨询医生。
 
-| 概览 | 覆盖率 | 可行性 | 校准摘要 |
-| --- | --- | --- | --- |
-| ![概览界面](docs/images/overview.zh-CN.jpg) | ![覆盖率界面（英文）](docs/images/coverage.en.jpg) | ![可行性界面](docs/images/feasibility.zh-CN.jpg) | ![校准摘要](docs/images/calibration.zh-CN.jpg) |
+| 概览 | 趋势 | 覆盖率 | 可行性 | 校准摘要 |
+| --- | --- | --- | --- | --- |
+| ![概览界面](docs/images/overview.zh-CN.jpg) | ![趋势界面](docs/images/trends.zh-CN.jpg) | ![覆盖率界面（英文）](docs/images/coverage.en.jpg) | ![可行性界面](docs/images/feasibility.zh-CN.jpg) | ![校准摘要](docs/images/calibration.zh-CN.jpg) |
 
 所有截图均使用虚构数据。
 
@@ -29,7 +29,7 @@ Apple Watch 只是偶尔记录一次心率变异性（HRV）。许多应用却�
 | 预览一份可自行选择分享的简短校准摘要 | 在模拟器中可用，尚未在真实 iPhone 上验证 |
 | 在你同意后，在设备上保存读取过的数据 | 在模拟器中可用，尚未在真实 iPhone 上验证 |
 | 英文和简体中文 | 可用 |
-| 个人基线与趋势 | 计划在 v0.2 实现 |
+| 根据这份记录显示个人基线与趋势 | 在模拟器中用虚构数据可用，规则是暂定的 |
 | 恢复评估、心情记录、日间负荷、提醒、Apple Watch 应用、小组件 | 计划在之后实现，目前没有代码 |
 
 第一版（0.1）已在真实 iPhone 上运行过。之后新增的内容只在模拟的 iPhone 上测试过。详见[路线图](docs/roadmap/README.zh-CN.md)。
@@ -63,13 +63,13 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 | `Packages/PulseMoodCore` | 全部计算，纯 Swift。不依赖 Apple 框架，因此可在 Linux 上测试。 |
 | `Packages/PulseMoodIngestion` | 读取 HealthKit 数据，生成固定快照，或分小步读取。 |
 | `Packages/PulseMoodStore` | 用 SwiftData 保存设备上的记录。 |
-| `App/PulseMood` | SwiftUI 应用：概览、采样、覆盖和可行性。 |
+| `App/PulseMood` | SwiftUI 应用：概览、趋势、采样、覆盖和可行性。 |
 
 没有使用任何第三方库。详见[架构](docs/architecture/README.zh-CN.md)。
 
 ## 方法公开
 
-每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)和[计划中的基线](docs/algorithms/baselines-and-trends.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
+每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)和[趋势页面](docs/algorithms/trends-screen.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
 
 ## 隐私
 

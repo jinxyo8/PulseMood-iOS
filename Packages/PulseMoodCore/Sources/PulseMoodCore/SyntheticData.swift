@@ -106,6 +106,26 @@ public enum SyntheticData {
     }
 }
 
+extension SyntheticData {
+    /// A year as the on-device record would hold it. The record began 200 days ago, and resting heart rate
+    /// is 5 higher in the last 45 days, so that there is a change to note.
+    public static func history(on now: Date, zone: TimeZone) -> RecordHistory {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        // Up to tonight. What lies after this moment hasn't been seen yet, so it isn't used.
+        let end = calendar.dateInterval(of: .day, for: now)!.end, began = end.addingTimeInterval(-200 * 86_400)
+        let used = Set(Signal.allCases.flatMap(\.inputs)), risen = end.addingTimeInterval(-45 * 86_400)
+        let entries = snapshot(days: 365, endingAt: end, timeZoneId: zone.identifier).records.filter { used.contains($0.metric) }.map { r in
+            var record = r
+            if r.metric == .restingHeartRate, r.start >= risen { record.value = r.value.map { $0 + 5 } }
+            return SampleLedger.Entry(record: record, firstObservedAt: max(began, r.end.addingTimeInterval(600)))
+        }
+        return RecordHistory(info: RecordInfo(startedAt: began, lastSync: now), entries: entries, settings: [
+            .init(name: .timeZone, value: zone.identifier, date: began), .init(name: .firstImport, value: "done", date: began),
+        ])
+    }
+}
+
 extension HealthSnapshot {
     /// The same history as if these types had never been shared. For tests and the simulator.
     public func removing(_ metrics: Set<MetricType>) -> HealthSnapshot {

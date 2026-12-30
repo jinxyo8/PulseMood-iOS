@@ -6,11 +6,14 @@ on:
     inputs:
       only:
         description: One button test to run, such as test4_LanguageFromSettings. Skips the pictures.
+      pictures:
+        description: Only take the pictures, and also print them in the log, smaller
+        type: boolean
   pull_request:
 permissions:
   contents: read
 concurrency:
-  group: app-${{ github.ref }}
+  group: app-${{ github.ref }}-${{ inputs.only }}-${{ inputs.pictures }}
   cancel-in-progress: true
 jobs:
   changes:
@@ -39,28 +42,29 @@ jobs:
           fi
           echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
   build:
-    # Two machines, each with half of the tests: the simulator alone needs a quarter of an hour to start.
-    name: Build and button tests (${{ matrix.half }})
+    # One machine for everything, because free ones are often all taken. A job that gets none within
+    # 15 minutes is cancelled, and then the next one below waits for a machine in its place.
+    name: Build and button tests
     needs: changes
     if: needs.changes.outputs.needed == 'true'
     # A standard runner, free for public repositories, with Xcode 26 and iOS 26. The simulator can't
     # run on the xcode-27 one for now: https://github.com/actions/runner-images/issues/15553
     runs-on: macos-26
-    # Usually half an hour. A slow machine once needed more than 40 minutes.
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        half: ${{ fromJSON(inputs.only && '["only"]' || '["first", "second"]') }}
-    steps:
+    # Usually an hour, a quarter of it to start the simulator. Some machines are much slower.
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: &build-steps
+      # A job that had a machine is never repeated, whatever became of it.
+      - id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: xcodebuild -version
-      # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator. They are
-      # here because free machines are often all taken, and a job of their own would need another one.
+      # SwiftData exists only on Apple's systems, so these tests need a Mac too, but no simulator.
       - name: Test the storage
-        if: ${{ matrix.half == 'second' }}
+        if: ${{ !inputs.only && !inputs.pictures }}
         run: swift test --package-path Packages/PulseMoodStore
       - name: Build for the simulator
         run: |
@@ -83,25 +87,17 @@ jobs:
           uptime
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
       - name: Test the buttons
+        if: ${{ !inputs.pictures }}
         env:
           ONLY: ${{ inputs.only }}
-          HALF: ${{ matrix.half }}
-          # The first half runs everything that isn't listed here, so a new test can't be forgotten.
-          SECOND: test7_CalibrationSummary test8_OnDeviceRecord test9_UncleanedReportStaysHidden test10_UnfinishedDeletionStaysHidden
         run: |
-          OPTION=-only-testing
-          case "$HALF" in
-            only)
-              [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
-              TESTS=$ONLY ;;
-            first) TESTS=$SECOND OPTION=-skip-testing ;;
-            second) TESTS=$SECOND ;;
-          esac
-          set --
-          for TEST in $TESTS; do
-            grep -q "func $TEST()" App/PulseMoodUITests/ButtonTests.swift || { echo "::error::No test $TEST"; exit 1; }
-            set -- "$@" "$OPTION:PulseMoodUITests/ButtonTests/$TEST"
-          done
+          # All of them, unless one was asked for.
+          set -- -only-testing:PulseMoodUITests
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
+            grep -q "func $ONLY()" App/PulseMoodUITests/ButtonTests.swift || { echo "::error::No test $ONLY"; exit 1; }
+            set -- "-only-testing:PulseMoodUITests/ButtonTests/$ONLY"
+          fi
           STATUS=0
           xcodebuild test-without-building -project PulseMood.xcodeproj -scheme PulseMood "$@" \
             -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO > test.log 2>&1 || STATUS=$?
@@ -117,7 +113,7 @@ jobs:
           exit "$STATUS"
       - name: Open each screen with made-up data
         # Also when a button test failed: the pictures help explain why.
-        if: ${{ !cancelled() && env.DEVICE != '' && matrix.half == 'first' }}
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         run: |
           set -euo pipefail
           APP=build/Build/Products/Debug-iphonesimulator/PulseMood.app
@@ -146,6 +142,21 @@ jobs:
             sleep 7
             xcrun simctl io "$DEVICE" screenshot "screenshots/calibration-$LANGUAGE.png"
           done
+          # The Trends screen: its pages, then the narrowest iPhone and large text.
+          trends() {
+            NAME=$1; shift
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen trends "$@" > /dev/null
+            sleep 14
+            xcrun simctl io "$DEVICE" screenshot "screenshots/$NAME.png"
+          }
+          LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
+          for LANGUAGE in en zh-Hans; do
+            trends "trends-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
+            trends "trend-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
+            trends "trend-day-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
+            trends "trends-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "trend-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE -trend sleepDuration -trendLength 365
+          done
           # What a read that found nothing, and one that lost types, leave behind.
           for STATE in "lastReport full,none overview" "partialData full,partial feasibility"; do
             set -- $STATE
@@ -154,20 +165,57 @@ jobs:
             xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
           done
       - name: Add the pictures kept by the button tests
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only && !inputs.pictures }}
         run: xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path screenshots/button-tests
+      - name: Print the pictures
+        # Text to turn back into pictures, for tools that can read the log but not the artifact.
+        if: ${{ !cancelled() && env.DEVICE != '' && inputs.pictures }}
+        run: |
+          mkdir small
+          for PICTURE in screenshots/*.png; do
+            NAME=$(basename "$PICTURE" .png)
+            sips -Z 1100 -s format jpeg -s formatOptions 55 "$PICTURE" --out "small/$NAME.jpg" > /dev/null
+            echo "PICTURE $NAME $(base64 -i "small/$NAME.jpg" | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         with:
-          name: screenshots-${{ matrix.half }}
+          name: screenshots
           path: screenshots
           retention-days: 7
+  build2:
+    name: Build and button tests (try 2)
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'cancelled' && !needs.build.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
+  build3:
+    name: Build and button tests (try 3)
+    needs: build2
+    if: ${{ !cancelled() && needs.build2.result == 'cancelled' && !needs.build2.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
+  build4:
+    name: Build and button tests (try 4)
+    needs: build3
+    if: ${{ !cancelled() && needs.build3.result == 'cancelled' && !needs.build3.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
   xcode27:
     # The app is released with Xcode 27, so check that it builds there. Not part of the required
     # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
     name: Build with Xcode 27
     needs: changes
-    if: needs.changes.outputs.needed == 'true' && !inputs.only
+    if: needs.changes.outputs.needed == 'true' && !inputs.only && !inputs.pictures
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -183,8 +231,9 @@ jobs:
             ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
   result:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
-    name: App result
-    needs: [changes, build]
+    # A run of only some of the steps has another name, so it can never stand in for all of them.
+    name: ${{ (inputs.only || inputs.pictures) && 'Part of the checks' || 'App result' }}
+    needs: [changes, build, build2, build3, build4]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -192,12 +241,17 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
-          BUILD: ${{ needs.build.result }}
+          BUILDS: ${{ needs.build.result }} ${{ needs.build2.result }} ${{ needs.build3.result }} ${{ needs.build4.result }}
         run: |
-          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD"
+          echo "changes: $CHANGES, needed: $NEEDED, builds: $BUILDS"
           [ "$CHANGES" = success ] || exit 1
           if [ "$NEEDED" = true ]; then
-            [ "$BUILD" = success ]
+            # The last build that wasn't skipped counts. Those before it never got a machine.
+            LAST=
+            for BUILD in $BUILDS; do
+              [ "$BUILD" = skipped ] || LAST=$BUILD
+            done
+            [ "$LAST" = success ]
           else
-            [ "$BUILD" = skipped ]
+            [ "$BUILDS" = "skipped skipped skipped skipped" ]
           fi

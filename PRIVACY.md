@@ -24,6 +24,7 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 - Each time you open the app, it adds what is new and removes what you deleted in Health, also from the saved report. For a deleted reading, a mark stays with its type, day, first-seen time and deletion time, without the value.
 - Health keeps deletion notices only for a while, so the app also compares the full list about once a week. A deletion can therefore take that long to follow, or longer if you don't open PulseMood.
 - If a type can't be read any more, its earlier records stay but aren't used. The app can't tell whether you turned off access.
+- Trends are worked out from the record on the iPhone, kept in memory only, and never saved or shared.
 - Nothing is recorded in the background, and nothing expires. The record stays until you delete it.
 
 The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** on the Overview tab removes the report and the record and stops recording. The originals stay in the Health app.
