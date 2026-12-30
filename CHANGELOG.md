@@ -19,7 +19,7 @@ The history of this repository starts with the version below. Earlier developmen
 - How reliable each value and each comparison is: High, Medium, Low or Unknown, always with the reasons and never as a number.
 - Notes on gradual change: when one signal was higher or lower for a month than in the two months before. The limit was chosen on thousands of made-up histories, and the [results](docs/algorithms/gradual-change.md) include what it misses. Not checked on real data.
 - Trends tab: these values with a chart of 30, 90 or 365 days, and a page for each day with today's data or what was known then ([rules](docs/algorithms/trends-screen.md)). It needs the on-device record.
-- The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The app doesn't show it yet. The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
+- The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The app doesn't show it yet, but **Trends > Recovery results** counts it on your past nights, to choose its limit. The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
@@ -30,5 +30,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 195 tests of the calculations and rules, 16 of the storage, and 13 button tests on a simulated iPhone.
+- 202 tests of the calculations and rules, 16 of the storage, and 14 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

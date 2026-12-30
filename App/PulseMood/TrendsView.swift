@@ -13,6 +13,7 @@ private extension Color {
 
 /// A day of one signal, for navigation.
 struct TrendDay: Hashable { var signal: Signal; var day: LocalDay }
+struct RecoveryPage: Hashable {}
 
 /// Five signals, each with its newest value and how it compares. Rules: docs/algorithms/trends-screen.md.
 struct TrendsView: View {
@@ -33,11 +34,17 @@ struct TrendsView: View {
                                 .accessibilityIdentifier(signal.rawValue)
                         }
                     }
+                    Section {
+                        NavigationLink("Recovery results", value: RecoveryPage())
+                    } footer: {
+                        Text("How often each recovery result would have appeared on your past nights. For choosing a setting of the next version.")
+                    }
                 }
             }
             .navigationTitle("Trends")
             .navigationDestination(for: Signal.self) { SignalView(signal: $0) }
             .navigationDestination(for: TrendDay.self) { DayView(signal: $0.signal, day: $0.day) }
+            .navigationDestination(for: RecoveryPage.self) { _ in RecoveryCalibrationView() }
         }
         .task(id: model.trends.revision) { await model.updateTrends() }
         .task(id: clock) {
@@ -56,11 +63,12 @@ struct TrendsView: View {
         model.dayMayHaveChanged()
     }
 
-    /// For the screenshot step: `-trend restingHeartRate`, and `-trendDay 3` for the page of three days ago.
+    /// For the screenshot step: `-trend restingHeartRate`, `-trendDay 3` for the page of three days ago, or `-recoveryResults YES`.
     private static var startPath: NavigationPath {
         var path = NavigationPath()
         #if DEBUG
         let settings = UserDefaults.standard
+        if settings.bool(forKey: "recoveryResults") { path.append(RecoveryPage()) }
         if let signal = settings.string(forKey: "trend").flatMap(Signal.init(rawValue:)) {
             path.append(signal)
             if settings.object(forKey: "trendDay") != nil {
@@ -73,7 +81,7 @@ struct TrendsView: View {
 }
 
 /// On every page: that this is provisional, and why there are no results if there are none.
-private struct TrendsNotice: View {
+struct TrendsNotice: View {
     @Environment(AuditModel.self) private var model
 
     var body: some View {

@@ -3,6 +3,7 @@ import PulseMoodCore
 
 // How often each recovery result appears on made-up nights, with the shipped rules from the daily values on.
 // swift run -c release pulsemood-simulation recovery <seed> > results.json
+// With a limit after the seed, the same nights are judged by that limit alone.
 // The scenarios were fixed before the first run that counts: docs/algorithms/overnight-recovery.md.
 
 /// Something that really changes, in spreads. A minus is a worse night: lower HRV, a higher heart rate or shorter sleep.
@@ -31,7 +32,7 @@ struct RecoveryScenario: Sendable {
 }
 
 private let length = 365, scoredDays = 90..<365, start = 180, recoveryHistories = 200
-private let recoveryLimits = [0.67, 1.0, 1.5]
+private let plannedLimits = [0.67, 1.0, 1.5]
 
 private struct RecoveryRow: Encodable {
     var scenario: String
@@ -49,7 +50,7 @@ private struct RecoveryRow: Encodable {
     var changes: Estimate?
 }
 
-private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int) -> [RecoveryRow] {
+private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int, _ limits: [Double]) -> [RecoveryRow] {
     typealias Night = (state: OvernightRecovery.State, certainty: ConfidenceTier, follows: Bool)
     let results: [[[Night]]] = parallel(recoveryHistories) { h in
         var random = seed(seedSet, 20_000 + index, h)
@@ -84,7 +85,7 @@ private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int) -
             if isCounted, night.values != nil { counted.append(i) }
         }
         let all = Assessments.madeUp(nights, days: scoredDays.lowerBound...length - 1)
-        return recoveryLimits.map { limit in
+        return limits.map { limit in
             var p = RecoveryParameters()
             p.limit = limit
             return counted.map { i in
@@ -93,7 +94,7 @@ private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int) -
             }
         }
     }
-    return recoveryLimits.indices.map { l in
+    return limits.indices.map { l in
         /// One history is one observation, because its nights aren't independent.
         func rate(_ top: (Night) -> Bool, of bottom: (Night) -> Bool) -> Estimate {
             mean(results.compactMap { r in
@@ -105,7 +106,7 @@ private func recoveryRows(_ s: RecoveryScenario, _ index: Int, _ seedSet: Int) -
         let pairs = results.map { r in zip(r[l], r[l].dropFirst()).filter { $1.follows && isJudged($0) && isJudged($1) } }.filter { !$0.isEmpty }
         let isInARow = switch s.kind { case .nights: false; default: true }
         return RecoveryRow(scenario: s.name, coupling: s.coupling, correlation: s.correlation, noise: s.isHeavy ? "heavy" : "normal", missing: s.missing,
-                           limit: recoveryLimits[l], enoughData: rate(isJudged, of: { _ in true }),
+                           limit: limits[l], enoughData: rate(isJudged, of: { _ in true }),
                            states: Dictionary(uniqueKeysWithValues: OvernightRecovery.State.allCases.filter { $0 != .notEnoughData }.map { state in
                                (state.rawValue, rate({ $0.state == state }, of: isJudged))
                            }),
@@ -118,10 +119,12 @@ private struct RecoveryReport: Encodable {
     var seed: Int
     var histories: Int
     var parameterVersion: String
+    /// Only in results for a limit that was added after the others had been seen.
+    var addedLater: Bool?
     var rows: [RecoveryRow]
 }
 
-func recoverySimulation(seed seedSet: Int) throws {
+func recoverySimulation(seed seedSet: Int, added limit: Double?) throws {
     var scenarios: [RecoveryScenario] = []
     for a in [0, 0.5, 0.7] { for c in [0, 0.3, 0.6] { scenarios.append(.init(name: "nothing changes", coupling: a, correlation: c)) } }
     scenarios += [
@@ -151,12 +154,12 @@ func recoverySimulation(seed seedSet: Int) throws {
     ]
     var rows: [RecoveryRow] = []
     for (i, s) in scenarios.enumerated() {
-        rows += recoveryRows(s, i, seedSet)
+        rows += recoveryRows(s, i, seedSet, limit.map { [$0] } ?? plannedLimits)
         FileHandle.standardError.write(Data("\(i + 1) of \(scenarios.count): \(s.name)\n".utf8))
     }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let report = RecoveryReport(seed: seedSet, histories: recoveryHistories, parameterVersion: RecoveryParameters().version, rows: rows)
+    let report = RecoveryReport(seed: seedSet, histories: recoveryHistories, parameterVersion: RecoveryParameters().version, addedLater: limit == nil ? nil : true, rows: rows)
     // One row per line, so that two runs are easy to compare.
     print(String(decoding: try encoder.encode(report), as: UTF8.self).replacing("},{", with: "},\n{"))
 }

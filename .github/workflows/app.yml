@@ -154,6 +154,8 @@ jobs:
             trends "trends-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
             trends "trend-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
             trends "trend-day-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
+            trends "recovery-results-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -recoveryResults YES
+            trends "recovery-results-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -recoveryResults YES -narrow YES $LARGE
             trends "trends-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
             trends "trend-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE -trend sleepDuration -trendLength 365
           done

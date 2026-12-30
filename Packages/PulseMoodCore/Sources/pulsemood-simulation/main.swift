@@ -265,7 +265,8 @@ func jointRows(_ name: String, _ correlation: Double, shared: Double, disturbanc
 // MARK: The protocol
 
 if CommandLine.arguments.dropFirst().first == "recovery" {
-    try recoverySimulation(seed: CommandLine.arguments.dropFirst(2).first.flatMap { Int($0) } ?? 1)
+    let numbers = CommandLine.arguments.dropFirst(2)
+    try recoverySimulation(seed: numbers.first.flatMap { Int($0) } ?? 1, added: numbers.dropFirst().first.flatMap { Double($0) })
     exit(0)
 }
 

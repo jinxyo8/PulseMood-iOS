@@ -1720,6 +1720,296 @@
           }
         }
       }
+    },
+    "How often each result would have appeared on your past nights. The limit says how far a signal has to be from your usual before it counts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各种结果在你过去的夜晚中会出现多少次。阈值表示信号偏离平时多远才算数。"
+          }
+        }
+      }
+    },
+    "Up to yesterday. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截至昨天。%@"
+          }
+        }
+      }
+    },
+    "Recovery results" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复结果"
+          }
+        }
+      }
+    },
+    "All nights" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部夜晚"
+          }
+        }
+      }
+    },
+    "With a main sleep" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有主要睡眠"
+          }
+        }
+      }
+    },
+    "With a result, of all nights" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有结果，占全部夜晚"
+          }
+        }
+      }
+    },
+    "With a result, of nights with sleep" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有结果，占有睡眠的夜晚"
+          }
+        }
+      }
+    },
+    "Certain" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "较确定"
+          }
+        }
+      }
+    },
+    "Less certain" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不太确定"
+          }
+        }
+      }
+    },
+    "Without a usable sleep duration" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "睡眠时长无法使用"
+          }
+        }
+      }
+    },
+    "Nights" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夜晚"
+          }
+        }
+      }
+    },
+    "Another result than the night before" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与前一晚结果不同"
+          }
+        }
+      }
+    },
+    "All limits side by side" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各阈值对比"
+          }
+        }
+      }
+    },
+    "In percent of the nights with a result. The last row counts only nights that directly follow each other: %lld of them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占有结果夜晚的百分比。最后一行只统计紧接着前一晚的夜晚，共 %lld 晚。"
+          }
+        }
+      }
+    },
+    "Limit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阈值"
+          }
+        }
+      }
+    },
+    "Longest run: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最长连续：%@"
+          }
+        }
+      }
+    },
+    "More, then less the next night" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高于平时，次晚低于平时"
+          }
+        }
+      }
+    },
+    "Less, then more the next night" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低于平时，次晚高于平时"
+          }
+        }
+      }
+    },
+    "One limit in detail" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单个阈值的详情"
+          }
+        }
+      }
+    },
+    "A night without a result ends a run." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有结果的夜晚会中断连续。"
+          }
+        }
+      }
+    },
+    "When one signal changed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单项变化时是哪一项"
+          }
+        }
+      }
+    },
+    "Compared with" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比较对象"
+          }
+        }
+      }
+    },
+    "Nights with another result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结果不同的夜晚"
+          }
+        }
+      }
+    },
+    "With another limit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换用其他阈值"
+          }
+        }
+      }
+    },
+    "From the result with the limit above to the one with this limit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从上面阈值的结果变为此阈值的结果。"
+          }
+        }
+      }
+    },
+    "Why nights have no result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为什么有些夜晚没有结果"
+          }
+        }
+      }
+    },
+    "A night can have more than one reason." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个夜晚可能有多个原因。"
+          }
+        }
+      }
+    },
+    "PulseMood only counts here. It doesn't choose a limit, and it doesn't save or share these numbers." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 在这里只做统计，不会选择阈值，也不会保存或分享这些数字。"
+          }
+        }
+      }
+    },
+    "How often each recovery result would have appeared on your past nights. For choosing a setting of the next version." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各种恢复结果在你过去的夜晚中会出现多少次，用于选择下一版本的设置。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

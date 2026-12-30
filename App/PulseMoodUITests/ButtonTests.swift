@@ -478,6 +478,38 @@ final class ButtonTests: XCTestCase {
         XCTAssertFalse(row.exists)
     }
 
+    /// Counting the recovery results of past nights, in both languages.
+    func test14_RecoveryResults() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "trends"]
+        app.launch()
+        XCTAssert(app.buttons["overnightHRV"].waitForExistence(timeout: 60), app.debugDescription)
+        tapRow("Recovery results")
+        XCTAssert(app.navigationBars["Recovery results"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(app.staticTexts["This is made-up sample data, not yours."].exists)
+        func expectNights(_ count: String) {
+            XCTAssert(app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", count, "All nights, \(count)")).firstMatch
+                .waitForExistence(timeout: 5), count + app.debugDescription)
+        }
+        for (days, nights) in [("30 days", "30"), ("90 days", "90")] {
+            let button = app.buttons[days]
+            for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeDown() }
+            button.tap()
+            XCTAssert(scrollTo("All nights"))
+            expectNights(nights)
+        }
+        for part in ["All limits side by side", "Another result than the night before", "One limit in detail", "When one signal changed", "Nights with another result"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        XCTAssert(scrollTo("doesn't choose a limit"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Share as").exists, "Nothing can be shared from here")
+
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "trends", "-recoveryResults", "YES", "-AppleLanguages", "(zh-Hans)"]
+        app.launch()
+        XCTAssert(text(containing: "全部夜晚").waitForExistence(timeout: 60) || scrollTo("全部夜晚"), app.debugDescription)
+        for _ in 0..<7 { expectNoEnglish(on: "recovery results"); app.swipeUp() }
+    }
+
     /// The list starts with today, which may not have a value yet.
     private func tapNewestDayWithAValue() {
         XCTAssert(scrollTo("Days"), app.debugDescription)
