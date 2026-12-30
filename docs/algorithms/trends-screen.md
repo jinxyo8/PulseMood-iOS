@@ -2,7 +2,7 @@
 
 [简体中文](trends-screen.zh-CN.md)
 
-**Status: tested with made-up data on a simulated iPhone only.** These are rules for display. How the numbers are made is in [baselines and trends](baselines-and-trends.md).
+**Status: tested with made-up data on a simulated iPhone, and tried on a real one.** These are rules for display. How the numbers are made is in [baselines and trends](baselines-and-trends.md).
 
 ## What it shows
 

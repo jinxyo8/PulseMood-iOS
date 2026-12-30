@@ -2,7 +2,7 @@
 
 [English](trends-screen.md)
 
-**状态：仅在模拟的 iPhone 上用虚构数据测试过。** 这里是显示规则，数值的计算方法见[基线与趋势](baselines-and-trends.zh-CN.md)。
+**状态：已在模拟的 iPhone 上用虚构数据测试，并在真实 iPhone 上试用。** 这里是显示规则，数值的计算方法见[基线与趋势](baselines-and-trends.zh-CN.md)。
 
 ## 显示什么
 
