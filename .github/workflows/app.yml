@@ -42,36 +42,24 @@ jobs:
           fi
           echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
   build:
-    # Two machines, each with half of the tests: the simulator alone needs a quarter of an hour to start.
-    name: Build and button tests (${{ matrix.half }})
+    # One machine for everything. Free machines are often all taken, and a job that gets none within
+    # 15 minutes is cancelled, so a second machine would save time but often keep the check from ending.
+    name: Build and button tests
     needs: changes
     if: needs.changes.outputs.needed == 'true'
     # A standard runner, free for public repositories, with Xcode 26 and iOS 26. The simulator can't
     # run on the xcode-27 one for now: https://github.com/actions/runner-images/issues/15553
-    # The second half runs on macOS 15, which waits for other machines than macOS 26 does: with both
-    # on macOS 26, one of them often got none within 15 minutes and was cancelled. It also covers iOS 26.2.
-    runs-on: ${{ matrix.half == 'second' && 'macos-15' || 'macos-26' }}
-    env:
-      # macOS 15 starts with Xcode 16, which can't build for iOS 26.
-      XCODE: ${{ matrix.half == 'second' && '/Applications/Xcode_26.3.app' || '' }}
-    # Usually half an hour. A slow machine once needed more than 40 minutes.
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        half: ${{ fromJSON(inputs.only && '["only"]' || inputs.pictures && '["first"]' || '["first", "second"]') }}
+    runs-on: macos-26
+    # Usually an hour, a quarter of it to start the simulator. Some machines are much slower.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Choose Xcode
-        run: |
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
-          xcodebuild -version
-      # SwiftData exists only on Apple's systems, so these tests need a Mac, but no simulator. They are
-      # here because free machines are often all taken, and a job of their own would need another one.
+      - run: xcodebuild -version
+      # SwiftData exists only on Apple's systems, so these tests need a Mac too, but no simulator.
       - name: Test the storage
-        if: ${{ matrix.half == 'second' }}
+        if: ${{ !inputs.only && !inputs.pictures }}
         run: swift test --package-path Packages/PulseMoodStore
       - name: Build for the simulator
         run: |
@@ -97,23 +85,14 @@ jobs:
         if: ${{ !inputs.pictures }}
         env:
           ONLY: ${{ inputs.only }}
-          HALF: ${{ matrix.half }}
-          # The first half runs everything that isn't listed here, so a new test can't be forgotten.
-          SECOND: test7_CalibrationSummary test8_OnDeviceRecord test9_UncleanedReportStaysHidden test10_UnfinishedDeletionStaysHidden test12_Trends test13_TrendsFollowTheRecord
         run: |
-          OPTION=-only-testing
-          case "$HALF" in
-            only)
-              [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
-              TESTS=$ONLY ;;
-            first) TESTS=$SECOND OPTION=-skip-testing ;;
-            second) TESTS=$SECOND ;;
-          esac
-          set --
-          for TEST in $TESTS; do
-            grep -q "func $TEST()" App/PulseMoodUITests/ButtonTests.swift || { echo "::error::No test $TEST"; exit 1; }
-            set -- "$@" "$OPTION:PulseMoodUITests/ButtonTests/$TEST"
-          done
+          # All of them, unless one was asked for.
+          set -- -only-testing:PulseMoodUITests
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[A-Za-z0-9_]+$ ]] || { echo "::error::Not a test name"; exit 1; }
+            grep -q "func $ONLY()" App/PulseMoodUITests/ButtonTests.swift || { echo "::error::No test $ONLY"; exit 1; }
+            set -- "-only-testing:PulseMoodUITests/ButtonTests/$ONLY"
+          fi
           STATUS=0
           xcodebuild test-without-building -project PulseMood.xcodeproj -scheme PulseMood "$@" \
             -destination "id=$DEVICE" -derivedDataPath build -parallel-testing-enabled NO > test.log 2>&1 || STATUS=$?
@@ -129,7 +108,7 @@ jobs:
           exit "$STATUS"
       - name: Open each screen with made-up data
         # Also when a button test failed: the pictures help explain why.
-        if: ${{ !cancelled() && env.DEVICE != '' && matrix.half == 'first' }}
+        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         run: |
           set -euo pipefail
           APP=build/Build/Products/Debug-iphonesimulator/PulseMood.app
@@ -196,7 +175,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
         with:
-          name: screenshots-${{ matrix.half }}
+          name: screenshots
           path: screenshots
           retention-days: 7
   xcode27:
