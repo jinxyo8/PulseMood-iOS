@@ -42,8 +42,8 @@ jobs:
           fi
           echo "needed=$NEEDED" | tee -a "$GITHUB_OUTPUT"
   build:
-    # One machine for everything. Free machines are often all taken, and a job that gets none within
-    # 15 minutes is cancelled, so a second machine would save time but often keep the check from ending.
+    # One machine for everything, because free ones are often all taken. A job that gets none within
+    # 15 minutes is cancelled, and then the next one below waits for a machine in its place.
     name: Build and button tests
     needs: changes
     if: needs.changes.outputs.needed == 'true'
@@ -52,7 +52,12 @@ jobs:
     runs-on: macos-26
     # Usually an hour, a quarter of it to start the simulator. Some machines are much slower.
     timeout-minutes: 100
-    steps:
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: &build-steps
+      # A job that had a machine is never repeated, whatever became of it.
+      - id: started
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -178,6 +183,33 @@ jobs:
           name: screenshots
           path: screenshots
           retention-days: 7
+  build2:
+    name: Build and button tests (try 2)
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'cancelled' && !needs.build.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
+  build3:
+    name: Build and button tests (try 3)
+    needs: build2
+    if: ${{ !cancelled() && needs.build2.result == 'cancelled' && !needs.build2.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
+  build4:
+    name: Build and button tests (try 4)
+    needs: build3
+    if: ${{ !cancelled() && needs.build3.result == 'cancelled' && !needs.build3.outputs.started }}
+    runs-on: macos-26
+    timeout-minutes: 100
+    outputs:
+      started: ${{ steps.started.outputs.started }}
+    steps: *build-steps
   xcode27:
     # The app is released with Xcode 27, so check that it builds there. Not part of the required
     # check: these machines are often all taken. xcode-27-xlarge is a paid one, so don't use it.
@@ -201,7 +233,7 @@ jobs:
     # The required check. A skipped build passes, a failed or cancelled one doesn't.
     # A run of only some of the steps has another name, so it can never stand in for all of them.
     name: ${{ (inputs.only || inputs.pictures) && 'Part of the checks' || 'App result' }}
-    needs: [changes, build]
+    needs: [changes, build, build2, build3, build4]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -209,12 +241,17 @@ jobs:
       - env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.needed }}
-          BUILD: ${{ needs.build.result }}
+          BUILDS: ${{ needs.build.result }} ${{ needs.build2.result }} ${{ needs.build3.result }} ${{ needs.build4.result }}
         run: |
-          echo "changes: $CHANGES, needed: $NEEDED, build: $BUILD"
+          echo "changes: $CHANGES, needed: $NEEDED, builds: $BUILDS"
           [ "$CHANGES" = success ] || exit 1
           if [ "$NEEDED" = true ]; then
-            [ "$BUILD" = success ]
+            # The last build that wasn't skipped counts. Those before it never got a machine.
+            LAST=
+            for BUILD in $BUILDS; do
+              [ "$BUILD" = skipped ] || LAST=$BUILD
+            done
+            [ "$LAST" = success ]
           else
-            [ "$BUILD" = skipped ]
+            [ "$BUILDS" = "skipped skipped skipped skipped" ]
           fi
