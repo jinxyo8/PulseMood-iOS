@@ -2,7 +2,7 @@
 
 [简体中文](calibration-summary.zh-CN.md)
 
-**Status: implemented. Checked in a simulator, not yet on a real iPhone.**
+**Status: implemented. Checked in a simulator and on a real iPhone.**
 
 A small text or JSON summary that helps choose better defaults without showing anyone's readings. The app previews every line first, and sends nothing by itself.
 
