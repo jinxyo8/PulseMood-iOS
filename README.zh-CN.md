@@ -63,13 +63,13 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 | `Packages/PulseMoodCore` | 全部计算，纯 Swift。不依赖 Apple 框架，因此可在 Linux 上测试。 |
 | `Packages/PulseMoodIngestion` | 读取 HealthKit 数据，生成固定快照，或分小步读取。 |
 | `Packages/PulseMoodStore` | 用 SwiftData 保存设备上的记录。 |
-| `App/PulseMood` | SwiftUI 应用：概览、趋势、采样、覆盖和可行性。 |
+| `App/PulseMood` | SwiftUI 应用：今天、趋势和数据。 |
 
 没有使用任何第三方库。详见[架构](docs/architecture/README.zh-CN.md)。
 
 ## 方法公开
 
-每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)、[趋势页面](docs/algorithms/trends-screen.zh-CN.md)和仍在试用的[夜间恢复](docs/algorithms/overnight-recovery.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
+每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)、[趋势页面](docs/algorithms/trends-screen.zh-CN.md)、仍在试用的[夜间恢复](docs/algorithms/overnight-recovery.zh-CN.md)，以及[“今天”页面](docs/algorithms/today-screen.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
 
 ## 隐私
 

@@ -11,11 +11,7 @@ struct LocalStore: ReportFile {
         #if DEBUG && targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "failSaves") { throw CocoaError(.fileWriteUnknown) }
         #endif
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var folder = folder
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
+        try folder.createWithoutBackup()
         try audit.encoded().write(to: file, options: [.atomic, .completeFileProtection])
     }
 
@@ -29,6 +25,8 @@ struct LocalStore: ReportFile {
         #if DEBUG && targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "failDeletes") { throw CocoaError(.fileWriteUnknown) }
         #endif
+        // The saved result too: it comes from the same data, and "everything" isn't done before both are gone.
+        try TodayStore().delete()
         if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
     }
 
@@ -45,5 +43,32 @@ struct LocalStore: ReportFile {
         } else if isDeleting {
             try FileManager.default.removeItem(at: deletionMark)
         }
+    }
+}
+
+/// The last result of Today, protected like the report.
+struct TodayStore: TodayFile {
+    private var folder: URL { URL.applicationSupportDirectory.appending(path: "Today", directoryHint: .isDirectory) }
+    private var file: URL { folder.appending(path: "result.json") }
+
+    func load() throws -> Data? { FileManager.default.fileExists(atPath: file.path) ? try Data(contentsOf: file) : nil }
+
+    func save(_ data: Data) throws {
+        try folder.createWithoutBackup()
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    func delete() throws {
+        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+    }
+}
+
+private extension URL {
+    func createWithoutBackup() throws {
+        try FileManager.default.createDirectory(at: self, withIntermediateDirectories: true)
+        var folder = self
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
     }
 }

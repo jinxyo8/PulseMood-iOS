@@ -4,6 +4,7 @@ import Foundation
 /// It only counts. It never chooses a limit, and nothing of it is stored or shared.
 public struct RecoveryCalibration: Hashable, Sendable {
     public typealias State = OvernightRecovery.State
+    public typealias Cause = OvernightRecovery.Cause
 
     /// 1.0 is in use. 1.25 was added after the first simulation.
     public static let limits = [0.67, 1.0, 1.25, 1.5]
@@ -43,8 +44,6 @@ public struct RecoveryCalibration: Hashable, Sendable {
         public var single: [Signal: Int] = [:]
     }
 
-    public enum Cause: CaseIterable, Sendable { case noSleep, missingReadings, shortHistory, similarNights, quality, comparison, watchChange }
-
     /// Nights that get another result with another limit.
     public struct Move: Hashable, Sendable {
         public var from: State
@@ -77,11 +76,10 @@ public struct RecoveryCalibration: Hashable, Sendable {
     /// What the limit doesn't change.
     private mutating func countNights(_ nights: [OvernightRecovery], _ assessments: Assessments) {
         for (i, night) in nights.enumerated() {
-            let hasSleep = assessments.baselines[.sleepDuration, night.day]?.observation.value != nil
+            let hasSleep = assessments.hasNight(night.day)
             if hasSleep { recorded += 1 }
             guard night.state != .notEnoughData else {
-                let obstacles = night.findings.filter { OvernightRecovery.required.contains($0.signal) }.flatMap(\.obstacles)
-                for cause in hasSleep ? Set(obstacles.map(Cause.init)) : [.noSleep] { causes[cause, default: 0] += 1 }
+                for cause in hasSleep ? night.causes : [.noSleep] { causes[cause, default: 0] += 1 }
                 continue
             }
             judged += 1
@@ -118,18 +116,5 @@ public struct RecoveryCalibration: Hashable, Sendable {
         func place(_ s: State) -> Int { State.allCases.firstIndex(of: s)! }
         return found.map { Move(from: $0.from, to: $0.to, nights: $1) }
             .sorted { ($1.nights, place($0.from), place($0.to)) < ($0.nights, place($1.from), place($1.to)) }
-    }
-}
-
-private extension RecoveryCalibration.Cause {
-    init(_ reason: AssessmentReason) {
-        self = switch reason {
-        case .missing, .unavailable(.noValue): .missingReadings
-        case .unavailable(.insufficientBaseline), .unavailable(.sparseWindow): .shortHistory
-        case .unavailable(.lowDispersion), .unavailable(.zeroDispersion): .similarNights
-        case .weakness(.deviceChange): .watchChange
-        case .weakness(.incompleteReference), .weakness(.earlyBaseline), .weakness(.limitedReference), .weakness(.iqrFallback), .weakness(.timeZoneChange): .comparison
-        case .unavailable(.incompleteReplay), .weakness: .quality
-        }
     }
 }

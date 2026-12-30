@@ -10,20 +10,18 @@ struct ReportScreen<Content: View>: View {
     @ViewBuilder let content: (AuditReport) -> Content
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let report = model.report {
-                    List {
-                        ReportStatusSection(report: report)
-                        content(report)
-                    }
-                } else {
-                    ContentUnavailableView("No audit yet", systemImage: "heart.text.square",
-                                           description: Text("Read your Health data from the Overview tab first."))
+        Group {
+            if let report = model.report {
+                List {
+                    ReportStatusSection(report: report)
+                    content(report)
                 }
+            } else {
+                ContentUnavailableView("No audit yet", systemImage: "heart.text.square",
+                                       description: Text("Read your Health data in Data > Overview first."))
             }
-            .navigationTitle(title)
         }
+        .navigationTitle(title)
     }
 }
 

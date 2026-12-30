@@ -14,6 +14,9 @@ final class PhoneLink: NSObject {
     private(set) var problem: String?
     /// Newest first.
     private(set) var answers: [Answer] = []
+    /// When the watch face first asked for each number, and when somebody saw it there.
+    private(set) var asked: [Int: Date] = [:]
+    private(set) var seen: [Int: Date] = [:]
 
     func start() {
         guard WCSession.isSupported() else { problem = "WatchConnectivity isn't supported"; return }
@@ -33,15 +36,28 @@ final class PhoneLink: NSObject {
         send(Snapshot(number: number, word: Snapshot.words[number % 3], way: way, sentAt: .now, expiresAt: .now.addingTimeInterval(600)))
     }
 
+    /// A result from before the last one, as if it had been delayed. The Watch must turn it down.
+    func sendOld() {
+        guard let last = lastSent, last.number > 1 else { return }
+        send(Snapshot(number: last.number - 1, word: "more", way: .context, sentAt: .now, expiresAt: .now.addingTimeInterval(600)), isOld: true)
+    }
+
+    /// Tapped at the moment the last result appears on the watch face.
+    func markSeen() {
+        if let number = lastSent?.number, seen[number] == nil { seen[number] = .now }
+    }
+
     func sendDeletion() { send(Snapshot(number: nextNumber(), word: nil, way: .context, sentAt: .now, expiresAt: .now)) }
 
-    private func send(_ snapshot: Snapshot) {
+    private func send(_ snapshot: Snapshot, isOld: Bool = false) {
+        guard WCSession.default.activationState == .activated else { problem = "not connected"; return }
         do {
             let content = ["snapshot": try JSONEncoder().encode(snapshot)]
             if snapshot.way == .face { WCSession.default.transferCurrentComplicationUserInfo(content) } else { try WCSession.default.updateApplicationContext(content) }
-            (lastSent, problem) = (snapshot, nil)
+            if !isOld { lastSent = snapshot }
+            problem = nil
         } catch {
-            problem = "\(error)"
+            problem = "error \((error as NSError).code)"
         }
         refresh()
     }
@@ -68,7 +84,12 @@ extension PhoneLink: WCSessionDelegate {
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) { Task { @MainActor in refresh() } }
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) { Task { @MainActor in refresh() } }
     nonisolated func session(_ session: WCSession, didReceiveUserInfo info: [String: Any] = [:]) {
-        guard let data = info["answer"] as? Data else { return }
-        Task { @MainActor in add(data) }
+        let answer = info["answer"] as? Data, face = info["face"] as? Data
+        Task { @MainActor in
+            if let answer { add(answer) }
+            if let face, let requests = try? JSONDecoder().decode([FaceRequest].self, from: face) {
+                for r in requests { if let number = r.number { asked[number] = min(asked[number] ?? r.at, r.at) } }
+            }
+        }
     }
 }

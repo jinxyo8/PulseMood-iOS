@@ -2,7 +2,7 @@
 
 [简体中文](overnight-recovery.zh-CN.md)
 
-**Status: a provisional rule, tested only on made-up nights, and not shown in the app yet, except to count past nights.** Why it is built this way is in [ADR-0005](../decisions/ADR-0005-overnight-recovery.md).
+**Status: a provisional rule, tested only on made-up nights and shown in the [Today tab](today-screen.md).** Why it is built this way is in [ADR-0005](../decisions/ADR-0005-overnight-recovery.md).
 
 It compares the last night with the user's own recent nights, in words. It says nothing about being healthy, rested, stressed or ready for exercise. If the last month was a poor one, a poor night can count as usual.
 
@@ -95,7 +95,7 @@ All results with 1.0, in percent of the nights that can be judged:
 
 ## Counting past nights
 
-In the app, **Trends > Recovery results** counts what the rule would have said about the user's own nights, with the limits 0.67, 1.0, 1.25 and 1.5. It is for choosing the limit, and only counts: nothing is chosen, saved or shared.
+In the app, **Data > Recovery results** counts what the rule would have said about the user's own nights, with the limits 0.67, 1.0, 1.25 and 1.5. It is for choosing the limit, and only counts: nothing is chosen, saved or shared.
 
 - It covers the last 30, 90 or 365 nights up to yesterday, from the Health data as it is today. The period never changes the result of a night.
 - **Two shares** say how many nights have a result: of all nights by the calendar, and of the nights with a main sleep.

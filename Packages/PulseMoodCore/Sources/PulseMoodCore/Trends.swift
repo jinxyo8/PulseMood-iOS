@@ -10,8 +10,8 @@ public struct Trends: Sendable {
     public let today: LocalDay
     public var baselines: Baselines { assessments.baselines }
 
-    /// From the record, for the days up to today. Stops between steps when the task is cancelled.
-    public static func rebuilt(_ history: RecordHistory, now: Date, zone: TimeZone, days: Int = 365) throws -> Trends {
+    /// From the record, for today and a whole year before it. The screen shows 365 days with today. Stops between steps when the task is cancelled.
+    public static func rebuilt(_ history: RecordHistory, now: Date, zone: TimeZone, days: Int = 366) throws -> Trends {
         let today = LocalDay(now, in: zone)
         let baselines = try Baselines.rebuilt(history, days: today.advanced(by: 1 - days)...today, now: now)
         try Task.checkCancellation()
@@ -56,7 +56,7 @@ public struct Trends: Sendable {
 
     /// The newest day with a value, however old. How old is up to `Recency`.
     public func newest(_ signal: Signal) -> Day? {
-        for number in stride(from: today.number, through: baselines.days.lowerBound.number, by: -1) {
+        for number in stride(from: today.number, through: max(baselines.days.lowerBound.number, today.number - 364), by: -1) {
             if let day = self[signal, LocalDay(number: number)], day.value != nil { return day }
         }
         return nil

@@ -9,17 +9,28 @@ import WidgetKit
 final class WatchLink: NSObject {
     private(set) var snapshot: Snapshot?
     private(set) var arrivedAt: Date?
-    private(set) var faceAskedAt: Date?
+    private(set) var faceRequests: [FaceRequest] = []
+    private(set) var refused = 0
     private var waiting: [WKWatchConnectivityRefreshBackgroundTask] = []
+    private var watchers: [NSKeyValueObservation] = []
+    private var hasFailed = false
 
     func start() {
-        // Without sharing, this one lasts until the app closes.
         snapshot = Shared.snapshot
-        WCSession.default.delegate = self
-        WCSession.default.activate()
+        let session = WCSession.default
+        session.delegate = self
+        // What was delivered has been queued for the main actor before these change, so `finish` always comes after it.
+        watchers = [session.observe(\.activationState) { [weak self] _, _ in Task { @MainActor in self?.finish() } },
+                    session.observe(\.hasContentPending) { [weak self] _, _ in Task { @MainActor in self?.finish() } }]
+        session.activate()
     }
 
-    func refresh() { faceAskedAt = Shared.faceAskedAt }
+    /// When the app is looked at. The iPhone also gets to know when the watch face asked.
+    func refresh() {
+        faceRequests = Shared.faceRequests
+        guard WCSession.default.activationState == .activated, let data = try? JSONEncoder().encode(faceRequests) else { return }
+        WCSession.default.transferUserInfo(["face": data])
+    }
 
     /// watchOS gives the app time in the background until everything has arrived.
     func keep(_ task: WKWatchConnectivityRefreshBackgroundTask) {
@@ -28,28 +39,43 @@ final class WatchLink: NSObject {
     }
 
     private func finish() {
-        guard WCSession.default.activationState == .activated, !WCSession.default.hasContentPending else { return }
+        guard hasFailed || (WCSession.default.activationState == .activated && !WCSession.default.hasContentPending) else { return }
         for task in waiting { task.setTaskCompletedWithSnapshot(false) }
         waiting = []
     }
 
-    private func take(_ data: Data?, at arrived: Date) {
+    private func activated(_ failed: Bool) {
+        hasFailed = failed
+        finish()
+    }
+
+    /// `isAgain`: what had arrived earlier is looked at once more at every start.
+    private func take(_ data: Data?, at arrived: Date, isAgain: Bool = false) {
         defer { finish() }
-        // An older one never replaces a newer one.
-        guard let data, let new = try? JSONDecoder().decode(Snapshot.self, from: data), new.number > (snapshot?.number ?? 0) else { return }
-        (snapshot, arrivedAt) = (new, arrived)
-        Shared.snapshot = new
-        WidgetCenter.shared.reloadAllTimelines()
+        guard let data, let new = try? JSONDecoder().decode(Snapshot.self, from: data), new.number != snapshot?.number else { return }
+        // An older one never replaces a newer one or a deletion.
+        let isOld = new.number < (snapshot?.number ?? 0)
+        if isOld {
+            refused += 1
+        } else {
+            (snapshot, arrivedAt) = (new, arrived)
+            Shared.snapshot = new
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        if isOld, isAgain { return }
         let answer = Answer(number: new.number, way: new.way, isDeletion: new.word == nil, sentAt: new.sentAt, arrivedAt: arrived,
-                            wasOpen: WKApplication.shared().applicationState == .active)
+                            wasOpen: WKApplication.shared().applicationState == .active, wasRefused: isOld)
         if let content = try? JSONEncoder().encode(answer) { WCSession.default.transferUserInfo(["answer": content]) }
     }
 }
 
 extension WatchLink: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
-        let data = session.receivedApplicationContext["snapshot"] as? Data, now = Date.now
-        Task { @MainActor in take(data, at: now) }
+        let data = session.receivedApplicationContext["snapshot"] as? Data, now = Date.now, failed = state != .activated
+        Task { @MainActor in
+            take(data, at: now, isAgain: true)
+            activated(failed)
+        }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let data = context["snapshot"] as? Data, now = Date.now

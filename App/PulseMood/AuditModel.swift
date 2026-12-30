@@ -44,6 +44,7 @@ final class AuditModel {
     private(set) var recordInfo: RecordInfo?
     /// Types whose records are kept but not used, because nothing of them can be read now.
     private(set) var unavailableInRecord: [MetricType] = []
+    private var knownUnavailable: Set<MetricType>?
     private(set) var recordProgress: String?
     private(set) var recordFailed = false
     private let updates = ForegroundTask()
@@ -57,6 +58,10 @@ final class AuditModel {
 
     /// Made from the record. Calculated only while the Trends screen is open, and never saved.
     let trends = TrendsKeeper()
+    /// What Today shows. Saved, so that it is there at once the next time.
+    let today = TodayKeeper(file: TodayStore(), lastNumber: UserDefaults.standard.integer(forKey: "snapshotNumber")) {
+        UserDefaults.standard.set($0, forKey: "snapshotNumber")
+    }
     private var sampleHistory: RecordHistory?
 
     private var snapshot: HealthSnapshot?
@@ -81,6 +86,8 @@ final class AuditModel {
 
     func loadSaved() async {
         guard report == nil, !isWorking else { return }
+        // Not before an unfinished deletion is done.
+        if !store.isDeleting { today.open(now: .now) }
         await showLastReport()
         hasStarted = true
         trends.invalidate()
@@ -266,7 +273,10 @@ final class AuditModel {
 
     /// Before a deletion is stored. An open preview closes, because its share buttons hold a finished copy.
     private func pauseSharing(for deleted: Set<UUID>) {
-        if !isSampleData { trends.hold() }
+        if !isSampleData {
+            trends.hold()
+            today.discard()
+        }
         guard saved?.snapshot.records.contains(where: { deleted.contains($0.id) }) == true else { return }
         isSharingPaused = true
         if !isSampleData { previewingCalibration = false }
@@ -305,7 +315,11 @@ final class AuditModel {
     private func refreshRecordInfo() async {
         do {
             recordInfo = try await records.info()
-            unavailableInRecord = try await records.states().filter { $0.unavailableSince != nil }.map(\.metric)
+            let unavailable = try await records.states().filter { $0.unavailableSince != nil }.map(\.metric)
+            // Not at the start: then it was the same when the result was saved.
+            if let known = knownUnavailable, !isSampleData, !Set(unavailable).symmetricDifference(known).isDisjoint(with: TodayKeeper.inputs) { today.discard() }
+            knownUnavailable = Set(unavailable)
+            unavailableInRecord = unavailable
         } catch {
             recordFailed = true
         }
@@ -353,6 +367,7 @@ final class AuditModel {
         guard let snapshot, !isWorking else { return }
         // A choice made on sample data only changes what is on screen.
         if !isSampleData {
+            today.discard()
             watchChoice = choice
             isChoiceRestored = true
             unsavedChoices.add(choice, at: .now)
@@ -374,6 +389,7 @@ final class AuditModel {
             do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
             self.isDeletionPending = true
             self.trends.hold()
+            self.today.discard()
             self.clearReport()
             self.updates.cancel()
             try await self.finishDeletion()
@@ -385,6 +401,7 @@ final class AuditModel {
         guard store.isDeleting else { return }
         isDeletionPending = true
         trends.hold()
+        today.discard()
         startsRecord = false
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
@@ -423,6 +440,7 @@ final class AuditModel {
         isSampleData = false
         sampleHistory = nil
         trends.invalidate(clearing: true)
+        today.leave()
     }
 
     // MARK: Trends
@@ -431,6 +449,17 @@ final class AuditModel {
     func updateTrends() async {
         guard isSampleData || (hasStarted && !isDeletionPending && updates.mayRun) else { return }
         await trends.update(now: .now, zone: .current, from: loadHistory)
+        refreshToday()
+    }
+
+    /// After a calculation, and at noon and midnight, when another night or none may be the latest.
+    func refreshToday() {
+        guard !isDeletionPending, !trends.isOnHold else { return }
+        if trends.isCurrent, let made = trends.trends, isSampleData || recordInfo != nil {
+            today.update(made, record: isSampleData ? nil : recordInfo, now: .now, zone: .current)
+        } else {
+            today.expire(now: .now)
+        }
     }
 
     /// At midnight, or when the clock was changed, with the screen still open.
@@ -465,6 +494,7 @@ final class AuditModel {
             self.isSampleData = true
             self.sampleHistory = history
             self.trends.invalidate(clearing: true)
+            self.today.leave()
         }
     }
     #endif

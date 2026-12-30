@@ -23,7 +23,7 @@ public struct RecordHistory: Sendable {
     func isUsable(_ r: HealthRecord) -> Bool { Self.used.contains(r.metric) && states[r.metric]?.allows(r.start) ?? true }
 }
 
-public enum Signal: String, CaseIterable, Sendable {
+public enum Signal: String, CaseIterable, Codable, Sendable {
     case overnightHRV, sleepingHeartRate, restingHeartRate, sleepDuration, sleepRegularity
 
     public enum Unit: String, Sendable { case milliseconds = "ms", beatsPerMinute = "bpm", minutes = "min" }

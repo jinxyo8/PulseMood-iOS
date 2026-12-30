@@ -1,0 +1,122 @@
+import Foundation
+
+/// The night that Today is about at a certain moment.
+public enum RecoveryNow: Hashable, Sendable {
+    /// `isLast` is false for yesterday's night, which stays until noon with its date.
+    case night(OvernightRecovery, isLast: Bool)
+    /// Nothing new. Why today has no night, if that is known.
+    case nothingNew(MissingReason?)
+
+    public init(_ trends: Trends, now: Date, zone: TimeZone, parameters: RecoveryParameters = .init()) {
+        let all = trends.assessments, today = LocalDay(now, in: zone), before = today.advanced(by: -1)
+        if all.hasNight(today), let night = OvernightRecovery(all, today, parameters: parameters) {
+            self = .night(night, isLast: true)
+        } else if Recency(.sleepDuration, before, now: now, zone: zone) == .latestNight, all.hasNight(before),
+                  let night = OvernightRecovery(all, before, parameters: parameters) {
+            self = .night(night, isLast: false)
+        } else {
+            self = .nothingNew(all.baselines[.sleepDuration, today]?.observation.missing)
+        }
+    }
+}
+
+/// The result as codes and times, without any measured value. Today opens with it, and the Watch gets nothing else.
+/// It is still health information. Rules: docs/algorithms/today-screen.md.
+public struct RecoverySnapshot: Codable, Hashable, Sendable {
+    public static let schema = 1
+    /// Another version of any rule makes a saved one out of date.
+    public static var rules: String { [DailyParameters().parameterVersion, AssessmentParameters().version, RecoveryParameters().version].joined(separator: " ") }
+
+    public enum Kind: String, Codable, Sendable {
+        case result
+        /// There is no new night.
+        case unavailable
+        /// Everything before it has to go.
+        case cleared
+    }
+
+    public struct Reading: Codable, Hashable, Sendable {
+        public var signal: Signal
+        /// Nil when it couldn't be used.
+        public var direction: OvernightRecovery.Direction?
+    }
+
+    public private(set) var schema = Self.schema
+    /// Which record it comes from, by the second it began. After everything was deleted, nothing older counts.
+    public let record: Int
+    /// Goes up with every snapshot.
+    public let number: Int
+    public let kind: Kind
+    public private(set) var rules = Self.rules
+    /// The day of waking up.
+    public private(set) var night: LocalDay?
+    public private(set) var state: OvernightRecovery.State?
+    public private(set) var certainty: ConfidenceTier?
+    public private(set) var readings: [Reading] = []
+    public private(set) var causes: [OvernightRecovery.Cause] = []
+    /// When the record was last up to date.
+    public private(set) var healthReadAt: Date?
+    public let madeAt: Date
+    /// From this midnight on, the night is shown with its date.
+    public private(set) var datedFrom: Date?
+    /// Noon of the next day. All three moments are fixed here, so that another time zone doesn't move them.
+    public private(set) var validUntil: Date?
+    /// Whatever happens, never used after this.
+    public let expiresAt: Date
+
+    private init(_ kind: Kind, record: Int, number: Int, now: Date) {
+        (self.kind, self.record, self.number, madeAt, expiresAt) = (kind, record, number, now, now.addingTimeInterval(48 * 3600))
+    }
+
+    public init(_ recovery: RecoveryNow, record: Int, number: Int, healthReadAt: Date?, now: Date, zone: TimeZone) {
+        guard case .night(let night, _) = recovery else {
+            self.init(.unavailable, record: record, number: number, now: now)
+            self.healthReadAt = healthReadAt
+            return
+        }
+        self.init(.result, record: record, number: number, now: now)
+        self.healthReadAt = healthReadAt
+        (self.night, state, certainty, causes) = (night.day, night.state, night.certainty, night.causes)
+        readings = night.findings.map { Reading(signal: $0.signal, direction: $0.direction) }
+        let midnight = DayEnd.midnight(after: night.day, in: zone)
+        (datedFrom, validUntil) = (midnight, Recency.nextChange(after: midnight, in: zone))
+    }
+
+    public static func cleared(record: Int, number: Int, now: Date) -> RecoverySnapshot { .init(.cleared, record: record, number: number, now: now) }
+
+    /// Never the same or lower, also when the last number is lost with a restored iPhone.
+    public static func number(after last: Int, now: Date) -> Int { max(last + 1, Int(now.timeIntervalSince1970)) }
+
+    // MARK: Using it
+
+    /// An older one never comes back, and neither does anything from before a deletion.
+    public func replaces(_ old: RecoverySnapshot?) -> Bool { old.map { (record, number) > ($0.record, $0.number) } ?? true }
+
+    public enum Phase: Hashable, Sendable { case lastNight, dated, nothingNew }
+
+    public func phase(at now: Date) -> Phase {
+        // A clock set back must not keep it alive.
+        guard kind == .result, let datedFrom, let validUntil, now < min(validUntil, expiresAt), now > madeAt.addingTimeInterval(-3600) else { return .nothingNew }
+        return now < datedFrom ? .lastNight : .dated
+    }
+
+    /// The moments at which `phase` changes, for a watch face that plans ahead.
+    public func changes(after now: Date) -> [Date] {
+        guard kind == .result, let datedFrom, let validUntil else { return [] }
+        return [datedFrom, min(validUntil, expiresAt)].filter { $0 > now && $0 <= expiresAt }
+    }
+
+    /// Whether Today may open with it. Nothing changes this but the app itself, which throws it away with everything it was made from.
+    public func isUsable(at now: Date) -> Bool { rules == Self.rules && phase(at: now) != .nothingNew }
+
+    public struct Newer: Error {}
+
+    public func encoded() throws -> Data { try JSONEncoder().encode(self) }
+
+    /// Throws `Newer` for one that a later version of the app has sent. It is never guessed at.
+    public static func decode(_ data: Data) throws -> RecoverySnapshot {
+        struct Version: Decodable { var schema: Int }
+        guard try JSONDecoder().decode(Version.self, from: data).schema <= schema else { throw Newer() }
+        return try JSONDecoder().decode(Self.self, from: data)
+    }
+}

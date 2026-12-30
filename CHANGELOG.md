@@ -19,10 +19,13 @@ The history of this repository starts with the version below. Earlier developmen
 - How reliable each value and each comparison is: High, Medium, Low or Unknown, always with the reasons and never as a number.
 - Notes on gradual change: when one signal was higher or lower for a month than in the two months before. The limit was chosen on thousands of made-up histories, and the [results](docs/algorithms/gradual-change.md) include what it misses. Not checked on real data.
 - Trends tab: these values with a chart of 30, 90 or 365 days, and a page for each day with today's data or what was known then ([rules](docs/algorithms/trends-screen.md)). It needs the on-device record.
-- The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The app doesn't show it yet, but **Trends > Recovery results** counts it on your past nights, to choose its limit. The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
+- The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
+- Today tab: last night's result, the signals behind it and how old it is ([rules](docs/algorithms/today-screen.md)). It opens at once with the last result, which is saved on the iPhone without any measured value.
+- **Data > Recovery results** counts the results on your past nights with four limits, to help choose one.
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing
+- There are three tabs now: Today, Trends and Data. Overview, Sampling, Coverage and Feasibility are in Data.
 - A read that brings nothing back keeps the last report and marks it as old.
 - A read that lost some data types says which, and lowers the results that need them.
 - When a baseline has almost no spread, the interquartile range is tried before the result becomes Unknown ([ADR-0002](docs/decisions/ADR-0002-low-spread.md)).
@@ -30,5 +33,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 202 tests of the calculations and rules, 16 of the storage, and 14 button tests on a simulated iPhone.
+- 216 tests of the calculations and rules, 16 of the storage, and 15 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

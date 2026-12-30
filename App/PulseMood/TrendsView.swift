@@ -6,19 +6,17 @@ extension TrendTexts {
     static var app: TrendTexts { TrendTexts(.app, locale: .current) }
 }
 
-private extension Color {
+extension Color {
     /// For explanations: a little stronger than secondary, which is hard to read in small text.
     static let explanation = Color.primary.opacity(0.75)
 }
 
 /// A day of one signal, for navigation.
 struct TrendDay: Hashable { var signal: Signal; var day: LocalDay }
-struct RecoveryPage: Hashable {}
 
 /// Five signals, each with its newest value and how it compares. Rules: docs/algorithms/trends-screen.md.
 struct TrendsView: View {
     @Environment(AuditModel.self) private var model
-    @Environment(\.scenePhase) private var scenePhase
     @State private var path = TrendsView.startPath
     /// Moves on at noon and at midnight, when words like "Last night" stop being true.
     @State private var clock = Date.now
@@ -34,41 +32,20 @@ struct TrendsView: View {
                                 .accessibilityIdentifier(signal.rawValue)
                         }
                     }
-                    Section {
-                        NavigationLink("Recovery results", value: RecoveryPage())
-                    } footer: {
-                        Text("How often each recovery result would have appeared on your past nights. For choosing a setting of the next version.")
-                    }
                 }
             }
             .navigationTitle("Trends")
             .navigationDestination(for: Signal.self) { SignalView(signal: $0) }
             .navigationDestination(for: TrendDay.self) { DayView(signal: $0.signal, day: $0.day) }
-            .navigationDestination(for: RecoveryPage.self) { _ in RecoveryCalibrationView() }
         }
-        .task(id: model.trends.revision) { await model.updateTrends() }
-        .task(id: clock) {
-            // Goes on counting while the app is away, so it is never late by more than a moment.
-            let wait = Recency.nextChange(after: clock, in: .current).timeIntervalSinceNow
-            guard (try? await Task.sleep(for: .seconds(max(wait, 1)))) != nil else { return }
-            tick()
-        }
-        // Also when the user changes the clock or the time zone.
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in tick() }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { clock = .now } }
+        .modifier(KeepsTrends(clock: $clock))
     }
 
-    private func tick() {
-        clock = .now
-        model.dayMayHaveChanged()
-    }
-
-    /// For the screenshot step: `-trend restingHeartRate`, `-trendDay 3` for the page of three days ago, or `-recoveryResults YES`.
+    /// For the screenshot step: `-trend restingHeartRate`, and `-trendDay 3` for the page of three days ago.
     private static var startPath: NavigationPath {
         var path = NavigationPath()
         #if DEBUG
         let settings = UserDefaults.standard
-        if settings.bool(forKey: "recoveryResults") { path.append(RecoveryPage()) }
         if let signal = settings.string(forKey: "trend").flatMap(Signal.init(rawValue:)) {
             path.append(signal)
             if settings.object(forKey: "trendDay") != nil {
@@ -77,6 +54,37 @@ struct TrendsView: View {
         }
         #endif
         return path
+    }
+}
+
+/// Calculates the trends whenever they are out of date, and moves the clock on at noon and midnight. For every screen made from them.
+struct KeepsTrends: ViewModifier {
+    @Environment(AuditModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var clock: Date
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: model.trends.revision) { await model.updateTrends() }
+            .task(id: clock) {
+                // Goes on counting while the app is away, so it is never late by more than a moment.
+                let wait = Recency.nextChange(after: clock, in: .current).timeIntervalSinceNow
+                guard (try? await Task.sleep(for: .seconds(max(wait, 1)))) != nil else { return }
+                tick()
+            }
+            // Also when the user changes the clock or the time zone.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in tick() }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                clock = .now
+                model.refreshToday()
+            }
+    }
+
+    private func tick() {
+        clock = .now
+        model.dayMayHaveChanged()
+        model.refreshToday()
     }
 }
 
@@ -307,7 +315,7 @@ private struct TrendChart: View {
 
 // MARK: One day
 
-private struct DayView: View {
+struct DayView: View {
     @Environment(AuditModel.self) private var model
     let signal: Signal
     let day: LocalDay

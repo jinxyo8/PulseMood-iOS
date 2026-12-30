@@ -25,7 +25,7 @@ Follow "Run it" in the [README](../../README.md). Then:
 
 | ID | Do this | Expected |
 | --- | --- | --- |
-| B1 | Open the app and look at all five tabs | Overview offers **Read Health data**. Trends says "No on-device record". The others say "No audit yet" |
+| B1 | Open the app and look at the three tabs and the pages in Data | Today and Trends say "No on-device record". Data > Overview offers **Read Health data**. Sampling, Coverage and Feasibility say "No audit yet" |
 | B2 | Tap **Use sample data** | Results appear, every tab says the data is made up, and no Health permission is asked for |
 | B3 | Scroll each tab to the end | Nothing is cut off, overlapping or hidden behind the tab bar |
 | B4 | Repeat with 180 and 365 days | Both finish, and the dates get longer |
@@ -78,6 +78,19 @@ Start with a saved report from the version before, if you can.
 | R8 | Turn off one type in the Health permissions and reopen PulseMood | The record says that this type can't be read now. Turn it on again and reopen: the note goes away |
 | R9 | Repeat R5 and R6. While the record updates after the deletion, look at the share buttons in Feasibility | They are off or the report is already without the entry. This may be too quick to see. If so, note "too quick" |
 | R10 | Tap **Delete saved data**, then close the app fully and reopen it, twice | No report, no "On-device record", and no update starts by itself |
+
+## Today
+
+These need the on-device record. Note pass or fail, never the result itself.
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| D1 | In the morning, open **Today** after a night with the watch | "Last night" with a result, or "Not enough data" with the reason |
+| D2 | Tap each of the three signals | The page of that day opens and doesn't contradict the word on Today |
+| D3 | Close the app fully and reopen it | The same result is there at once |
+| D4 | Open it on a day after a night without the watch, before and after noon | Before noon, the night before with its date. After noon, "No new night" |
+| D5 | Tap **Delete saved data**, close the app fully and reopen it | "No on-device record". The result doesn't come back |
+| D6 | Open **Data > Recovery results** and look at 30, 90 and 365 days | Counts for four limits. Nothing can be shared |
 
 ## Trends
 

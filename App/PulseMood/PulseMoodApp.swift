@@ -3,20 +3,21 @@ import SwiftUI
 
 @main
 struct PulseMoodApp: App {
-    enum Screen: String { case overview, trends, sampling, coverage, feasibility }
+    enum Screen: String { case today, trends, data }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
     @State private var screen = PulseMoodApp.startScreen
+    @State private var dataPath = PulseMoodApp.startPage.map { [$0] } ?? []
 
     var body: some Scene {
         WindowGroup {
             TabView(selection: $screen) {
-                Tab("Overview", systemImage: "heart.text.square", value: Screen.overview) { OverviewView() }
+                Tab("Today", systemImage: "sun.horizon", value: Screen.today) {
+                    TodayView { (screen, dataPath) = (.data, [.overview]) }
+                }
                 Tab("Trends", systemImage: "chart.xyaxis.line", value: Screen.trends) { TrendsView() }
-                Tab("Sampling", systemImage: "waveform.path.ecg", value: Screen.sampling) { SamplingView() }
-                Tab("Coverage", systemImage: "clock", value: Screen.coverage) { CoverageView() }
-                Tab("Feasibility", systemImage: "checklist", value: Screen.feasibility) { FeasibilityView() }
+                Tab("Data", systemImage: "heart.text.square", value: Screen.data) { DataView(path: $dataPath) }
             }
             .sheet(item: $model.explaining) { topic in
                 if let report = model.report {
@@ -63,6 +64,14 @@ struct PulseMoodApp: App {
         #if DEBUG
         if let name = UserDefaults.standard.string(forKey: "screen"), let screen = Screen(rawValue: name) { return screen }
         #endif
-        return .overview
+        return startPage == nil ? .today : .data
+    }
+
+    /// The tests can also start with one of the pages in Data.
+    private static var startPage: DataPage? {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "screen") { return DataPage(rawValue: name) }
+        #endif
+        return nil
     }
 }

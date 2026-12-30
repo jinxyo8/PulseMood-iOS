@@ -19,6 +19,47 @@ public struct RecoveryTexts: Sendable {
         }
     }
 
+    public func meaning(_ s: OvernightRecovery.State) -> String {
+        switch s {
+        case .more: t("HRV and sleeping heart rate both point to more recovery than usual.", "HRV 和睡眠心率都显示恢复高于平时。")
+        case .usual: t("No signal is clearly away from your usual.", "没有信号明显偏离平时。")
+        case .less: t("At least two signals point to less recovery than usual, and none to more.", "至少两个信号显示恢复低于平时，没有信号显示高于平时。")
+        case .oneSignal: t("Only one signal is clearly away from your usual.", "只有一个信号明显偏离平时。")
+        case .disagree: t("Some signals point to more recovery than usual, others to less.", "有的信号显示恢复高于平时，有的显示低于平时。")
+        case .notEnoughData: t("HRV or heart rate of this night can't be compared.", "这一晚的 HRV 或心率无法比较。")
+        }
+    }
+
+    /// Nil: the signal can't be used.
+    public func direction(_ d: OvernightRecovery.Direction?, _ s: Signal) -> String {
+        switch d {
+        case .clearlyHigher: s == .sleepDuration ? t("Clearly longer than usual", "明显长于平时") : t("Clearly higher than usual", "明显高于平时")
+        case .clearlyLower: s == .sleepDuration ? t("Clearly shorter than usual", "明显短于平时") : t("Clearly lower than usual", "明显低于平时")
+        case .similar: t("Close to usual", "与平时接近")
+        case nil: t("Can't be used", "无法使用")
+        }
+    }
+
+    /// The night itself isn't named by a date while it is the last one.
+    public func night(_ day: LocalDay, isLast: Bool, locale: Locale) -> String {
+        let date = TrendTexts(language, locale: locale).shortDate(day)
+        return isLast ? t("Last night", "昨晚") : t("Night to \(date)", "截至 \(date) 的一晚")
+    }
+
+    /// About the data, not about how someone really is.
+    public var limitedData: String { t("Based on limited data", "数据依据有限") }
+    public var noNewNight: String { t("No new night", "没有新的夜晚") }
+
+    /// Always below the result.
+    public var comparedWith: String {
+        t("Compared with your own recent nights. This reflects overnight measurements and may differ from how you feel.",
+          "与你近期的夜间数据相比。结果反映身体的夜间变化，可能与你的实际感受不同。")
+    }
+
+    public var nightsVary: String {
+        t("Recovery varies from night to night. A single change may not mean much.", "每晚的恢复情况都会有波动，单晚变化未必有特别意义。")
+    }
+
     // MARK: Counting past nights
 
     public func limit(_ x: Double) -> String { x == 1 ? "1.0" : Format.number(x, 2).replacing(/0$/, with: "") }
@@ -31,7 +72,7 @@ public struct RecoveryTexts: Sendable {
 
     public func nights(_ n: Int) -> String { t(n == 1 ? "1 night" : "\(n) nights", "\(n) 晚") }
 
-    public func cause(_ c: RecoveryCalibration.Cause) -> String {
+    public func cause(_ c: OvernightRecovery.Cause) -> String {
         switch c {
         case .noSleep: t("No main sleep was found", "没有找到主要睡眠")
         case .missingReadings: t("HRV or heart rate is missing", "缺少 HRV 或心率")

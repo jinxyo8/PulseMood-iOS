@@ -63,13 +63,13 @@ The second command prints a report from made-up data. Add `--format zh` for Chin
 | `Packages/PulseMoodCore` | All calculations, in plain Swift. No Apple frameworks, so it's tested on Linux. |
 | `Packages/PulseMoodIngestion` | Reads HealthKit, as a frozen snapshot or in small steps. |
 | `Packages/PulseMoodStore` | Keeps the on-device record with SwiftData. |
-| `App/PulseMood` | The SwiftUI app: Overview, Trends, Sampling, Coverage and Feasibility. |
+| `App/PulseMood` | The SwiftUI app: Today, Trends and Data. |
 
 There are no third-party libraries. More in [architecture](docs/architecture/README.md).
 
 ## Open about its methods
 
-Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md), [baselines and trends](docs/algorithms/baselines-and-trends.md), the [Trends screen](docs/algorithms/trends-screen.md) and [overnight recovery](docs/algorithms/overnight-recovery.md), which is still being tried out. The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
+Every rule and threshold is written down: the [data audit](docs/algorithms/data-audit.md), the [calibration summary](docs/algorithms/calibration-summary.md), [baselines and trends](docs/algorithms/baselines-and-trends.md), the [Trends screen](docs/algorithms/trends-screen.md) , [overnight recovery](docs/algorithms/overnight-recovery.md), which is still being tried out, and the [Today screen](docs/algorithms/today-screen.md). The reasons behind the main choices are in [decisions](docs/decisions/README.md). The same input always gives the same report.
 
 ## Privacy
 

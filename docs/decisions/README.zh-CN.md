@@ -10,4 +10,4 @@
 | [ADR-0002](ADR-0002-low-spread.zh-CN.md) | 读数几乎没有变化时如何处理 | 已接受，已在应用中 |
 | [ADR-0003](ADR-0003-platform-free-core.zh-CN.md) | 核心不使用 Apple 框架，删除优先 | 已接受，已在应用中 |
 | [ADR-0004](ADR-0004-on-device-record.zh-CN.md) | 设备上的记录，须先征得同意 | 已接受，已在应用中 |
-| [ADR-0005](ADR-0005-overnight-recovery.zh-CN.md) | 用文字说明夜间恢复，由三个信号投票 | 已接受，应用尚未显示 |
+| [ADR-0005](ADR-0005-overnight-recovery.zh-CN.md) | 用文字说明夜间恢复，由三个信号投票 | 已接受，已在应用中，阈值是暂定的 |

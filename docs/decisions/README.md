@@ -10,4 +10,4 @@ Short records of choices that shape the app, and why they were made. A changed d
 | [ADR-0002](ADR-0002-low-spread.md) | What to do when readings hardly vary | Accepted, in the app |
 | [ADR-0003](ADR-0003-platform-free-core.md) | A core without Apple frameworks, and deletion first | Accepted, in the app |
 | [ADR-0004](ADR-0004-on-device-record.md) | An on-device record, only after agreeing to it | Accepted, in the app |
-| [ADR-0005](ADR-0005-overnight-recovery.md) | Overnight recovery in words, from three votes | Accepted, not shown in the app yet |
+| [ADR-0005](ADR-0005-overnight-recovery.md) | Overnight recovery in words, from three votes | Accepted, in the app. The limit is provisional |

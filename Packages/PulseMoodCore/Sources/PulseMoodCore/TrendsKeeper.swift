@@ -15,6 +15,8 @@ public final class TrendsKeeper {
     /// While a deletion is being applied. Nothing is calculated or shown until it ends.
     public private(set) var isOnHold = false
     private var finished: Int?
+    /// False from the moment something changed until it has been calculated again.
+    public var isCurrent: Bool { finished == revision }
     private var task: Task<Trends?, any Error>?
     /// Goes up when looking back was stopped and can be tried again. Watch it like `revision`.
     public private(set) var attempt = 0

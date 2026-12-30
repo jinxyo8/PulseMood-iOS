@@ -9,7 +9,7 @@ v0.1, v0.1.1 and v0.2 are done. Everything else is a plan, may change, and has n
 | v0.1 | Data audit: sampling, coverage, feasibility | Done |
 | v0.1.1 | Explanations for every result, keeping the last good report, marking missing types | Done |
 | v0.2 | Personal baselines and trends. The calibration summary comes first | Done. The parameters are provisional |
-| v0.3 | First Apple Watch app: a small character, one line of status and the time of the data. It starts with overnight recovery and its reasons | Started. The [rule](../algorithms/overnight-recovery.md) is built, the app doesn't show it yet |
+| v0.3 | First Apple Watch app: a small character, one line of status and the time of the data. It starts with overnight recovery and its reasons | Started. The [rule](../algorithms/overnight-recovery.md) and the Today tab are built, the watch app is next |
 | v0.4 | Gentle reminders and a one-minute breathing exercise. They are off until the user turns them on, and are first tested silently | Planned |
 | v0.5 | A character with finer movement and a choice of tone. The meaning of each state stays the same | Planned |
 | v0.6 | Mood logging and a weekly look back. Feelings are kept apart from measurements, and no causes are claimed | Planned |

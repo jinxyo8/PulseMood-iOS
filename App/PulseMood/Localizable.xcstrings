@@ -1141,16 +1141,6 @@
         }
       }
     },
-    "Read your Health data from the Overview tab first." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先在“概览”页面读取健康数据。"
-          }
-        }
-      }
-    },
     "Reading %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1791,26 +1781,6 @@
         }
       }
     },
-    "Certain" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "较确定"
-          }
-        }
-      }
-    },
-    "Less certain" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不太确定"
-          }
-        }
-      }
-    },
     "Without a usable sleep duration" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2001,12 +1971,152 @@
         }
       }
     },
-    "How often each recovery result would have appeared on your past nights. For choosing a setting of the next version." : {
+    "Read your Health data in Data > Overview first." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各种恢复结果在你过去的夜晚中会出现多少次，用于选择下一版本的设置。"
+            "value" : "请先在“数据”>“概览”中读取健康数据。"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据"
+          }
+        }
+      }
+    },
+    "Read Health data, keep a record, choose the main watch, or delete what is saved." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取健康数据、保存记录、选择主手表，或删除已保存的内容。"
+          }
+        }
+      }
+    },
+    "How often your data is recorded, and what it can support." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据的记录频率，以及它能支持哪些功能。"
+          }
+        }
+      }
+    },
+    "How often each recovery result would have appeared on your past nights. It helps to choose the limit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各种恢复结果在你过去的夜晚中会出现多少次，有助于选择阈值。"
+          }
+        }
+      }
+    },
+    "Go to Overview" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往“概览”"
+          }
+        }
+      }
+    },
+    "Looking at last night" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查看昨晚"
+          }
+        }
+      }
+    },
+    "Looking for something newer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在查找更新的内容"
+          }
+        }
+      }
+    },
+    "A night counts once your Apple Watch has recorded your sleep and Health on this iPhone has it. Older nights are in Trends." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch 记录了你的睡眠，并且这台 iPhone 上的“健康”已收到后，才算作一晚。更早的夜晚在“趋势”中。"
+          }
+        }
+      }
+    },
+    "Background" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景信息"
+          }
+        }
+      }
+    },
+    "These don't change the result above." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些不会影响上面的结果。"
+          }
+        }
+      }
+    },
+    "Health read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取健康数据"
+          }
+        }
+      }
+    },
+    "Based on good data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据依据充分"
+          }
+        }
+      }
+    },
+    "Based on limited data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据依据有限"
           }
         }
       }

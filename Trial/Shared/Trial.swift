@@ -43,24 +43,37 @@ struct Answer: Codable, Hashable, Sendable, Identifiable {
     var arrivedAt: Date
     /// Whether the Watch app was open.
     var wasOpen: Bool
-    var id: String { "\(number)-\(way.rawValue)" }
+    /// Older than what was there, so it was turned down.
+    var wasRefused: Bool
+    var id: String { "\(number)-\(way.rawValue)-\(arrivedAt.timeIntervalSince1970)" }
     var seconds: Double { arrivedAt.timeIntervalSince(sentAt) }
+}
+
+/// The watch face asked what to show. That isn't yet the moment it is seen.
+struct FaceRequest: Codable, Hashable, Sendable {
+    /// Of the result it was given. Nil: the plain shape.
+    var number: Int?
+    var at: Date
 }
 
 /// Shared by the Watch app and its watch face, if the Apple account allows that.
 enum Shared {
     static let group = "group.io.github.jinxyo8.PulseMoodTrial"
     static var isAllowed: Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil }
-    private static var store: UserDefaults? { isAllowed ? UserDefaults(suiteName: group) : nil }
+    /// Without sharing, each of the two still remembers its own, so that a restart changes nothing.
+    private static var store: UserDefaults { isAllowed ? UserDefaults(suiteName: group) ?? .standard : .standard }
+    private static func read<T: Decodable>(_ key: String) -> T? { store.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+    private static func write<T: Encodable>(_ value: T?, _ key: String) { store.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key) }
 
+    /// Also a deletion, which keeps older results out.
     static var snapshot: Snapshot? {
-        get { store?.data(forKey: "snapshot").flatMap { try? JSONDecoder().decode(Snapshot.self, from: $0) } }
-        set { store?.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "snapshot") }
+        get { read("snapshot") }
+        set { write(newValue, "snapshot") }
     }
-    /// When the watch face last asked what to show.
-    static var faceAskedAt: Date? {
-        get { store?.object(forKey: "faceAskedAt") as? Date }
-        set { store?.set(newValue, forKey: "faceAskedAt") }
+    /// Newest first.
+    static var faceRequests: [FaceRequest] {
+        get { read("faceRequests") ?? [] }
+        set { write(Array(newValue.prefix(30)), "faceRequests") }
     }
 }
 

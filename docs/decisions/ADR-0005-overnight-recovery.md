@@ -2,7 +2,7 @@
 
 [简体中文](ADR-0005-overnight-recovery.zh-CN.md)
 
-- **Status:** accepted, December 2026. The rule is built and tested with made-up nights. The app doesn't show it yet, and the limit is provisional.
+- **Status:** accepted, December 2026. In the Today tab, tested with made-up nights. The limit is provisional.
 - **Full rule and simulation:** [overnight recovery](../algorithms/overnight-recovery.md)
 
 ## Context

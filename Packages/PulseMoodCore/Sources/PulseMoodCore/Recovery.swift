@@ -26,6 +26,19 @@ public struct OvernightRecovery: Hashable, Sendable {
 
     public enum Vote: Hashable, Sendable { case more, less }
 
+    /// Why there isn't enough data, in groups. The exact reasons are in `Finding.obstacles`.
+    public enum Cause: String, CaseIterable, Codable, Sendable {
+        /// There was no main sleep.
+        case noSleep = "no_sleep"
+        case missingReadings = "missing_readings"
+        case shortHistory = "short_history"
+        /// The last nights hardly differ.
+        case similarNights = "similar_nights"
+        case quality
+        case comparison
+        case watchChange = "watch_change"
+    }
+
     public struct Finding: Hashable, Sendable {
         public var signal: Signal
         /// Nil when the signal can't be used. Why is in `obstacles`.
@@ -70,6 +83,13 @@ public struct OvernightRecovery: Hashable, Sendable {
         certainty = state == .notEnoughData ? .unknown : unusable.isEmpty && levels.allSatisfy { $0 == .high } ? .high : .medium
     }
 
+    /// Why there is no result, in the order of `Cause`. Empty if there is one.
+    public var causes: [Cause] {
+        guard state == .notEnoughData else { return [] }
+        let found = Set(findings.filter { Self.required.contains($0.signal) }.flatMap(\.obstacles).map(Cause.init))
+        return Cause.allCases.filter(found.contains)
+    }
+
     /// Longer sleep never counts as a good sign: it may be catching up on lost sleep.
     static func vote(_ signal: Signal, _ direction: Direction) -> Vote? {
         switch (signal, direction) {
@@ -91,6 +111,25 @@ public struct OvernightRecovery: Hashable, Sendable {
         // A missing value is told once, with its own reason.
         return quality + day.confidence.obstacles.filter { !(day.quality.level == .unknown && $0 == .unavailable(.noValue)) && !quality.contains($0) }
     }
+}
+
+private extension OvernightRecovery.Cause {
+    init(_ reason: AssessmentReason) {
+        self = switch reason {
+        case .missing(.noSleep), .missing(.sleepTooShort), .missing(.sleepOutsideWindow): .noSleep
+        case .missing, .unavailable(.noValue): .missingReadings
+        case .unavailable(.insufficientBaseline), .unavailable(.sparseWindow): .shortHistory
+        case .unavailable(.lowDispersion), .unavailable(.zeroDispersion): .similarNights
+        case .weakness(.deviceChange): .watchChange
+        case .weakness(.incompleteReference), .weakness(.earlyBaseline), .weakness(.limitedReference), .weakness(.iqrFallback), .weakness(.timeZoneChange): .comparison
+        case .unavailable(.incompleteReplay), .weakness: .quality
+        }
+    }
+}
+
+extension Assessments {
+    /// Whether a main sleep ended on this day.
+    func hasNight(_ day: LocalDay) -> Bool { baselines[.sleepDuration, day]?.observation.value != nil }
 }
 
 private extension Assessment {

@@ -29,8 +29,11 @@ struct RecoveryCalibrationView: View {
                 results(RecoveryCalibration(trends, last: period))
             }
         }
+        // A limit is never compared with itself.
+        .onChange(of: limit) { old, new in if other == new { other = old } }
         .navigationTitle("Recovery results")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: model.trends.revision) { await model.updateTrends() }
     }
 
     @ViewBuilder private func results(_ c: RecoveryCalibration) -> some View {
@@ -40,8 +43,8 @@ struct RecoveryCalibrationView: View {
             row("With a main sleep", words.share(c.recorded, of: c.total))
             row("With a result, of all nights", words.share(c.judged, of: c.total))
             row("With a result, of nights with sleep", words.share(c.judged, of: c.recorded))
-            row("Certain", words.share(c.judged - c.lessCertain, of: c.judged))
-            row("Less certain", words.share(c.lessCertain, of: c.judged))
+            row("Based on good data", words.share(c.judged - c.lessCertain, of: c.judged))
+            row("Based on limited data", words.share(c.lessCertain, of: c.judged))
             row("Without a usable sleep duration", words.share(c.withoutSleepDuration, of: c.judged))
         } header: {
             Text("Nights")
@@ -61,7 +64,7 @@ struct RecoveryCalibrationView: View {
         }
         if let count = c.counts.first(where: { $0.limit == limit }) {
             Section {
-                limits("Limit", $limit)
+                limits("Limit", $limit, RecoveryCalibration.limits)
                 ForEach(OvernightRecovery.State.allCases, id: \.self) { state in
                     let nights = count.nights[state] ?? 0
                     LabeledContent {
@@ -84,7 +87,7 @@ struct RecoveryCalibrationView: View {
                 }
             }
             Section {
-                limits("Compared with", $other)
+                limits("Compared with", $other, RecoveryCalibration.limits.filter { $0 != limit })
                 let moves = c.moves(from: limit, to: other), all = moves.reduce(0) { $0 + $1.nights }
                 row("Nights with another result", words.share(all, of: c.judged))
                 ForEach(moves, id: \.self) { row(verbatim: words.move($0), words.nights($0.nights)) }
@@ -111,9 +114,9 @@ struct RecoveryCalibrationView: View {
         }
     }
 
-    private func limits(_ title: LocalizedStringKey, _ choice: Binding<Double>) -> some View {
+    private func limits(_ title: LocalizedStringKey, _ choice: Binding<Double>, _ all: [Double]) -> some View {
         Picker(title, selection: choice) {
-            ForEach(RecoveryCalibration.limits, id: \.self) { Text(verbatim: RecoveryTexts.app.limit($0)).tag($0) }
+            ForEach(all, id: \.self) { Text(verbatim: RecoveryTexts.app.limit($0)).tag($0) }
         }
     }
 

@@ -53,6 +53,23 @@ import Testing
         #expect(c.lessCertain == 0 && c.withoutSleepDuration == 0)
     }
 
+    /// The oldest night of the year counts too, here as the 60th with a result.
+    @Test func theWholeYear() {
+        func calibration(oldest isThere: Bool) -> RecoveryCalibration {
+            var nights = (0..<400).map { i in
+                let x = (Double(i * 7 % 30) + 0.5) / 30 * 2.7 - 1.35
+                return MadeUpNight((hrv: exp(4 + x / 10), heartRate: 60 + 2 * x, sleep: 420 + 20 * x))
+            }
+            // Today is day 399, so the year begins with day 34. 59 more nights follow it.
+            for i in 94..<400 { nights[i].values = nil }
+            if !isThere { nights[34].values = nil }
+            return RecoveryCalibration(Trends(.madeUp(nights, days: 33...399), [], today: LocalDay(number: 399)), last: 365)
+        }
+        let with = calibration(oldest: true), without = calibration(oldest: false)
+        #expect(with.total == 365 && with.days.lowerBound.number == 34)
+        #expect(with.judged == 60 && with.evidence == .usable && without.judged == 59 && without.evidence == .exploratory)
+    }
+
     @Test func whyThereIsNoResult() {
         // Two weeks with another watch: it needs 14 nights of its own.
         let watch = calibration(Array(repeating: usual, count: 5)) { all in for i in 60..<65 { all[i].watch = "new" } }
@@ -87,7 +104,7 @@ import Testing
         let trends = try Trends.rebuilt(SyntheticData.history(on: now, zone: utc), now: now, zone: utc)
         let year = RecoveryCalibration(trends, last: 365), month = RecoveryCalibration(trends, last: 30)
         #expect(month.days.upperBound == trends.today.advanced(by: -1) && month.total == 30)
-        #expect(year.days.lowerBound == trends.today.advanced(by: -364), "Only what Trends has calculated")
+        #expect(year.total == 365 && year.days.lowerBound == trends.today.advanced(by: -365) && year.pairs <= 364)
         for (n, count) in month.counts.enumerated() {
             var expected: [OvernightRecovery.State: Int] = [:], p = RecoveryParameters()
             p.limit = count.limit
