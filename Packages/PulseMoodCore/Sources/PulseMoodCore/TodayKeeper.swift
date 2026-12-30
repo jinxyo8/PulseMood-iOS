@@ -25,7 +25,7 @@ public final class TodayKeeper {
     /// Hears of every new result of the user's own, and of every one thrown away. For the Watch.
     @ObservationIgnored public var onChange: ((RecoverySnapshot) -> Void)?
     /// Without one of these there can't be a result, or not the same one.
-    public static let inputs = Set(OvernightRecovery.signals.flatMap(\.inputs))
+    public nonisolated static let inputs = Set(OvernightRecovery.signals.flatMap(\.inputs))
     private let file: any TodayFile
     private let keepPlace: (Place) -> Void
 
