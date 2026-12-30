@@ -4,6 +4,8 @@ import XCTest
 @MainActor
 final class ButtonTests: XCTestCase {
     private var app: XCUIApplication!
+    /// Only the test of the iPhone's own Language setting uses it. If that test fails, the others still run in English.
+    private var usesLanguageSetting = false
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -13,6 +15,7 @@ final class ButtonTests: XCTestCase {
     /// Starts with the page where data is read, unless another screen was asked for.
     private func launchApp() {
         if !app.launchArguments.contains("-screen") { app.launchArguments += ["-screen", "overview"] }
+        if !usesLanguageSetting, !app.launchArguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)"] }
         app.launch()
     }
 
@@ -98,6 +101,7 @@ final class ButtonTests: XCTestCase {
 
     /// The iPhone's Language setting for PulseMood changes every screen and explanation.
     func test4_LanguageFromSettings() {
+        usesLanguageSetting = true
         launchApp()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
         chooseLanguage(["简体中文", "Chinese, Simplified"])
@@ -154,8 +158,16 @@ final class ButtonTests: XCTestCase {
         sleep(3)
     }
 
+    /// All texts at one moment. Asking for them one by one fails when a text such as "Calculating" goes away meanwhile.
+    private func visibleTexts() -> [String] {
+        func texts(in element: any XCUIElementSnapshot) -> [String] {
+            (element.elementType == .staticText ? [element.label] : []) + element.children.flatMap(texts)
+        }
+        do { return texts(in: try app.snapshot()) } catch { XCTFail("The screen can't be read. \(error)"); return [] }
+    }
+
     private func expectNoEnglish(on screen: String) {
-        let labels = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        let labels = visibleTexts()
         // Model names and Apple's own identifiers stay as they are.
         let english = labels.filter { label in
             label.range(of: "\\p{Han}", options: .regularExpression) == nil

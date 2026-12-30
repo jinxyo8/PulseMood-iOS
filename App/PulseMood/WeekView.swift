@@ -4,6 +4,7 @@ import SwiftUI
 /// A finished week in two separate parts. It never links them. Rules: docs/algorithms/mood-notes.md.
 struct WeekView: View {
     @Environment(AuditModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var size
     @State private var chosen: LocalDay?
 
     var body: some View {
@@ -14,9 +15,11 @@ struct WeekView: View {
             if model.isSampleData { Section { SampleNote() } }
             if let week = weeks.first(where: { $0.lowerBound == chosen }) ?? weeks.first {
                 Section {
-                    Picker("Week", selection: Binding(get: { week.lowerBound }, set: { chosen = $0 })) {
+                    let picker = Picker("Week", selection: Binding(get: { week.lowerBound }, set: { chosen = $0 })) {
                         ForEach(weeks, id: \.lowerBound) { Text(verbatim: name($0)).tag($0.lowerBound) }
                     }
+                    // A menu cuts both dates off when the text is very large. A page of its own has room for them.
+                    if size.isAccessibilitySize { picker.pickerStyle(.navigationLink) } else { picker }
                 } footer: {
                     Text("Finished weeks, Monday to Sunday.")
                 }
