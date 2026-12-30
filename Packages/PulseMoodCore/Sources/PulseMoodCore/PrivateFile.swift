@@ -33,7 +33,8 @@ public struct PrivateFile: Hashable, Sendable {
         do { try FileManager.default.removeItem(at: folder) } catch where Self.saysMissing(error) {}
     }
 
-    static func saysMissing(_ error: any Error) -> Bool {
+    /// Only what is certainly not there. Out of reach is something else.
+    public static func saysMissing(_ error: any Error) -> Bool {
         let code = (error as? CocoaError)?.code
         return code == .fileNoSuchFile || code == .fileReadNoSuchFile
     }

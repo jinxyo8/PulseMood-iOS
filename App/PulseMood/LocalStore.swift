@@ -34,14 +34,17 @@ struct LocalStore: ReportFile {
     /// launch finishes the job before opening anything.
     private var deletionMark: URL { URL.applicationSupportDirectory.appending(path: "deleting") }
 
-    var isDeleting: Bool { FileManager.default.fileExists(atPath: deletionMark.path) }
+    /// If it can't be told, the answer is yes: then nothing is opened, instead of showing what should be gone.
+    var isDeleting: Bool {
+        do { _ = try Data(contentsOf: deletionMark); return true } catch { return !PrivateFile.saysMissing(error) }
+    }
 
     func markDeleting(_ on: Bool) throws {
         if on {
             try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
             try Data().write(to: deletionMark)
-        } else if isDeleting {
-            try FileManager.default.removeItem(at: deletionMark)
+        } else {
+            do { try FileManager.default.removeItem(at: deletionMark) } catch where PrivateFile.saysMissing(error) {}
         }
     }
 }

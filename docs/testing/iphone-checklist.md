@@ -113,9 +113,9 @@ These need the on-device record. Note pass or fail, never the result itself.
 | M2 | In **Mood**, write a note with a label and a text. Close the app fully and reopen it | The note is there |
 | M3 | Open the app switcher from the list, an open note and the export | The page is covered each time |
 | M4 | **Export notes**, save the file and open it in Files | It matches the preview, without your texts unless you turned them on |
-| M5 | After a finished week with a missing night, open **Weekly look back** | Two separate parts. Nights with and without a result add up to 7. With fewer than 4 days or nights, a part only says so |
+| M5 | After a finished week with a missing night, open **Weekly look back** | Two separate parts. Nights with a result, without one and not calculated add up to 7. With fewer than 4 days or nights, a part only says so |
 | M6 | Leave **Export notes** open, go to **Data > Overview** and tap **Delete saved data** | The question names the mood notes. Afterwards the Mood tab is empty and the export is closed |
-| M7 | Write a note, lock the iPhone for a minute, unlock it and change the note | The change is saved |
+| M7 | Write a note, lock the iPhone for a minute, unlock it and change the note | The change is saved. This doesn't check the encryption or the backup, which stay open |
 
 ## Trends
 
