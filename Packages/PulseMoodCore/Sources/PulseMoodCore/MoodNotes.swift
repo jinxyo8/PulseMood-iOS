@@ -17,11 +17,14 @@ public struct MoodLabel: Codable, Hashable, Sendable {
 
     public init(_ known: Known) { (self.known, own) = (known, nil) }
 
-    /// Nil when nothing is left of it. Short, because it has to fit on a button.
+    /// It has to fit on one line.
+    public static let longest = 30
+
+    /// Nil when nothing is left of it, or when it is too long. It is never cut.
     public init?(own text: String) {
         let text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !text.isEmpty else { return nil }
-        (known, own) = (nil, String(text.prefix(30)))
+        guard (1...Self.longest).contains(text.count) else { return nil }
+        (known, own) = (nil, text)
     }
 
     public static let offered = Known.allCases.map(MoodLabel.init)
@@ -63,7 +66,11 @@ public struct MoodNote: Codable, Hashable, Identifiable, Sendable {
         self.labels = labels.filter { seen.insert($0).inserted }
     }
 
-    public mutating func set(text: String) { self.text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.longestText)) }
+    /// Never cut. The keeper refuses a note whose text is too long.
+    public mutating func set(text: String) { self.text = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Below zero when a text is too long to be saved.
+    public static func charactersLeft(_ text: String) -> Int { longestText - text.trimmingCharacters(in: .whitespacesAndNewlines).count }
 
     /// By the clock of the place where the note was made.
     public mutating func set(time: Date, now: Date) {
@@ -129,13 +136,18 @@ public final class MoodKeeper {
         case notOpen
         /// Changed on one page after it was deleted on another. It doesn't come back.
         case deletedMeanwhile
+        case tooLong
     }
 
     public private(set) var state = State.closed
     public private(set) var book = MoodBook()
+    /// Goes up when everything is deleted. Pages that still hold something of a note have to start again then.
+    public private(set) var generation = 0
+    /// Made-up notes, for sample data. Real notes are never shown beside made-up nights.
+    public let isMadeUp: Bool
     private let file: any MoodFile
 
-    public init(_ file: any MoodFile) { self.file = file }
+    public init(_ file: any MoodFile, isMadeUp: Bool = false) { (self.file, self.isMadeUp) = (file, isMadeUp) }
 
     /// Whether anything is kept, also when it can't be read.
     public var hasSomething: Bool { state == .unreadable || state == .newer || book != MoodBook() }
@@ -149,13 +161,16 @@ public final class MoodKeeper {
     }
 
     /// Before everything is deleted. Nothing can be written until it is opened again.
-    public func close() { (state, book) = (.closed, MoodBook()) }
+    public func close() { (state, book, generation) = (.closed, MoodBook(), generation + 1) }
 
-    public func add(_ note: MoodNote) throws { try change { $0.put(note) } }
+    public func add(_ note: MoodNote) throws {
+        guard MoodNote.charactersLeft(note.text) >= 0 else { throw Problem.tooLong }
+        try change { $0.put(note) }
+    }
 
     public func change(_ note: MoodNote) throws {
         guard book.notes.contains(where: { $0.id == note.id }) else { throw state == .open ? Problem.deletedMeanwhile : .notOpen }
-        try change { $0.put(note) }
+        try add(note)
     }
 
     public func remove(_ id: UUID) throws { try change { $0.remove(id) } }

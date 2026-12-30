@@ -8,9 +8,18 @@ extension MoodTexts {
 /// Notes about how the user feels, apart from everything that is measured. Rules: docs/algorithms/mood-notes.md.
 struct MoodView: View {
     @Environment(AuditModel.self) private var model
+
+    var body: some View {
+        // Deleting everything starts all pages again: open ones, what is typed there and the switch of the export.
+        MoodPages().id(model.moods.generation)
+    }
+}
+
+private struct MoodPages: View {
+    @Environment(AuditModel.self) private var model
     @State private var editing: MoodDraft?
     @State private var failure: MoodFailure?
-    @State private var path = MoodView.startPath
+    @State private var path = MoodPages.startPath
 
     private enum Page: Hashable { case week, labels, export }
 
@@ -238,7 +247,14 @@ private struct MoodEditor: View {
                 Section {
                     TextField("Text, if you like", text: $draft.text, axis: .vertical).lineLimit(3...8)
                 } footer: {
-                    Text("Up to \(MoodNote.longestText) characters.")
+                    let left = MoodNote.charactersLeft(draft.text)
+                    if left < 0 {
+                        Label("\(-left) characters too many. Shorten the text to save it.", systemImage: "exclamationmark.triangle")
+                    } else if left <= 100 {
+                        Text("\(left) characters left.")
+                    } else {
+                        Text("Up to \(MoodNote.longestText) characters.")
+                    }
                 }
                 if let old = draft.old {
                     Section {
@@ -252,7 +268,7 @@ private struct MoodEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(MoodNote.charactersLeft(draft.text) < 0) }
             }
             .failureAlert($failure)
             .alert("This note was deleted", isPresented: $wasDeleted) { Button("OK") { dismiss() } }
@@ -308,7 +324,12 @@ private struct LabelsView: View {
                     Button("Add", action: add).disabled(MoodLabel(own: new) == nil)
                 }
             } footer: {
-                Text("Swipe to take one away. Older notes keep it.")
+                VStack(alignment: .leading, spacing: 6) {
+                    if new.count > MoodLabel.longest, MoodLabel(own: new) == nil {
+                        Label("A label can have up to \(MoodLabel.longest) characters.", systemImage: "exclamationmark.triangle")
+                    }
+                    Text("Swipe to take one away. Older notes keep it.")
+                }
             }
             if !missing.isEmpty {
                 Section { Button("Bring back PulseMood's labels") { set(labels + missing) } }

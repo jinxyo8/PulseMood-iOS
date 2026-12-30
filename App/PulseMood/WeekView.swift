@@ -7,7 +7,9 @@ struct WeekView: View {
     @State private var chosen: LocalDay?
 
     var body: some View {
-        let trends = model.trends.trends, today = LocalDay(.now, in: .current), weeks = WeekReview.weeks(model.moods.book, trends, today: today)
+        // The user's own notes are never shown beside made-up nights, and made-up notes never beside the user's own.
+        let fits = model.isSampleData == model.moods.isMadeUp, book = fits ? model.moods.book : MoodBook()
+        let trends = model.trends.trends, today = LocalDay(.now, in: .current), weeks = WeekReview.weeks(book, trends, today: today)
         List {
             if model.isSampleData { Section { SampleNote() } }
             if let week = weeks.first(where: { $0.lowerBound == chosen }) ?? weeks.first {
@@ -18,8 +20,12 @@ struct WeekView: View {
                 } footer: {
                     Text("Finished weeks, Monday to Sunday.")
                 }
-                let review = WeekReview(week, model.moods.book, trends)
-                noted(review.noted)
+                let review = WeekReview(week, book, trends)
+                if fits {
+                    noted(review.noted)
+                } else {
+                    Section("What you noted") { Text("Your own notes aren't shown beside sample data.") }
+                }
                 measured(review.measured)
                 Section { Label { Text(verbatim: MoodTexts.app.noLink) } icon: { Image(systemName: "info.circle") }.font(.footnote) }
             } else {
@@ -59,6 +65,8 @@ struct WeekView: View {
         Section {
             if let m {
                 row("Nights with a result", words.nights(m.nights))
+                row("Nights without a result", words.nights(m.without))
+                if m.notCalculated > 0 { row("Not calculated", words.nights(m.notCalculated)) }
                 if m.isEnough {
                     ForEach(OvernightRecovery.State.allCases.filter { m.states[$0] != nil }, id: \.self) { row(verbatim: words.title($0), words.nights(m.states[$0] ?? 0)) }
                 } else {
@@ -69,17 +77,24 @@ struct WeekView: View {
                 }
             } else if model.trends.isCalculating {
                 HStack(spacing: 12) { ProgressView(); Text("Calculating trends") }
+            } else if model.trends.problem == .failed {
+                Text("The nights couldn't be calculated.")
+                Button("Try again") { model.trends.invalidate() }
             } else {
                 Text("Nothing was measured for this week, or there is no on-device record.")
             }
         } header: {
             Text("What your watch measured")
         } footer: {
-            Text("A night belongs to the day you woke up.")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("A night belongs to the day you woke up.")
+                if m?.causes.isEmpty == false { Text("A night can have more than one reason.") }
+            }
         }
         if let m, m.isEnough {
             ForEach(OvernightRecovery.signals, id: \.self) { signal in
                 Section {
+                    row("Could be compared", String(localized: "\(m.available(signal)) of \(m.nights) nights with a result"))
                     ForEach(OvernightRecovery.Direction.allCases.filter { m.directions[signal]?[$0] != nil }, id: \.self) { direction in
                         row(verbatim: words.short(direction, signal), words.nights(m.directions[signal]?[direction] ?? 0))
                     }

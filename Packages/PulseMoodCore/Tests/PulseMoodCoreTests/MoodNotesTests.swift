@@ -36,9 +36,17 @@ import Testing
 
     @Test func textAndLabels() throws {
         let own = try #require(MoodLabel(own: "  long   run \n"))
-        #expect(own.own == "long run" && MoodLabel(own: " \n ") == nil && MoodLabel(own: String(repeating: "x", count: 99))?.own?.count == 30)
+        #expect(own.own == "long run" && MoodLabel(own: " \n ") == nil && MoodLabel(own: String(repeating: "x", count: 30)) != nil && MoodLabel(own: String(repeating: "x", count: 31)) == nil)
         let n = note(text: "\n " + String(repeating: "长", count: 600), labels: [.init(.work), own, .init(.work)])
-        #expect(n.text.count == MoodNote.longestText && n.labels == [.init(.work), own])
+        #expect(n.text.count == 600 && n.labels == [.init(.work), own], "Never cut")
+        let k = keeper()
+        #expect(MoodNote.charactersLeft(n.text) == -100 && MoodNote.charactersLeft(" " + String(repeating: "长", count: 500) + "\n") == 0)
+        #expect(throws: MoodKeeper.Problem.tooLong) { try k.add(n) }
+        var short = note(text: String(repeating: "👩‍👩‍👧", count: 500))
+        try k.add(short)
+        short.set(text: n.text)
+        #expect(throws: MoodKeeper.Problem.tooLong) { try k.change(short) }
+        #expect(k.book.notes[0].text.count == 500)
         #expect(MoodLabel.offered.count == 7)
     }
 
@@ -65,7 +73,9 @@ import Testing
         try k.add(n)
         try k.remove(n.id)
         #expect(throws: MoodKeeper.Problem.deletedMeanwhile) { try k.change(n) }
+        let before = k.generation
         k.close()
+        #expect(k.generation == before + 1)
         #expect(throws: MoodKeeper.Problem.notOpen) { try k.add(n) }
         #expect(throws: MoodKeeper.Problem.notOpen) { try k.change(n) }
         #expect(k.book.notes.isEmpty)
@@ -102,6 +112,63 @@ import Testing
         #expect(file.data == nil && newer.state == .open && !newer.hasSomething)
         file.data = Data("broken".utf8)
         #expect(keeper(file).state == .unreadable)
+    }
+
+    // MARK: The real file
+
+    /// The adapter that the app uses, on a real folder.
+    private struct Disk: MoodFile {
+        let file: PrivateFile
+        func load() throws -> Data? { try file.load() }
+        func save(_ data: Data) throws { try file.save(data) }
+        func delete() throws { try file.remove() }
+    }
+
+    /// Something is there but can't be read as a file, which stands in for a locked iPhone.
+    @Test func outOfReachIsNotEmpty() throws {
+        let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? files.removeItem(at: folder) }
+        let file = PrivateFile(folder: folder.appendingPathComponent("Mood"), name: "notes.json"), n = note()
+        #expect(try file.load() == nil)
+        try file.remove()
+        let k = MoodKeeper(Disk(file: file))
+        k.open()
+        try k.add(n)
+
+        let hidden = folder.appendingPathComponent("hidden")
+        try files.moveItem(at: file.url, to: hidden)
+        try files.createDirectory(at: file.url, withIntermediateDirectories: false)
+        let locked = MoodKeeper(Disk(file: file))
+        locked.open()
+        #expect(locked.state == .unreadable && locked.hasSomething)
+        #expect(throws: MoodKeeper.Problem.notOpen) { try locked.add(note(.wired)) }
+        try files.removeItem(at: file.url)
+        try files.moveItem(at: hidden, to: file.url)
+        locked.open()
+        #expect(locked.state == .open && locked.book.notes == [n], "Back once it can be read")
+
+        try locked.deleteAll()
+        #expect(try file.load() == nil && !files.fileExists(atPath: file.folder.path))
+        // The place where the folder should be can't be looked into. That is not "gone".
+        let blocked = PrivateFile(folder: hidden.appendingPathComponent("Mood"), name: "notes.json")
+        try Data("a file, not a folder".utf8).write(to: hidden)
+        #expect(throws: (any Error).self) { try blocked.save(Data()) }
+        #expect(PrivateFile.saysMissing(CocoaError(.fileReadNoSuchFile)) && !PrivateFile.saysMissing(CocoaError(.fileReadNoPermission)) && !PrivateFile.saysMissing(CocoaError(.fileWriteNoPermission)))
+    }
+
+    /// Deleting failed, the app was ended, and the next start tries again.
+    @Test func deletingIsTriedAgain() throws {
+        let file = File(), k = keeper(file)
+        try k.add(note())
+        file.fails = true
+        k.close()
+        #expect(throws: CocoaError.self) { try file.delete() }
+        // Until it worked, nothing opens the notes, so nothing shows or writes them.
+        #expect(k.state == .closed && k.book.notes.isEmpty)
+        file.fails = false
+        try file.delete()
+        let next = keeper(file)
+        #expect(next.state == .open && !next.hasSomething)
     }
 
     @Test func ownLabels() throws {

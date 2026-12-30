@@ -98,6 +98,6 @@ struct PhoneView: View {
           "problem: \(link.problem ?? "none")", "background: \(sleep.state)"]
             + link.answers.map { "no. \($0.number) \($0.way.rawValue)\($0.isDeletion ? " deletion" : ""): \(String(format: "%.1f", $0.seconds)) s, watch app \($0.wasOpen ? "open" : "closed")\($0.wasRefused ? ", turned down" : ""), face asked \(link.asked[$0.number]?.clock ?? "-"), seen \(link.seen[$0.number]?.clock ?? "-"), sent \($0.sentAt.clock)" }
             // Without the time, which would say when someone woke up.
-            + sleep.log.map { "woken" + ($0.range(of: ": app").map { r in String($0[r.lowerBound...]) } ?? "") }).joined(separator: "\n")
+            + sleep.log.map { line in "woken" + (line.range(of: ": app").map { String(line[$0.lowerBound...]) } ?? "") }).joined(separator: "\n")
     }
 }

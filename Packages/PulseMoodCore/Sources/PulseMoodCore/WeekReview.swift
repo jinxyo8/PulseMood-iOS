@@ -29,12 +29,19 @@ public struct WeekReview: Hashable, Sendable {
     public struct Measured: Hashable, Sendable {
         /// Nights with a result, by the day of waking up.
         public var nights = 0
+        /// Nights that were looked at and have none.
+        public var without = 0
+        /// Days of the week outside the calculated history. Nothing is known about them.
+        public var notCalculated = 0
         public var states: [OvernightRecovery.State: Int] = [:]
         /// Of the nights with a result, how each signal compared with the 30 nights before it.
         public var directions: [Signal: [OvernightRecovery.Direction: Int]] = [:]
         /// Why other nights have none. One night can have several causes.
         public var causes: [OvernightRecovery.Cause: Int] = [:]
         public var isEnough: Bool { nights >= WeekReview.needed }
+
+        /// Of the nights with a result, those on which this signal could be compared.
+        public func available(_ signal: Signal) -> Int { directions[signal]?.values.reduce(0, +) ?? 0 }
     }
 
     /// The Monday on or before this day.
@@ -71,8 +78,9 @@ public struct WeekReview: Hashable, Sendable {
         guard let all = trends?.assessments, all.baselines.days.overlaps(week) else { measured = nil; return }
         var measured = Measured()
         for number in week.lowerBound.number...week.upperBound.number {
-            guard let night = OvernightRecovery(all, LocalDay(number: number)) else { continue }
+            guard let night = OvernightRecovery(all, LocalDay(number: number)) else { measured.notCalculated += 1; continue }
             guard night.state != .notEnoughData else {
+                measured.without += 1
                 for cause in all.hasNight(night.day) ? night.causes : [.noSleep] { measured.causes[cause, default: 0] += 1 }
                 continue
             }

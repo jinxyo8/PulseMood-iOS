@@ -67,8 +67,9 @@ import Testing
         let late = part(30...33, text)
         #expect(late.suggestions.isEmpty && late.candidates == 2 && late.inPause == 2 && late.longestWithout == 4 && late.eligible == 4)
         // Pauses and the limit, over a year.
-        var random = SystemRandomNumberGenerator()
-        let year = String((0..<365).map { _ in "llllllu-".randomElement(using: &random)! }), all = part(0...364, year)
+        // The same nights in every run, with a long bad stretch that reaches the limit.
+        let kinds = Array("llllllu-")
+        let year = String((0..<365).map { i in (200..<280).contains(i) ? "l" : kinds[(i * i * 31 + i * 17) % 101 % 8] }), all = part(0...364, year)
         #expect(all.overLimit > 0 && all.inPause > 0)
         for days in [335...364, 275...364, 1...364, 0...300, 100...101] {
             let some = part(days, year)

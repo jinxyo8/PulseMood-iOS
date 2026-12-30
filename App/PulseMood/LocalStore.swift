@@ -4,21 +4,19 @@ import PulseMoodStore
 
 /// The saved audit on disk: encrypted while the phone is locked, never backed up.
 struct LocalStore: ReportFile {
-    private var folder: URL { URL.applicationSupportDirectory.appending(path: "Audit", directoryHint: .isDirectory) }
-    private var file: URL { folder.appending(path: "current.snapshot.json") }
+    private let file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Audit", directoryHint: .isDirectory), name: "current.snapshot.json")
 
     func save(_ audit: SavedAudit) throws {
         #if DEBUG && targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "failSaves") { throw CocoaError(.fileWriteUnknown) }
         #endif
-        try folder.createWithoutBackup()
-        try audit.encoded().write(to: file, options: [.atomic, .completeFileProtection])
+        try file.save(audit.encoded())
     }
 
     func load() throws -> SavedAudit? {
-        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        let written = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
-        return try SavedAudit.decode(Data(contentsOf: file), fileDate: written ?? .now)
+        guard let data = try file.load() else { return nil }
+        let written = try FileManager.default.attributesOfItem(atPath: file.url.path)[.modificationDate] as? Date
+        return try SavedAudit.decode(data, fileDate: written ?? .now)
     }
 
     func deleteAll() throws {
@@ -28,8 +26,8 @@ struct LocalStore: ReportFile {
         // The saved result too: it comes from the same data, and "everything" isn't done before both are gone.
         try TodayStore().delete()
         // The user's own notes only with everything else. This also runs when the report alone has become empty.
-        if isDeleting { try MoodStore.remove() }
-        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        if isDeleting { try MoodStore.file.remove() }
+        try file.remove()
     }
 
     /// An empty file that says the user asked to delete everything. If the app stops halfway, the next
@@ -50,40 +48,20 @@ struct LocalStore: ReportFile {
 
 /// The last result of Today, protected like the report.
 struct TodayStore: TodayFile {
-    private var folder: URL { URL.applicationSupportDirectory.appending(path: "Today", directoryHint: .isDirectory) }
-    private var file: URL { folder.appending(path: "result.json") }
+    private let file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Today", directoryHint: .isDirectory), name: "result.json")
 
-    func load() throws -> Data? { FileManager.default.fileExists(atPath: file.path) ? try Data(contentsOf: file) : nil }
-
-    func save(_ data: Data) throws {
-        try folder.createWithoutBackup()
-        try data.write(to: file, options: [.atomic, .completeFileProtection])
-    }
-
-    func delete() throws {
-        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-    }
+    func load() throws -> Data? { try file.load() }
+    func save(_ data: Data) throws { try file.save(data) }
+    func delete() throws { try file.remove() }
 }
 
 /// The mood notes, in a folder of their own and protected like the report.
 struct MoodStore: MoodFile {
-    private var folder: URL { URL.applicationSupportDirectory.appending(path: "Mood", directoryHint: .isDirectory) }
-    private var file: URL { folder.appending(path: "notes.json") }
+    nonisolated static let file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Mood", directoryHint: .isDirectory), name: "notes.json")
 
-    func load() throws -> Data? { FileManager.default.fileExists(atPath: file.path) ? try Data(contentsOf: file) : nil }
-
-    func save(_ data: Data) throws {
-        try folder.createWithoutBackup()
-        try data.write(to: file, options: [.atomic, .completeFileProtection])
-    }
-
-    func delete() throws { try Self.remove() }
-
-    /// Also part of "Delete saved data", which doesn't run on the main thread.
-    nonisolated static func remove() throws {
-        let folder = URL.applicationSupportDirectory.appending(path: "Mood", directoryHint: .isDirectory)
-        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-    }
+    func load() throws -> Data? { try Self.file.load() }
+    func save(_ data: Data) throws { try Self.file.save(data) }
+    func delete() throws { try Self.file.remove() }
 }
 
 #if DEBUG && targetEnvironment(simulator)
@@ -104,16 +82,6 @@ final class SampleNotes: MoodFile {
     func delete() throws { data = nil }
 }
 #endif
-
-private extension URL {
-    func createWithoutBackup() throws {
-        try FileManager.default.createDirectory(at: self, withIntermediateDirectories: true)
-        var folder = self
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-    }
-}
 
 /// Small settings that say nothing about health.
 extension UserDefaults {

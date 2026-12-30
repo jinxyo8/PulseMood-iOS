@@ -60,11 +60,15 @@ import Testing
         let monday = LocalDay(number: 60)
         #expect(WeekReview.monday(monday) == monday)
         let first = WeekReview(monday...monday.advanced(by: 6), MoodBook(), Self.trends), m = try #require(first.measured)
-        #expect(m.nights == 5 && m.isEnough && !first.noted.isEnough && m.causes == [.noSleep: 2])
+        #expect(m.nights == 5 && m.isEnough && !first.noted.isEnough && m.causes == [.noSleep: 2] && m.without == 2 && m.notCalculated == 0)
         #expect(m.states.values.reduce(0, +) == 5 && m.states[.notEnoughData] == nil)
         for signal in OvernightRecovery.signals { #expect(m.directions[signal]?.values.reduce(0, +) == 5) }
         let second = try #require(WeekReview(monday.advanced(by: 7)...monday.advanced(by: 13), MoodBook(), Self.trends).measured)
-        #expect(second.nights == 3 && !second.isEnough)
+        #expect(second.nights == 3 && second.without == 4 && !second.isEnough)
+        for signal in OvernightRecovery.signals { #expect(m.available(signal) == 5) }
+        // Day 40 is where the calculated history begins, in the middle of a week.
+        let edge = try #require(WeekReview(LocalDay(number: 39)...LocalDay(number: 45), MoodBook(), Self.trends).measured)
+        #expect(edge.notCalculated == 1 && edge.nights + edge.without == 6)
         #expect(WeekReview(LocalDay(number: 4)...LocalDay(number: 10), MoodBook(), Self.trends).measured == nil)
     }
 

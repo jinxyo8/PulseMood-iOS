@@ -49,6 +49,11 @@ import Testing
             other[keyPath: change].toggle()
             #expect(!c.moves(other))
         }
+        // Everything that isn't new stands still, however good the conditions are.
+        let s = try snapshot(.more)
+        let old = [Companion(s, isEarlier: true, now: morning), Companion(s, now: morning.addingTimeInterval(86_400)), Companion(s, now: morning.addingTimeInterval(3 * 86_400)),
+                   Companion(.cleared(record: 1, number: 2, now: morning), now: morning), Companion(nil, now: morning)]
+        for c in old { #expect(!c.moves(all)) }
     }
 
     /// One line, the same whatever the result, and none beside an older one.

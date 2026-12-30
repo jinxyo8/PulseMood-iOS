@@ -81,7 +81,7 @@ final class AuditModel {
     /// What the user writes down. It has its own file and touches nothing that is measured.
     let moods: MoodKeeper = {
         #if DEBUG && targetEnvironment(simulator)
-        if UserDefaults.standard.bool(forKey: "sampleNotes") { return MoodKeeper(SampleNotes()) }
+        if UserDefaults.standard.bool(forKey: "sampleNotes") { return MoodKeeper(SampleNotes(), isMadeUp: true) }
         #endif
         return MoodKeeper(MoodStore())
     }()

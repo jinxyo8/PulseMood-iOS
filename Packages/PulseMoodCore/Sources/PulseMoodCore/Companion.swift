@@ -48,7 +48,8 @@ public struct Companion: Hashable, Sendable {
         }
     }
 
-    public func moves(_ c: Conditions) -> Bool { c.isVisible && c.isActive && !c.isLowPower && !c.reducesMotion && !c.isOnWatchFace }
+    /// Only for a new result: an older one stands still beside its date, and so does waiting.
+    public func moves(_ c: Conditions) -> Bool { isFresh && c.isVisible && c.isActive && !c.isLowPower && !c.reducesMotion && !c.isOnWatchFace }
 }
 
 /// How the one line below the result is said. It changes nothing else: not the result, its reasons or its time.

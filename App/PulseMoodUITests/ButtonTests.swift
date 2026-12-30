@@ -610,19 +610,30 @@ final class ButtonTests: XCTestCase {
         app.swipeDown()
         tapRow("Export notes")
         XCTAssert(app.navigationBars["Export notes"].waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssert(scrollTo("Preview: 1 notes"), app.debugDescription)
+        XCTAssert(scrollTo("Preview: 1 note"), app.debugDescription)
         XCTAssertFalse(text(containing: "Own words 7").exists)
         app.swipeDown()
         app.switches["Include what you wrote yourself"].switches.firstMatch.tap()
         XCTAssert(scrollTo("Own words 7"), app.debugDescription)
 
-        // There are only notes, and "Delete saved data" reaches them.
-        app.terminate()
-        app.launchArguments = ["-screen", "overview"]
-        launchApp()
+        // Another tab and back is a new export.
+        show("Today")
+        show("Mood")
+        XCTAssert(app.navigationBars["Export notes"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(scrollTo("Preview: 1 note"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+        app.swipeDown()
+        app.switches["Include what you wrote yourself"].switches.firstMatch.tap()
+
+        // There are only notes, and "Delete saved data" reaches them while the export is still open in its tab.
+        show("Overview")
         openDeleteDialog()
         app.alerts.buttons["Delete saved data"].tap()
         XCTAssert(dialogText.waitForNonExistence(timeout: 5))
+        show("Mood")
+        XCTAssert(calm.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.navigationBars["Export notes"].exists)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
         app.terminate()
         app.launchArguments = ["-screen", "mood"]
         launchApp()
@@ -637,7 +648,7 @@ final class ButtonTests: XCTestCase {
         launchApp()
         tapRow("Weekly look back")
         XCTAssert(app.navigationBars["Weekly look back"].waitForExistence(timeout: 5), app.debugDescription)
-        for part in ["What you noted", "Days with a note", "What your watch measured", "Nights with a result", "shown next to each other"] {
+        for part in ["What you noted", "Days with a note", "What your watch measured", "Nights without a result", "shown next to each other"] {
             XCTAssert(scrollTo(part), part + app.debugDescription)
         }
         app.terminate()

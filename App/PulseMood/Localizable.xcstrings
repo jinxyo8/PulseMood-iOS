@@ -3160,6 +3160,106 @@
           }
         }
       }
+    },
+    "%lld characters too many. Shorten the text to save it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出 %lld 个字。请缩短后再保存。"
+          }
+        }
+      }
+    },
+    "%lld characters left." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还可输入 %lld 个字。"
+          }
+        }
+      }
+    },
+    "A label can have up to %lld characters." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标签最多 %lld 个字。"
+          }
+        }
+      }
+    },
+    "Preview: 1 note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览：1 条记录"
+          }
+        }
+      }
+    },
+    "Your own notes aren't shown beside sample data." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例数据旁不显示你自己的记录。"
+          }
+        }
+      }
+    },
+    "Nights without a result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有结果的夜晚"
+          }
+        }
+      }
+    },
+    "Not calculated" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未计算"
+          }
+        }
+      }
+    },
+    "The nights couldn't be calculated." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法计算这些夜晚。"
+          }
+        }
+      }
+    },
+    "Could be compared" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以比较"
+          }
+        }
+      }
+    },
+    "%lld of %lld nights with a result" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有结果的 %2$lld 晚中有 %1$lld 晚"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

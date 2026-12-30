@@ -101,6 +101,7 @@ These need the on-device record. Note pass or fail, never the result itself.
 | BR3 | Turn on **Remind me**, allow notifications, and choose a time two minutes from now. Lock the iPhone | One quiet notification at that time, with nothing about you |
 | BR4 | Tap the notification | The exercise is open but hasn't started |
 | BR5 | Choose a time two minutes from now, then turn the reminder off and lock the iPhone | No notification |
+| BR8 | Turn the reminder off and close the app fully at once. Open it again, then wait for the time | No notification |
 | BR6 | Turn it on, then turn off notifications for PulseMood in Settings and go back | The app says that the iPhone doesn't let it |
 | BR7 | Open **Data > Breathing suggestions** and look at 30, 90 and 365 days | Counts for two rules. No suggestion is ever shown |
 
@@ -110,10 +111,11 @@ These need the on-device record. Note pass or fail, never the result itself.
 | --- | --- | --- |
 | M1 | In **Data > Tone**, choose another tone and open **Today** in the morning | One line below the result changes, nothing else. Beside a result with a date there is no such line |
 | M2 | In **Mood**, write a note with a label and a text. Close the app fully and reopen it | The note is there |
-| M3 | Open the app switcher while a note is open | The page is covered |
+| M3 | Open the app switcher from the list, an open note and the export | The page is covered each time |
 | M4 | **Export notes**, save the file and open it in Files | It matches the preview, without your texts unless you turned them on |
-| M5 | After a finished week, open **Weekly look back** | Two separate parts. With fewer than 4 days or nights, a part only says so |
-| M6 | Tap **Delete saved data** in **Data > Overview** | The question names the mood notes. Afterwards they are gone |
+| M5 | After a finished week with a missing night, open **Weekly look back** | Two separate parts. Nights with and without a result add up to 7. With fewer than 4 days or nights, a part only says so |
+| M6 | Leave **Export notes** open, go to **Data > Overview** and tap **Delete saved data** | The question names the mood notes. Afterwards the Mood tab is empty and the export is closed |
+| M7 | Write a note, lock the iPhone for a minute, unlock it and change the note | The change is saved |
 
 ## Trends
 
