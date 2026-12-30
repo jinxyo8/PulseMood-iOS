@@ -69,7 +69,11 @@ import Testing
         // Pauses and the limit, over a year.
         // The same nights in every run, with a long bad stretch that reaches the limit.
         let kinds = Array("llllllu-")
-        let year = String((0..<365).map { i in (200..<280).contains(i) ? "l" : kinds[(i * i * 31 + i * 17) % 101 % 8] }), all = part(0...364, year)
+        let list: [Character] = (0..<365).map { i in
+            let mixed: Int = (i * i * 31 + i * 17) % 101
+            return i >= 200 && i < 280 ? "l" : kinds[mixed % 8]
+        }
+        let year = String(list), all = part(0...364, year)
         #expect(all.overLimit > 0 && all.inPause > 0)
         for days in [335...364, 275...364, 1...364, 0...300, 100...101] {
             let some = part(days, year)
