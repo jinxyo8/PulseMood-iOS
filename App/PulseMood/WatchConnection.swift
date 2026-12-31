@@ -10,43 +10,35 @@ final class WatchConnection: NSObject {
     enum Reach { case unknown, noWatch, noApp, ready }
 
     private(set) var reach = Reach.unknown
-    let sender = WatchSender(UserDefaults.standard.decoded("watch") ?? .init(), keep: { UserDefaults.standard.encode($0, "watch") }) { data in
-        let session = WCSession.default
-        guard session.activationState == .activated else { throw WCError(.sessionNotActivated) }
-        try session.updateApplicationContext([RecoverySnapshot.messageKey: data])
-    }
-    /// The user's own result, and a deletion newer than everything before it.
+    let sender = WatchSender(UserDefaults.standard.decoded("watch") ?? .init(), channel: ActiveWatch()) { UserDefaults.standard.encode($0, "watch") }
+    /// The user's own result.
     @ObservationIgnored var current: () -> RecoverySnapshot? = { nil }
-    @ObservationIgnored var cleared: () -> RecoverySnapshot? = { nil }
 
     /// Without anything to send or take away, there is no connection at all.
-    func startIfNeeded() { if sender.settings != .init() { start() } }
-
-    func start() {
+    func startIfNeeded() {
+        guard sender.isNeeded(now: .now) else { return }
         guard WCSession.isSupported() else { reach = .noWatch; return }
         guard WCSession.default.delegate == nil else { return refresh() }
         WCSession.default.delegate = self
         WCSession.default.activate()
     }
 
-    func turnOn() {
-        sender.turnOn(sending: current())
-        start()
+    func turnOn(sending result: RecoverySnapshot?) {
+        sender.turnOn(sending: result, now: .now)
+        startIfNeeded()
     }
 
-    func turnOff() {
-        guard sender.settings != .init(), let cleared = cleared() else { return }
-        sender.turnOff(cleared)
-        start()
+    func turnOff(_ cleared: RecoverySnapshot) {
+        sender.turnOff(cleared, now: .now)
+        startIfNeeded()
     }
 
-    /// Once connected, and when a Watch or the app on it comes or goes. A new Watch has nothing yet, so it is sent again.
+    /// Once connected, and when a Watch or the app on it comes or goes.
     private func refresh() {
         let session = WCSession.default
         guard session.activationState == .activated else { return }
         reach = !session.isPaired ? .noWatch : !session.isWatchAppInstalled ? .noApp : .ready
-        if sender.isOn, let current = current() { sender.offer(current) }
-        sender.send { cleared() }
+        sender.reconcile(current: current(), now: .now)
     }
 }
 
@@ -58,4 +50,27 @@ extension WatchConnection: WCSessionDelegate {
     /// Another Watch was chosen.
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) { Task { @MainActor in refresh() } }
+}
+
+/// iOS gives every Watch a folder of its own, and deletes it with the app on that Watch.
+@MainActor
+private final class ActiveWatch: WatchChannel {
+    private var session: WCSession { WCSession.default }
+    private var file: PrivateFile? {
+        session.watchDirectoryURL.map { PrivateFile(folder: $0.appending(path: "PulseMood", directoryHint: .isDirectory), name: "state.json", isAlwaysReadable: true) }
+    }
+
+    var isReady: Bool { session.activationState == .activated && session.isPaired && session.isWatchAppInstalled && session.watchDirectoryURL != nil }
+
+    func loadState() throws -> WatchSender.WatchState? {
+        guard let file else { throw CocoaError(.fileReadUnknown) }
+        return try file.load().map { try JSONDecoder().decode(WatchSender.WatchState.self, from: $0) }
+    }
+
+    func save(_ state: WatchSender.WatchState) throws {
+        guard let file else { throw CocoaError(.fileWriteUnknown) }
+        try file.save(JSONEncoder().encode(state))
+    }
+
+    func deliver(_ message: Data) throws { try session.updateApplicationContext([WatchMessage.key: message]) }
 }

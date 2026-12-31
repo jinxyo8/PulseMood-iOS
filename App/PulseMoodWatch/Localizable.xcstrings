@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Hidden" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隐藏"
+          }
+        }
+      }
+    },
     "No result here" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11,7 +21,7 @@
         }
       }
     },
-    "Open PulseMood on your iPhone to look again." : {
+    "Open PulseMood on your iPhone to check again." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -21,12 +31,12 @@
         }
       }
     },
-    "Open PulseMood on your iPhone. In Data > Apple Watch you can turn on Show on Apple Watch." : {
+    "Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在 iPhone 上打开 PulseMood。可以在“数据”>“Apple Watch”中打开“在 Apple Watch 上显示”。"
+            "value" : "请在 iPhone 上打开 PulseMood，查看最近的结果，以及“数据”>“Apple Watch”中的设置。"
           }
         }
       }

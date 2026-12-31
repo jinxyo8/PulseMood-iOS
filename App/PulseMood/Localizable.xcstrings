@@ -3361,16 +3361,6 @@
         }
       }
     },
-    "The result leaves the Watch at noon of the next day, and when you turn this off or delete it here. If the Watch is out of reach, it goes once they are connected again, and at noon in any case." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "结果会在次日中午从手表上移除。关闭此项或在这里删除数据时，也会移除。如果当时连接不到手表，会在重新连接后移除，最迟在次日中午移除。"
-          }
-        }
-      }
-    },
     "The Watch changes only after PulseMood was opened on this iPhone." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3387,6 +3377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "示例数据不会发送。"
+          }
+        }
+      }
+    },
+    "The Watch stops showing a result at noon of the next day. When you turn this off or delete it here, PulseMood asks the Watch to remove it at once. That can take time while they aren't connected, and PulseMood can't tell when it is done." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手表会在次日中午停止显示结果。关闭此项或在这里删除数据时，PulseMood 会立即请求手表移除结果。未连接时可能需要一些时间，PulseMood 也无法得知何时完成。"
           }
         }
       }

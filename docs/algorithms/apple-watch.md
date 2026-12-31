@@ -22,15 +22,27 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 - **The words come first.** The [character](character-and-tone.md) is small, repeats them, and can be turned off on the Watch, below the reasons. With the wrist down it stands still.
 - The reasons are one tap away: the direction of each signal in words, never its value.
 - After midnight the night is shown with its date. At noon of the next day it goes, also if the Watch is offline or the app stays open.
-- If the Watch is set to hide sensitive content with the wrist down, the words are hidden and the character says nothing either.
+- If the Watch is set to hide sensitive content with the wrist down, every page shows only "Hidden" and a gray character without eyes.
+- What was saved on the Watch is shown only after the last message of the iPhone has been looked at. That takes a moment and needs no connection.
 
-## Order and deletion
+## Four separate promises
 
+| | What holds |
+| --- | --- |
+| Showing | At noon of the next day a result isn't shown any more. That is decided each time something is drawn, so it needs no connection and no cleaning up |
+| Keeping | The first time the app runs after that, the result is deleted from the Watch. "No new night" is deleted after 48 hours. watchOS decides when an app runs, so this has no exact time |
+| Deleting | Everything that takes the result away on the iPhone asks the Watch to do the same: turning the switch off, **Delete saved data**, a deletion in Health, lost access, another main watch. The iPhone can't tell when the Watch has done it |
+| Order | Something older never replaces something newer, also not after a deletion, a restart or a full disk |
+
+## How
+
+- Each message has the time its record began, a number that only goes up, the version of its content, and the content. The first three never change their form. So a Watch app that can't read the content still knows its order, and nothing older comes back.
 - iOS keeps only the newest message and delivers it when it reaches the Watch, also while neither app is open.
-- A snapshot replaces another only if it is newer, so a late one can't bring back something deleted.
-- Everything that takes the result away on the iPhone takes it away on the Watch too: turning the switch off, **Delete saved data**, a deletion in Health, or a change of the main watch. The iPhone remembers that something must go until iOS has taken the message, also through a restart.
+- The Watch keeps the place of the newest message in a file of its own. That file says nothing about the user, stays readable while the Watch is locked, and is written first. A saved result is opened only if it belongs to that message. While the place can't be read, nothing is taken and nothing is shown.
+- The iPhone stores a deletion before it sends it, and tries again after a restart, whether the switch is on or off.
+- iOS uses one Watch at a time. For each one the iPhone notes whether it may still hold something. A Watch that comes back later gets the deletion it missed.
 - **Delete saved data** also turns the switch off.
-- While the Watch can't be reached, the old result can stay there, at the longest until noon of the next day. The iPhone doesn't know when the Watch has removed it.
+- There is no connection before the switch is turned on, and none once it is off and everything sent has expired.
 - The Watch changes only after PulseMood was open on the iPhone. There is no update in the background.
 
 On the Watch, the result is kept in a file that is encrypted while the Watch is locked and left out of backups.

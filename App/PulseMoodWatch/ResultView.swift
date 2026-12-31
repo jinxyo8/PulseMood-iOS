@@ -5,6 +5,8 @@ import SwiftUI
 struct ResultView: View {
     @Environment(PhoneConnection.self) private var phone
     @Environment(\.scenePhase) private var phase
+    /// The wrist is down and the Watch is set to hide sensitive content then.
+    @Environment(\.redactionReasons) private var redaction
     @State private var path = ResultView.startPath
 
     private struct Reasons: Hashable {}
@@ -16,25 +18,26 @@ struct ResultView: View {
             NavigationStack(path: $path) {
                 ScrollView {
                     Group {
-                        switch page {
+                        if redaction.contains(.privacy) { Hidden() } else { switch page {
+                        case .starting: EmptyView()
                         case .result(let snapshot): ResultPage(snapshot: snapshot, now: now) { path.append(Reasons()) }
                         case .noNewNight(let snapshot):
-                            Notice(title: RecoveryTexts.app.noNewNight, snapshot: snapshot, now: now) { Text("Open PulseMood on your iPhone to look again.") }
+                            Notice(title: RecoveryTexts.app.noNewNight, snapshot: snapshot, now: now) { Text("Open PulseMood on your iPhone to check again.") }
                         case .nothing:
                             Notice(title: String(localized: "No result here"), snapshot: nil, now: now) {
-                                Text("Open PulseMood on your iPhone. In Data > Apple Watch you can turn on Show on Apple Watch.")
+                                Text("Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch.")
                             }
                         case .needsUpdate:
                             Notice(title: String(localized: "Update needed"), snapshot: nil, now: now) {
                                 Text("Your iPhone has a newer PulseMood. Update it on this Watch to see the result.")
                             }
-                        }
+                        } }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .scenePadding(.horizontal)
                 }
                 .navigationDestination(for: Reasons.self) { _ in
-                    if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
+                    if redaction.contains(.privacy) { Hidden() } else if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
                 }
             }
             // The reasons go together with their result.
@@ -69,7 +72,6 @@ private struct ResultPage: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
-                .privacySensitive()
                 SmallCharacter(snapshot: snapshot, now: now)
                 Button("Reasons", action: showReasons)
                 Updated(snapshot: snapshot, now: now)
@@ -97,8 +99,18 @@ private struct ReasonsView: View {
             }
             Section { Toggle("Show character", isOn: $showsCharacter) }
         }
-        .privacySensitive()
         .navigationTitle("Reasons")
+    }
+}
+
+/// In place of everything, so that not even the kind of page can be told.
+private struct Hidden: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Hidden").font(.title3.bold())
+            SmallCharacter(snapshot: nil, now: .now)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -122,14 +134,12 @@ private struct Notice<Advice: View>: View {
 
 private struct SmallCharacter: View {
     @AppStorage("showsCharacter") private var isShown = true
-    @Environment(\.redactionReasons) private var redaction
     let snapshot: RecoverySnapshot?
     let now: Date
 
     var body: some View {
         if isShown {
-            // While the words are hidden, it says nothing either.
-            CompanionView(companion: Companion(redaction.contains(.privacy) ? nil : snapshot, now: now))
+            CompanionView(companion: Companion(snapshot, now: now))
                 .frame(width: 56, height: 56)
                 .frame(maxWidth: .infinity)
         }

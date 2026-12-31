@@ -60,7 +60,7 @@ public struct RecoverySnapshot: Codable, Hashable, Sendable {
     /// Which record it comes from, by the second it began. After everything was deleted, nothing older counts.
     public let record: Int
     /// Goes up with every snapshot.
-    public let number: Int
+    public private(set) var number: Int
     public let kind: Kind
     public private(set) var rules = Self.rules
     /// The day of waking up.
@@ -97,6 +97,13 @@ public struct RecoverySnapshot: Codable, Hashable, Sendable {
     }
 
     public static func cleared(record: Int, number: Int, now: Date) -> RecoverySnapshot { .init(.cleared, record: record, number: number, now: now) }
+
+    /// The same result, sent anew.
+    func renumbered(_ number: Int) -> RecoverySnapshot {
+        var copy = self
+        copy.number = number
+        return copy
+    }
 
     /// For pictures of the screens. It comes from nobody's data.
     public static func madeUp(_ state: OvernightRecovery.State, isDated: Bool = false, now: Date, zone: TimeZone) -> RecoverySnapshot {

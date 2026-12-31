@@ -8,7 +8,9 @@ on:
         description: One button test to run, such as test4_LanguageFromSettings. Skips the pictures.
       pictures:
         description: Only take the pictures, and also print them in the log, smaller
-        type: boolean
+        type: choice
+        default: ''
+        options: ['', all, watch]
   pull_request:
 permissions:
   contents: read
@@ -67,12 +69,14 @@ jobs:
         if: ${{ !inputs.only && !inputs.pictures }}
         run: swift test --package-path Packages/PulseMoodStore
       - name: Build for the simulator
+        id: app
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project PulseMood.xcodeproj -scheme PulseMood \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
       - name: Start a simulated iPhone
+        if: ${{ inputs.pictures != 'watch' }}
         run: |
           set -euo pipefail
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone") and x["name"].endswith(" Pro")][-1])')
@@ -176,10 +180,11 @@ jobs:
           done
       - name: Open each screen of the Watch app with made-up data
         # On the smallest simulated Watch, by itself and without the iPhone.
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && !inputs.only }}
         run: |
           set -euo pipefail
-          xcrun simctl shutdown "$DEVICE" || true
+          [ -z "${DEVICE:-}" ] || xcrun simctl shutdown "$DEVICE" || true
+          mkdir -p screenshots
           read -r RUNTIME TYPE <<< "$(xcrun simctl list runtimes available -j | python3 -c 'import json,re,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["name"].startswith("watchOS")][-1]; t=[x["identifier"] for x in r["supportedDeviceTypes"] if re.search(r"\d\dmm", x["identifier"])]; print(r["identifier"], min(t, key=lambda x: int(re.search(r"(\d\d)mm", x)[1])))')"
           echo "$RUNTIME $TYPE"
           WATCH=$(xcrun simctl create "Small Watch" "$TYPE" "$RUNTIME")
@@ -211,7 +216,7 @@ jobs:
         run: xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path screenshots/button-tests
       - name: Print the pictures
         # Text to turn back into pictures, for tools that can read the log but not the artifact.
-        if: ${{ !cancelled() && env.DEVICE != '' && inputs.pictures }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.pictures }}
         run: |
           mkdir small
           for PICTURE in screenshots/*.png; do
@@ -220,7 +225,7 @@ jobs:
             echo "PICTURE $NAME $(base64 -i "small/$NAME.jpg" | tr -d '\n')"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && !inputs.only }}
         with:
           name: screenshots
           path: screenshots

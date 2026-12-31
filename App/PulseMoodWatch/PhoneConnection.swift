@@ -11,7 +11,7 @@ final class PhoneConnection: NSObject {
         #if DEBUG && targetEnvironment(simulator)
         if let made = MadeUp.keeper { return made }
         #endif
-        return WatchKeeper(file: TodayStore())
+        return WatchKeeper(file: TodayStore(), place: TodayStore(placeOfLastMessage: ()))
     }()
     @ObservationIgnored private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     @ObservationIgnored private var watchers: [NSKeyValueObservation] = []
@@ -30,11 +30,8 @@ final class PhoneConnection: NSObject {
         session.activate()
     }
 
-    /// The file can't be read while the Watch is locked, so it is tried again when the app is looked at.
-    func resume() {
-        keeper.open(now: .now)
-        keeper.expire(now: .now)
-    }
+    /// The result can't be read while the Watch is locked, and a deadline may have passed. So both are looked at again with the app.
+    func resume() { keeper.open(now: .now) }
 
     /// watchOS gives the app time in the background until everything has arrived.
     func keep(_ task: WKWatchConnectivityRefreshBackgroundTask) {
@@ -56,14 +53,16 @@ final class PhoneConnection: NSObject {
 
 extension PhoneConnection: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
-        let data = session.receivedApplicationContext[RecoverySnapshot.messageKey] as? Data, failed = state != .activated
+        let data = session.receivedApplicationContext[WatchMessage.key] as? Data, failed = state != .activated
         Task { @MainActor in
             hasFailed = failed
-            take(data)
+            // Without a connection there is no newer message either.
+            keeper.reconcile(with: data, now: .now)
+            finish()
         }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
-        let data = context[RecoverySnapshot.messageKey] as? Data
+        let data = context[WatchMessage.key] as? Data
         Task { @MainActor in take(data) }
     }
 }
@@ -79,14 +78,15 @@ extension PhoneConnection: WCSessionDelegate {
 
     static let keeper: WatchKeeper? = {
         guard let name = UserDefaults.standard.string(forKey: "madeUp") else { return nil }
-        let keeper = WatchKeeper(file: NoFile()), now = Date.now
+        let keeper = WatchKeeper(file: NoFile(), place: NoFile()), now = Date.now
         if let state = OvernightRecovery.State(rawValue: name) {
             let made = RecoverySnapshot.madeUp(state, isDated: UserDefaults.standard.bool(forKey: "dated"), now: now, zone: .current)
-            if let data = try? made.encoded() { keeper.take(data, now: now) }
-        } else if name == "none", let data = try? RecoverySnapshot(.nothingNew(nil), record: 0, number: 1, healthReadAt: now, now: now).encoded() {
-            keeper.take(data, now: now)
+            keeper.reconcile(with: try? JSONEncoder().encode(WatchMessage(made)), now: now)
+        } else if name == "none" {
+            let none = RecoverySnapshot(.nothingNew(nil), record: 0, number: 1, healthReadAt: now, now: now)
+            keeper.reconcile(with: try? JSONEncoder().encode(WatchMessage(none)), now: now)
         } else if name == "newer" {
-            keeper.take(Data(#"{"schema":999}"#.utf8), now: now)
+            keeper.reconcile(with: Data("later".utf8), now: now)
         }
         return keeper
     }()

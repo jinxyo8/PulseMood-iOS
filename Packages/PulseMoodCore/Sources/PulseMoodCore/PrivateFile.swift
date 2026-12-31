@@ -1,13 +1,15 @@
 import Foundation
 
-/// One small file in a folder of its own: encrypted while the iPhone is locked, and left out of backups.
+/// One small file in a folder of its own: encrypted while the device is locked, and left out of backups.
 /// It never asks whether the file exists: the answer is also "no" when that can't be found out, and then
 /// something that is only out of reach would be replaced, or count as deleted.
 public struct PrivateFile: Hashable, Sendable {
     public let folder: URL
     public let name: String
+    /// Only for what says nothing about the user and is needed while the device is locked.
+    public let isAlwaysReadable: Bool
 
-    public init(folder: URL, name: String) { (self.folder, self.name) = (folder, name) }
+    public init(folder: URL, name: String, isAlwaysReadable: Bool = false) { (self.folder, self.name, self.isAlwaysReadable) = (folder, name, isAlwaysReadable) }
 
     public var url: URL { folder.appendingPathComponent(name) }
 
@@ -24,7 +26,7 @@ public struct PrivateFile: Hashable, Sendable {
         var folder = folder, values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        try data.write(to: url, options: [.atomic, isAlwaysReadable ? .noFileProtection : .completeFileProtection])
         #endif
     }
 

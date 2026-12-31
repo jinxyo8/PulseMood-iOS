@@ -75,6 +75,17 @@ public final class TodayKeeper {
         }
     }
 
+    /// The result here with a new number, newer than any deletion, for a Watch that is turned on again.
+    public func renewed(now: Date) -> RecoverySnapshot? {
+        guard let old = snapshot, old.kind != .cleared else { return nil }
+        last.number = RecoverySnapshot.number(after: last.number, now: now)
+        let next = old.renumbered(last.number)
+        snapshot = next
+        // If this fails, the older number stays on disk. The Watch turns that down, and the next result comes anyway.
+        if next.isUsable(at: now) { try? file.save(next.encoded()) }
+        return next
+    }
+
     /// Newer than everything before it, for the Watch.
     public func cleared(now: Date) -> RecoverySnapshot {
         last.number = RecoverySnapshot.number(after: last.number, now: now)

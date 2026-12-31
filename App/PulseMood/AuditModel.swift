@@ -105,13 +105,21 @@ final class AuditModel {
     #endif
 
     init() {
-        today.onChange = { [watch] in watch.sender.offer($0) }
+        today.onChange = { [watch] in watch.sender.offer($0, now: .now) }
         watch.current = { [weak self] in self?.ownResult }
-        watch.cleared = { [today] in today.cleared(now: .now) }
     }
 
     /// Never sample data, and nothing while everything is being deleted.
     private var ownResult: RecoverySnapshot? { isSampleData || isDeletionPending || store.isDeleting ? nil : today.snapshot }
+
+    func showOnWatch(_ on: Bool) {
+        if on {
+            // The switch may have been off since this result was made. With a new number it counts as newer than the deletion.
+            watch.turnOn(sending: ownResult == nil ? nil : today.renewed(now: .now))
+        } else {
+            watch.turnOff(today.cleared(now: .now))
+        }
+    }
 
     var isWorking: Bool { if case .working = phase { true } else { false } }
     var isUpdatingRecord: Bool { updates.isRunning }
@@ -449,7 +457,7 @@ final class AuditModel {
         moods.close()
         try? today.discard()
         startsRecord = false
-        watch.turnOff()
+        showOnWatch(false)
         let remindersAreGone = await reminders.deleteAll()
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
