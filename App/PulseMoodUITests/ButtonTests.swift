@@ -271,11 +271,11 @@ final class ButtonTests: XCTestCase {
         launch(reads: "full,full")
         read()
         XCTAssert(text(containing: "Read from Health on").waitForExistence(timeout: 20))
-        XCTAssertFalse(scrollTo("Recording since"), "Reading alone must not start a record")
+        XCTAssertFalse(scrollTo("Recording since", andBack: false), "Reading alone must not start a record")
         // An upgrade looks the same: a saved report and no record.
         launch(reads: "full")
         expectOnEveryTab("Saved report, read from Health on")
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
 
         read(keepingRecord: true)
         XCTAssert(scrollTo("Last updated"), app.debugDescription)
@@ -305,7 +305,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
         launch(reads: "full")
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
 
         launch(reads: "full", language: "zh-Hans")
         app.buttons["读取健康数据"].tap()
@@ -362,7 +362,7 @@ final class ButtonTests: XCTestCase {
         launch(reads: "error")
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
         XCTAssertFalse(text(containing: "Couldn't delete the saved data").exists)
-        XCTAssertFalse(scrollTo("Recording since") || app.buttons["Delete saved data"].exists, app.debugDescription)
+        XCTAssertFalse(scrollTo("Recording since", andBack: false) || app.buttons["Delete saved data"].exists, app.debugDescription)
         read()
         XCTAssertFalse(text(containing: "Last report").exists)
     }
@@ -860,7 +860,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 20), app.debugDescription)
         show("Overview")
         XCTAssert(text(containing: "Couldn't delete the saved data").waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
         XCTAssert(app.buttons["Delete saved data"].exists, "It can be tried again")
     }
 
@@ -878,10 +878,12 @@ final class ButtonTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
     }
 
-    private func scrollTo(_ part: String) -> Bool {
+    private func scrollTo(_ part: String, andBack: Bool = true) -> Bool {
         let row = text(containing: part)
         _ = row.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        // A fast swipe can pass it. A list keeps only the rows near the screen, so look for it on the way back.
+        for _ in 0..<(andBack ? 12 : 0) where !(row.exists && row.isHittable) { app.swipeDown(velocity: .slow) }
         return row.exists
     }
 
