@@ -64,6 +64,7 @@ The second command prints a report from made-up data. Add `--format zh` for Chin
 | `Packages/PulseMoodIngestion` | Reads HealthKit, as a frozen snapshot or in small steps. |
 | `Packages/PulseMoodStore` | Keeps the on-device record with SwiftData. |
 | `App/PulseMood` | The SwiftUI app: Today, Trends, Mood and Data. |
+| `App/PulseMoodWatch` | The Apple Watch app. It shows the last result, if you turn that on. `App/Shared` holds what both apps use. |
 
 There are no third-party libraries. More in [architecture](docs/architecture/README.md).
 
@@ -73,7 +74,7 @@ Every rule and threshold is written down: the [data audit](docs/algorithms/data-
 
 ## Privacy
 
-The app has no server, account, analytics or network code. Your data stays on the iPhone, encrypted while it's locked and left out of backups. Nothing leaves unless you share a report yourself. See [PRIVACY.md](PRIVACY.md).
+The app has no server, account, analytics or network code. Your data stays on the iPhone, encrypted while it's locked and left out of backups. Nothing leaves unless you share a report yourself or show the last result on your Apple Watch. See [PRIVACY.md](PRIVACY.md).
 
 ## Limits
 

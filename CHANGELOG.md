@@ -27,6 +27,7 @@ The history of this repository starts with the version below. Earlier developmen
 - A small character on Today repeats the result. It moves only for a new one, and **Data > Character and tone** turns it off.
 - **Data > Character and tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).
 - Mood tab: notes with one of five words, labels and a text, in a file of their own, with an export you start yourself. A weekly look back shows notes and nights next to each other and never links them ([rules](docs/algorithms/mood-notes.md)).
+- Apple Watch app: the last result in words, its reasons one tap away, and the small character. It is off until you turn on **Data > Apple Watch**, and gets no measured value ([rules](docs/algorithms/apple-watch.md)).
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing

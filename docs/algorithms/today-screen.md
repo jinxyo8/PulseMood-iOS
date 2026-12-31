@@ -41,7 +41,7 @@ Today is shown from a small snapshot. It holds codes and times, and **no measure
 
 A snapshot replaces another only if it comes from a later record, or from the same one with a higher number. So a late one can't bring back a deleted result. One in a later format is never guessed at.
 
-It is still health information. It is meant for the Apple Watch as well, which doesn't get anything now.
+It is still health information. The [Apple Watch](apple-watch.md) gets the same snapshot, but only after you turn that on.
 
 ## What is saved
 

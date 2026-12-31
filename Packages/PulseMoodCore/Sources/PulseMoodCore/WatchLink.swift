@@ -56,6 +56,11 @@ public final class WatchSender {
     }
 }
 
+extension RecoverySnapshot {
+    /// Under which name it travels from the iPhone to the Watch.
+    public static let messageKey = "snapshot"
+}
+
 /// What the Watch keeps: the newest thing it was sent, also a deletion. So something older that arrives late never comes back.
 @MainActor @Observable
 public final class WatchKeeper {
@@ -93,6 +98,27 @@ public final class WatchKeeper {
     public func expire(now: Date) {
         guard let old = snapshot, old.kind == .result, old.phase(at: now) == .nothingNew else { return }
         keep(.cleared(record: old.record, number: old.number, now: now))
+    }
+
+    /// What the Watch app shows.
+    public enum Page: Hashable, Sendable {
+        case result(RecoverySnapshot)
+        /// The iPhone looked today and found none.
+        case noNewNight(RecoverySnapshot)
+        /// Never turned on, turned off, deleted or too old. Which of these isn't known here, so it isn't guessed.
+        case nothing
+        case needsUpdate
+    }
+
+    public func page(at now: Date, in zone: TimeZone) -> Page {
+        if needsUpdate { return .needsUpdate }
+        guard let snapshot else { return .nothing }
+        switch snapshot.kind {
+        case .result: return snapshot.phase(at: now) == .nothingNew ? .nothing : .result(snapshot)
+        // Tomorrow there may be one that the iPhone hasn't looked for yet.
+        case .unavailable: return LocalDay(snapshot.madeAt, in: zone) == LocalDay(now, in: zone) ? .noNewNight(snapshot) : .nothing
+        case .cleared: return .nothing
+        }
     }
 
     private func keep(_ next: RecoverySnapshot) {

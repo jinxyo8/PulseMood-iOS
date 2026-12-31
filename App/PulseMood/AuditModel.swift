@@ -65,6 +65,8 @@ final class AuditModel {
     let today = TodayKeeper(file: TodayStore(), last: UserDefaults.standard.decoded("snapshotPlace") ?? .init()) {
         UserDefaults.standard.encode($0, "snapshotPlace")
     }
+    /// Sends that to the Apple Watch, once the user has turned it on.
+    let watch = WatchConnection()
     private var sampleHistory: RecordHistory?
 
     /// Separate from everything about Health. It is here only because "Delete saved data" ends it too.
@@ -102,9 +104,18 @@ final class AuditModel {
     private var fakeReads = FakeReads()
     #endif
 
+    init() {
+        today.onChange = { [watch] in watch.sender.offer($0) }
+        watch.current = { [weak self] in self?.ownResult }
+        watch.cleared = { [today] in today.cleared(now: .now) }
+    }
+
+    /// Never sample data, and nothing while everything is being deleted.
+    private var ownResult: RecoverySnapshot? { isSampleData || isDeletionPending || store.isDeleting ? nil : today.snapshot }
+
     var isWorking: Bool { if case .working = phase { true } else { false } }
     var isUpdatingRecord: Bool { updates.isRunning }
-    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending || reminders.hasSettings || moods.hasSomething }
+    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending || reminders.hasSettings || watch.sender.isOn || moods.hasSomething }
 
     func loadSaved() async {
         guard report == nil, !isWorking else { return }
@@ -113,6 +124,7 @@ final class AuditModel {
             today.open(now: .now)
             moods.open()
         }
+        watch.startIfNeeded()
         await showLastReport()
         hasStarted = true
         trends.invalidate()
@@ -437,6 +449,7 @@ final class AuditModel {
         moods.close()
         try? today.discard()
         startsRecord = false
+        watch.turnOff()
         let remindersAreGone = await reminders.deleteAll()
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum DataPage: String { case overview, sampling, coverage, feasibility, recovery, suggestions, tone }
+enum DataPage: String { case overview, sampling, coverage, feasibility, recovery, suggestions, tone, watch }
 
 /// Everything about the data itself: reading it, what there is of it, and the technical pages.
 struct DataView: View {
@@ -38,6 +38,11 @@ struct DataView: View {
                 } footer: {
                     Text("The small character on Today, and how the line below the result is said.")
                 }
+                Section {
+                    link("Apple Watch", "applewatch", .watch)
+                } footer: {
+                    Text("Shows the last result on your Apple Watch as well. Off at first.")
+                }
             }
             .navigationTitle("Data")
             .navigationDestination(for: DataPage.self) { page in
@@ -49,6 +54,7 @@ struct DataView: View {
                 case .recovery: RecoveryCalibrationView()
                 case .suggestions: SuggestionCountView()
                 case .tone: ToneView()
+                case .watch: AppleWatchView()
                 }
             }
         }

@@ -64,6 +64,7 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 | `Packages/PulseMoodIngestion` | 读取 HealthKit 数据，生成固定快照，或分小步读取。 |
 | `Packages/PulseMoodStore` | 用 SwiftData 保存设备上的记录。 |
 | `App/PulseMood` | SwiftUI 应用：今天、趋势和数据。 |
+| `App/PulseMoodWatch` | Apple Watch 应用。在你打开相应选项后显示最近的结果。两个应用共用的部分在 `App/Shared`。 |
 
 没有使用任何第三方库。详见[架构](docs/architecture/README.zh-CN.md)。
 
@@ -73,7 +74,7 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 
 ## 隐私
 
-应用没有服务器、账户、统计分析，也没有联网代码。你的数据留在 iPhone 上，锁屏时加密，且不进入备份。除非你自己分享报告，否则任何内容都不会离开手机。详见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
+应用没有服务器、账户、统计分析，也没有联网代码。你的数据留在 iPhone 上，锁屏时加密，且不进入备份。除非你自己分享报告，或在 Apple Watch 上显示最近的结果，否则任何内容都不会离开手机。详见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
 
 ## 局限
 

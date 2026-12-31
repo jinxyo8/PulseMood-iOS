@@ -123,33 +123,6 @@ private struct ResultCharacter: View {
     }
 }
 
-private struct ReadingRow: View {
-    let reading: RecoverySnapshot.Reading
-
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: TrendTexts.app.name(reading.signal))
-                Text(verbatim: RecoveryTexts.app.direction(reading.direction, reading.signal)).font(.subheadline).foregroundStyle(Color.explanation)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            // Neither good nor bad, so no colours.
-            Image(systemName: symbol).foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var symbol: String {
-        switch reading.direction {
-        case .clearlyHigher: "arrow.up"
-        case .clearlyLower: "arrow.down"
-        case .similar: "equal"
-        case nil: "questionmark"
-        }
-    }
-}
-
 /// Never "all normal": what is missing, and since when.
 private struct NothingNewSection: View {
     @Environment(AuditModel.self) private var model

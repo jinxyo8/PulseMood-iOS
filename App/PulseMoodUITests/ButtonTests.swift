@@ -172,7 +172,7 @@ final class ButtonTests: XCTestCase {
         let english = labels.filter { label in
             label.range(of: "\\p{Han}", options: .regularExpression) == nil
                 && label.range(of: "[a-z]{3,}", options: .regularExpression) != nil
-                && label != "PulseMood" && !label.hasPrefix("com.apple.")
+                && !["PulseMood", "Apple Watch"].contains(label) && !label.hasPrefix("com.apple.")
                 && label.range(of: "^(Watch|iPhone)[0-9]", options: .regularExpression) == nil
         }
         XCTAssertEqual(english, [], screen)
@@ -674,6 +674,36 @@ final class ButtonTests: XCTestCase {
         XCTAssert(calm.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Export notes"].exists)
         XCTAssertFalse(text(containing: "Own words 7").exists)
+    }
+
+    /// Off at first, kept over a restart, and turned off with everything else. What the Watch does with it isn't tested here.
+    func test21_AppleWatch() {
+        app.launchArguments = ["-screen", "watch"]
+        launchApp()
+        let shows = app.switches["Show on Apple Watch"]
+        XCTAssert(shows.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(shows.value as? String, "0")
+        shows.switches.firstMatch.tap()
+        XCTAssertEqual(shows.value as? String, "1")
+
+        app.terminate()
+        app.launchArguments = ["-screen", "watch", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        let inChinese = app.switches["在 Apple Watch 上显示"]
+        XCTAssert(inChinese.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(inChinese.value as? String, "1")
+        expectNoEnglish(on: "watch")
+
+        app.terminate()
+        app.launchArguments = []
+        launchApp()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Delete saved data"].waitForNonExistence(timeout: 20), app.debugDescription)
+        show("Apple Watch")
+        XCTAssert(shows.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(shows.value as? String, "0")
     }
 
     /// A week in two parts, with made-up notes and nights, in both languages.

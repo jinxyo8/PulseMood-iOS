@@ -9,7 +9,7 @@ v0.1、v0.1.1 和 v0.2 已完成。其余都是计划，可能改变，也没有
 | v0.1 | 数据审计：采样、覆盖率、可行性 | 已完成 |
 | v0.1.1 | 为每个结果提供说明，保留上一份有效报告，标明缺少的类型 | 已完成 |
 | v0.2 | 个人基线与趋势，先做校准摘要 | 已完成，参数是暂定的 |
-| v0.3 | 首个 Apple Watch 应用：一个小角色、一句状态和数据时间。先展示夜间恢复及其依据 | 已开始。[规则](../algorithms/overnight-recovery.zh-CN.md)和“今天”标签页已实现，接下来是手表应用 |
+| v0.3 | 首个 Apple Watch 应用：一个小角色、一句状态和数据时间。先展示夜间恢复及其依据 | 已开始。[规则](../algorithms/overnight-recovery.zh-CN.md)、“今天”标签页和[手表应用](../algorithms/apple-watch.zh-CN.md)已实现，接下来是表盘 |
 | v0.4 | 轻提醒和一分钟呼吸练习。默认关闭，由用户开启，并会先静默测试 | 已开始。iPhone 上的练习、定时提醒和[静默统计](../algorithms/breathing-and-reminders.zh-CN.md)已实现 |
 | v0.5 | 角色动作更细腻，可选择语气。每种状态的含义不变 | 已开始。[角色与语气](../algorithms/character-and-tone.zh-CN.md)的 iPhone 部分已实现 |
 | v0.6 | 情绪记录与每周回顾。区分感受和测量数据，不推断因果 | 已开始。[记录、导出和每周回顾](../algorithms/mood-notes.zh-CN.md)已在 iPhone 上实现 |

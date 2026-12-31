@@ -2,15 +2,6 @@ import Charts
 import PulseMoodCore
 import SwiftUI
 
-extension TrendTexts {
-    static var app: TrendTexts { TrendTexts(.app, locale: .current) }
-}
-
-extension Color {
-    /// For explanations: a little stronger than secondary, which is hard to read in small text.
-    static let explanation = Color.primary.opacity(0.75)
-}
-
 /// A day of one signal, for navigation.
 struct TrendDay: Hashable { var signal: Signal; var day: LocalDay }
 

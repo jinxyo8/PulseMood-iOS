@@ -33,7 +33,7 @@ struct OverviewView: View {
                 case .failed(let message): Label(message, systemImage: "exclamationmark.triangle")
                 }
             } footer: {
-                Text("PulseMood only reads. Your data stays on this iPhone and isn't backed up.")
+                Text("PulseMood only reads. Your data stays on this iPhone, unless you share a report or show the result on your Apple Watch. It isn't backed up.")
             }
             .disabled(model.isWorking)
 
@@ -73,7 +73,7 @@ struct OverviewView: View {
             Button("Cancel", role: .cancel) {}
             Button("Delete saved data", role: .destructive) { Task { await model.deleteEverything() } }
         } message: {
-            Text("This removes the report, the record and your mood notes, and stops recording and reminders. Your Health data stays in the Health app. PulseMood has no other copy of your notes.")
+            Text("This removes the report, the record and your mood notes, and stops recording, reminders and showing the result on your Apple Watch. Your Health data stays in the Health app. PulseMood has no other copy of your notes.")
         }
     }
 }

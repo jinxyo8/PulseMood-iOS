@@ -1,10 +1,6 @@
 import PulseMoodCore
 import SwiftUI
 
-extension RecoveryTexts {
-    static var app: RecoveryTexts { RecoveryTexts(.app) }
-}
-
 /// Counts the results of past nights, so that the user can choose the limit. Nothing can be shared from here.
 /// What is counted: docs/algorithms/overnight-recovery.md.
 struct RecoveryCalibrationView: View {

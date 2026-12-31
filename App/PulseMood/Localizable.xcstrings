@@ -1071,16 +1071,6 @@
         }
       }
     },
-    "PulseMood only reads. Your data stays on this iPhone and isn't backed up." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PulseMood 只读取数据。你的数据只保存在这台 iPhone 上，不会备份。"
-          }
-        }
-      }
-    },
     "Read again" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2671,16 +2661,6 @@
         }
       }
     },
-    "This removes the report, the record and your mood notes, and stops recording and reminders. Your Health data stays in the Health app. PulseMood has no other copy of your notes." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这会清除报告、记录和你的心情记录，并停止记录和提醒。健康数据仍保留在“健康”应用中。PulseMood 没有心情记录的其他副本。"
-          }
-        }
-      }
-    },
     "Delete everything PulseMood has saved?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3287,6 +3267,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有结果的 %2$lld 晚中有 %1$lld 晚"
+          }
+        }
+      }
+    },
+    "PulseMood only reads. Your data stays on this iPhone, unless you share a report or show the result on your Apple Watch. It isn't backed up." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PulseMood 只读取数据。你的数据只保存在这台 iPhone 上，除非你分享报告，或在 Apple Watch 上显示结果。数据不会备份。"
+          }
+        }
+      }
+    },
+    "This removes the report, the record and your mood notes, and stops recording, reminders and showing the result on your Apple Watch. Your Health data stays in the Health app. PulseMood has no other copy of your notes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会清除报告、记录和你的心情记录，并停止记录、提醒和在 Apple Watch 上显示结果。健康数据仍保留在“健康”应用中。PulseMood 没有心情记录的其他副本。"
+          }
+        }
+      }
+    },
+    "Show on Apple Watch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Apple Watch 上显示"
+          }
+        }
+      }
+    },
+    "Apple Watch" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
+          }
+        }
+      }
+    },
+    "Shows the last result on your Apple Watch as well. Off at first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也在 Apple Watch 上显示最近的结果。默认关闭。"
+          }
+        }
+      }
+    },
+    "No Apple Watch is paired with this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 iPhone 没有配对 Apple Watch。"
+          }
+        }
+      }
+    },
+    "PulseMood isn't on your Apple Watch yet. You can add it in the Watch app on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Apple Watch 上还没有 PulseMood。可以在这台 iPhone 的“Watch”应用中添加。"
+          }
+        }
+      }
+    },
+    "The last result is still to be taken off the Watch. PulseMood keeps trying." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近的结果尚未从手表上移除。PulseMood 会继续尝试。"
+          }
+        }
+      }
+    },
+    "Your Apple Watch gets the last result in words, which signals say so, and when Health was read. It gets no measured value, and none of your notes." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch 会收到最近结果的文字、相关信号的方向，以及读取“健康”的时间。它不会收到任何测量数值，也不会收到你的心情记录。"
+          }
+        }
+      }
+    },
+    "The result leaves the Watch at noon of the next day, and when you turn this off or delete it here. If the Watch is out of reach, it goes once they are connected again, and at noon in any case." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结果会在次日中午从手表上移除。关闭此项或在这里删除数据时，也会移除。如果当时连接不到手表，会在重新连接后移除，最迟在次日中午移除。"
+          }
+        }
+      }
+    },
+    "The Watch changes only after PulseMood was opened on this iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有在这台 iPhone 上打开 PulseMood 后，手表上的内容才会更新。"
+          }
+        }
+      }
+    },
+    "Sample data is never sent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例数据不会发送。"
           }
         }
       }

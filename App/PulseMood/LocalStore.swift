@@ -49,15 +49,6 @@ struct LocalStore: ReportFile {
     }
 }
 
-/// The last result of Today, protected like the report.
-struct TodayStore: TodayFile {
-    private let file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Today", directoryHint: .isDirectory), name: "result.json")
-
-    func load() throws -> Data? { try file.load() }
-    func save(_ data: Data) throws { try file.save(data) }
-    func delete() throws { try file.remove() }
-}
-
 /// The mood notes, in a folder of their own and protected like the report.
 struct MoodStore: MoodFile {
     nonisolated static let file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Mood", directoryHint: .isDirectory), name: "notes.json")

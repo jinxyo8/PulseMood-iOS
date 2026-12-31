@@ -136,4 +136,37 @@ import Testing
         restarted.open(now: now)
         #expect(k.snapshot?.kind == .cleared && restarted.snapshot == nil)
     }
+
+    @Test func theScreenNeverShowsAnOldNightAsNew() throws {
+        let k = WatchKeeper(file: watchFile)
+        #expect(k.page(at: now, in: utc) == .nothing)
+        k.take(try result(5), now: now)
+        let made = try #require(k.snapshot)
+        #expect(k.page(at: now, in: utc) == .result(made) && k.page(at: noon.addingTimeInterval(-1), in: utc) == .result(made))
+        // Also before `expire` has run.
+        #expect(k.page(at: noon, in: utc) == .nothing)
+        let none = RecoverySnapshot(.nothingNew(nil), record: 1, number: 6, healthReadAt: now, now: now)
+        k.take(try none.encoded(), now: now)
+        #expect(k.page(at: now.addingTimeInterval(3600), in: utc) == .noNewNight(none))
+        #expect(k.page(at: at("2026-06-02 00:00"), in: utc) == .nothing, "It says nothing about the next night")
+        k.take(try RecoverySnapshot.cleared(record: 1, number: 7, now: now).encoded(), now: now)
+        #expect(k.page(at: now, in: utc) == .nothing)
+        k.take(Data(#"{"schema":2}"#.utf8), now: now)
+        #expect(k.page(at: now, in: utc) == .needsUpdate)
+    }
+
+    /// The pictures must show what the rule could really say.
+    @Test(arguments: OvernightRecovery.State.allCases) func madeUpResultsFitTheRule(_ state: OvernightRecovery.State) throws {
+        for isDated in [false, true] {
+            let made = RecoverySnapshot.madeUp(state, isDated: isDated, now: now, zone: utc)
+            #expect(try RecoverySnapshot.decode(made.encoded()) == made)
+            #expect(made.phase(at: now) == (isDated ? .dated : .lastNight) && made.readings.map(\.signal) == OvernightRecovery.signals)
+            // For HRV higher is a vote for more, for heart rate lower. Longer sleep doesn't count.
+            let d = made.readings.map(\.direction)
+            let more = [d[0] == .clearlyHigher, d[1] == .clearlyLower].filter { $0 }.count
+            let less = [d[0] == .clearlyLower, d[1] == .clearlyHigher, d[2] == .clearlyLower].filter { $0 }.count
+            let expected: OvernightRecovery.State = d[0] == nil || d[1] == nil ? .notEnoughData : more > 0 && less > 0 ? .disagree : more == 2 ? .more : less >= 2 ? .less : more + less == 1 ? .oneSignal : .usual
+            #expect(expected == state)
+        }
+    }
 }

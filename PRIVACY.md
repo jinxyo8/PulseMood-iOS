@@ -8,7 +8,7 @@ This describes what the app in this repository does. A changed copy may behave d
 
 - PulseMood only reads Health data. It never writes any.
 - It has no server, account, advertising, analytics or crash reporting, and no code that uses the network.
-- Your data stays on your iPhone unless you share a report yourself.
+- Your data stays on your iPhone unless you share a report yourself. If you turn it on, your Apple Watch gets the last result in words.
 
 ## What is read
 
@@ -28,11 +28,13 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 - The one exception is the last result of the Today tab. It is saved as words and dates without any measured value, so that it is there at once. It is thrown away at the latest at noon of the next day, and as soon as something it was made from is deleted ([details](docs/algorithms/today-screen.md)).
 - Nothing is recorded in the background, and nothing expires. The record stays until you delete it.
 
+**The last result on your Apple Watch, only if you turn it on.** The iPhone sends the saved result of the Today tab, without any measured value, over Apple's connection between your two devices. The Watch keeps only the newest one, encrypted while it is locked and left out of backups. It goes at noon of the next day, and with every deletion on the iPhone as soon as the two are connected ([details](docs/algorithms/apple-watch.md)).
+
 **Mood notes, if you write any.** The word, labels, text, time and time zone of each note, in a file of their own. They are never part of a report, a notification or the calibration summary. You can delete one, all, or everything, and export them yourself as a table that isn't encrypted ([details](docs/algorithms/mood-notes.md)). They aren't in backups, so without an export they are lost with the iPhone.
 
 **The reminder, if you turn it on.** Its time and weekdays are kept with the app's settings, which can be part of an iPhone backup. The iPhone shows the notifications itself. They say nothing about you, and nothing measured decides when they come. PulseMood doesn't keep that you did a breathing exercise.
 
-The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record, the saved result and your mood notes, and stops recording and reminders. The originals stay in the Health app.
+The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record, the saved result and your mood notes, and stops recording, reminders and showing the result on your Apple Watch. The originals stay in the Health app.
 
 ## What you can share
 

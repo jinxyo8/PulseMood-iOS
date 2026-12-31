@@ -98,6 +98,26 @@ public struct RecoverySnapshot: Codable, Hashable, Sendable {
 
     public static func cleared(record: Int, number: Int, now: Date) -> RecoverySnapshot { .init(.cleared, record: record, number: number, now: now) }
 
+    /// For pictures of the screens. It comes from nobody's data.
+    public static func madeUp(_ state: OvernightRecovery.State, isDated: Bool = false, now: Date, zone: TimeZone) -> RecoverySnapshot {
+        let today = LocalDay(now, in: zone), hour = 3600.0
+        var made = RecoverySnapshot(.result, record: 0, number: number(after: 0, now: now), now: now, expiresAt: now.addingTimeInterval(30 * hour))
+        (made.night, made.state, made.healthReadAt) = (isDated ? today.advanced(by: -1) : today, state, now.addingTimeInterval(-hour / 2))
+        (made.datedFrom, made.validUntil) = (now.addingTimeInterval(isDated ? -hour : 6 * hour), now.addingTimeInterval(12 * hour))
+        let directions: [OvernightRecovery.Direction?] = switch state {
+        case .more: [.clearlyHigher, .clearlyLower, .similar]
+        case .usual: [.similar, .similar, .similar]
+        case .less: [.clearlyLower, .clearlyHigher, .similar]
+        case .oneSignal: [.similar, .similar, .clearlyLower]
+        case .disagree: [.clearlyHigher, .clearlyHigher, .similar]
+        case .notEnoughData: [nil, .similar, .similar]
+        }
+        made.readings = zip(OvernightRecovery.signals, directions).map { Reading(signal: $0, direction: $1) }
+        made.certainty = state == .notEnoughData ? .unknown : state == .less ? .medium : .high
+        made.causes = state == .notEnoughData ? [.missingReadings] : []
+        return made
+    }
+
     /// Never the same or lower, also when the last number is lost with a restored iPhone.
     public static func number(after last: Int, now: Date) -> Int { max(last + 1, Int(now.timeIntervalSince1970)) }
 

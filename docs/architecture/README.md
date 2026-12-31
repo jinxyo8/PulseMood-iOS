@@ -69,4 +69,4 @@ The app follows the language set for it in the iPhone's Settings. `Localizable.x
 
 This shapes the design, but no code for it runs in the app today:
 
-- **Apple Watch app and widgets.** The core and the Health reader already compile for watchOS, but there is no watch app.
+- **Widgets and the watch face.** The [Apple Watch app](../algorithms/apple-watch.md) is built, and only shows what the iPhone sends it.

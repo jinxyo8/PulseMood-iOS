@@ -7,6 +7,8 @@ struct CompanionView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var phase
+    /// The Watch with the wrist down.
+    @Environment(\.isLuminanceReduced) private var isDimmed
     @State private var isVisible = false
     @State private var isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// Nil while it stands still.
@@ -14,7 +16,7 @@ struct CompanionView: View {
 
     var body: some View {
         let look = companion.mood.look, onDark = scheme == .dark
-        let moves = companion.moves(.init(isVisible: isVisible, isActive: phase == .active, isLowPower: isLowPower, reducesMotion: reducesMotion))
+        let moves = companion.moves(.init(isVisible: isVisible, isActive: phase == .active && !isDimmed, isLowPower: isLowPower, reducesMotion: reducesMotion))
         Group {
             if moves, let motion {
                 TimelineView(.animation(minimumInterval: 1 / 30)) { context in

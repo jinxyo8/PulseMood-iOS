@@ -60,13 +60,6 @@ enum Show {
     }
 }
 
-extension ReportLanguage {
-    /// The language iOS picked for the app: Settings > Apps > PulseMood > Language.
-    static var app: ReportLanguage {
-        Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? .chinese : .english
-    }
-}
-
 struct MarkdownReport: Transferable {
     let name: String
     let text: String

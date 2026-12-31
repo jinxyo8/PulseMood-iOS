@@ -1,0 +1,86 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "No result here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有结果"
+          }
+        }
+      }
+    },
+    "Open PulseMood on your iPhone to look again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 iPhone 上打开 PulseMood 重新查看。"
+          }
+        }
+      }
+    },
+    "Open PulseMood on your iPhone. In Data > Apple Watch you can turn on Show on Apple Watch." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 iPhone 上打开 PulseMood。可以在“数据”>“Apple Watch”中打开“在 Apple Watch 上显示”。"
+          }
+        }
+      }
+    },
+    "Reasons" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原因"
+          }
+        }
+      }
+    },
+    "Show character" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示角色"
+          }
+        }
+      }
+    },
+    "Update needed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要更新"
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新于 %@"
+          }
+        }
+      }
+    },
+    "Your iPhone has a newer PulseMood. Update it on this Watch to see the result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 上的 PulseMood 版本较新。请更新这块手表上的 PulseMood 以查看结果。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

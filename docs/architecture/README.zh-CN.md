@@ -69,4 +69,4 @@
 
 以下内容影响了设计，但目前应用中没有运行相关代码：
 
-- **Apple Watch 应用和小组件**：核心和健康数据读取部分已可为 watchOS 编译，但还没有手表应用。
+- **小组件和表盘**：[Apple Watch 应用](../algorithms/apple-watch.zh-CN.md)已实现，它只显示 iPhone 发来的内容。
