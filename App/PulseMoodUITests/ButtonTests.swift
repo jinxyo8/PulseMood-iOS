@@ -883,7 +883,7 @@ final class ButtonTests: XCTestCase {
         _ = row.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
         // A fast swipe can pass it. A list keeps only the rows near the screen, so look for it on the way back.
-        for _ in 0..<(andBack ? 12 : 0) where !(row.exists && row.isHittable) { app.swipeDown(velocity: .slow) }
+        for _ in 0..<(andBack ? 12 : 0) where !row.exists { app.swipeDown(velocity: .slow) }
         return row.exists
     }
 
