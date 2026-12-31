@@ -386,8 +386,9 @@ import Testing
 
     /// W9, and what is said meanwhile.
     @Test func noNewNightIsOnlySaidOnItsDay() throws {
-        let k = ready()
-        #expect(k.page(at: now, in: utc) == .nothing)
+        let k = keeper()
+        k.reconcile(.noMessage, now: now)
+        #expect(k.page(at: now, in: utc) == .nothing, "Never sent anything")
         let none = RecoverySnapshot(.nothingNew(nil), record: 1, number: 6, healthReadAt: now, now: now)
         k.take(try JSONEncoder().encode(WatchMessage(none)), now: now)
         #expect(k.page(at: now.addingTimeInterval(3600), in: utc) == .noNewNight(none))

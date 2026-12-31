@@ -212,6 +212,7 @@ public final class WatchKeeper {
 
     /// Once connected, or when that failed.
     public func reconcile(_ found: Check, now: Date) {
+        if place == nil { open(now: now) }
         check = found
         if case .message(let data) = found {
             // The system hands over its newest, so this may set the order anew. Nothing else may.
