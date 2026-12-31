@@ -38,7 +38,7 @@ struct FaceView: View {
             HStack(spacing: 6) {
                 if c.hasCharacter { StillCompanion(mood: mood).frame(width: 34, height: 34).widgetAccentable() }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: words.night(c.night, isLast: !isDated, locale: .current)).font(.caption2).foregroundStyle(.secondary)
+                    Text(verbatim: words.night(c.night, isLast: !isDated, locale: .current)).font(.caption2).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(.secondary)
                     Text(verbatim: words.title(c.state)).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                     if c.isLimited { Text(verbatim: words.limitedData).font(.caption2).lineLimit(1).minimumScaleFactor(0.7) }
                 }
@@ -51,10 +51,12 @@ struct FaceView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    if c.hasCharacter { StillCompanion(mood: mood).frame(width: 22, height: 22).widgetAccentable() }
+                    if c.hasCharacter { StillCompanion(mood: mood).frame(width: 18, height: 18).widgetAccentable() }
                     small(c)
                 }
-                .padding(3)
+                // The circle is narrower where the word is.
+                .padding(.horizontal, 6)
+                .padding(.bottom, c.hasCharacter ? 3 : 0)
             }
         }
     }

@@ -22,12 +22,12 @@ public struct RecoveryTexts: Sendable {
     /// For the smallest places on a watch face. VoiceOver reads the whole title.
     public func small(_ s: OvernightRecovery.State) -> String {
         switch s {
-        case .more: t("More", "高于平时")
+        case .more: t("More", "较高")
         case .usual: t("Usual", "相近")
-        case .less: t("Less", "低于平时")
-        case .oneSignal: t("1 signal", "单项变化")
+        case .less: t("Less", "较低")
+        case .oneSignal: t("1 signal", "单项")
         case .disagree: t("Mixed", "不一致")
-        case .notEnoughData: t("Low data", "数据不足")
+        case .notEnoughData: t("Low data", "数据少")
         }
     }
 
