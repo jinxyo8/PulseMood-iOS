@@ -19,13 +19,17 @@ struct ResultView: View {
                 ScrollView {
                     Group {
                         if redaction.contains(.privacy) { Hidden() } else { switch page {
-                        case .starting: EmptyView()
+                        case .starting: ProgressView().frame(maxWidth: .infinity).padding(.top)
                         case .result(let snapshot): ResultPage(snapshot: snapshot, now: now) { path.append(Reasons()) }
                         case .noNewNight(let snapshot):
                             Notice(title: RecoveryTexts.app.noNewNight, snapshot: snapshot, now: now) { Text("Open PulseMood on your iPhone to check again.") }
                         case .nothing:
                             Notice(title: String(localized: "No result here"), snapshot: nil, now: now) {
                                 Text("Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch.")
+                            }
+                        case .unchecked:
+                            Notice(title: String(localized: "Couldn't check"), snapshot: nil, now: now) {
+                                Text("It isn't known whether the last result still counts. Open PulseMood on your iPhone.")
                             }
                         case .needsUpdate:
                             Notice(title: String(localized: "Update needed"), snapshot: nil, now: now) {

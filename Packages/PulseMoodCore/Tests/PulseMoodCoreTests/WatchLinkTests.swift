@@ -94,7 +94,7 @@ import Testing
         // Turned on again with the same result: newer than the deletion, or the Watch would turn it down.
         t.update(Self.made, record: record, now: now.addingTimeInterval(60), zone: utc)
         let watch = keeper()
-        watch.reconcile(with: try #require(air.active?.message), now: now)
+        watch.reconcile(.message(try #require(air.active?.message)), now: now)
         s.turnOn(sending: t.renewed(now: now), now: now)
         #expect(try watch.take(#require(air.active?.message), now: now) && watch.snapshot?.state == t.snapshot?.state)
         // After two days, whatever any Watch had is gone by itself.
@@ -180,7 +180,7 @@ import Testing
     }
     private func ready() -> WatchKeeper {
         let k = restarted()
-        k.reconcile(with: nil, now: now)
+        k.reconcile(.noMessage, now: now)
         return k
     }
     private func result(_ number: Int, record: Int = 1) throws -> Data {
@@ -214,7 +214,7 @@ import Testing
         let again = restarted()
         #expect((watchFile.data == nil) == canDelete && again.snapshot == nil)
         #expect(try !again.take(result(5), now: now))
-        again.reconcile(with: nil, now: now)
+        again.reconcile(.noMessage, now: now)
         #expect(again.page(at: now, in: utc) == .nothing)
     }
 
@@ -224,10 +224,77 @@ import Testing
         k.take(try result(5), now: now)
         (watchFile.canSave, watchFile.canDelete, placeFile.canSave) = (false, false, false)
         k.take(try deletion(6), now: now)
+        for found in [WatchKeeper.Check.noMessage, .failed] {
+            let again = restarted()
+            #expect(again.page(at: now, in: utc) == .starting)
+            again.reconcile(found, now: now)
+            #expect(again.page(at: now, in: utc) == .unchecked)
+            again.reconcile(.message(try deletion(6)), now: now)
+            #expect(again.page(at: now, in: utc) == .nothing)
+        }
+        // Written as soon as that works, without another message.
         let again = restarted()
-        #expect(again.page(at: now, in: utc) == .starting)
-        again.reconcile(with: try deletion(6), now: now)
-        #expect(again.page(at: now, in: utc) == .nothing)
+        again.reconcile(.message(try deletion(6)), now: now)
+        placeFile.canSave = true
+        again.open(now: now)
+        let last = ready()
+        #expect(try last.snapshot == nil && !last.take(result(5), now: now))
+    }
+
+    /// Whatever the order of arrival, the newest counts once the place can be read.
+    @Test func whileNothingCanBeTakenTheNewestIsHeld() throws {
+        func after(_ messages: [Data]) throws -> WatchKeeper {
+            (placeFile.data, watchFile.data) = (nil, nil)
+            ready().take(try result(5), now: now)
+            placeFile.isLocked = true
+            let k = restarted()
+            k.reconcile(.noMessage, now: now)
+            for m in messages { #expect(!k.take(m, now: now)) }
+            #expect(k.page(at: now, in: utc) == .unchecked)
+            placeFile.isLocked = false
+            k.open(now: now)
+            return k
+        }
+        #expect(try after([deletion(9), result(7)]).page(at: now, in: utc) == .nothing)
+        #expect(try after([result(7), deletion(9)]).page(at: now, in: utc) == .nothing)
+        let update = try after([later(12), result(10)])
+        #expect(try update.page(at: now, in: utc) == .needsUpdate && !update.take(result(11), now: now))
+        #expect(try shows(after([result(8), result(11), result(9)])) == 11)
+        let unreadable = Data("no JSON".utf8)
+        #expect(try after([result(8), unreadable]).page(at: now, in: utc) == .needsUpdate)
+        #expect(try after([unreadable, result(8)]).page(at: now, in: utc) == .result(#require(after([result(8)]).snapshot)))
+        #expect(try after([]).page(at: now, in: utc) == .unchecked)
+    }
+
+    /// Without the place it isn't known what is old. Only the last message of the iPhone can say it.
+    @Test func aDamagedPlaceTrustsNothingOnTheDisk() throws {
+        for damaged in [Data(), Data("no JSON".utf8)] {
+            ready().take(try result(5, record: 2), now: now)
+            placeFile.data = damaged
+            let k = restarted()
+            #expect(k.snapshot == nil && watchFile.data == nil)
+            #expect(try !k.take(result(3), now: now) && k.page(at: now, in: utc) == .starting)
+            k.reconcile(.message(try deletion(6, record: 2)), now: now)
+            #expect(try k.page(at: now, in: utc) == .nothing && !k.take(result(5, record: 2), now: now))
+            placeFile.data = damaged
+            let failed = restarted()
+            failed.reconcile(.failed, now: now)
+            #expect(failed.page(at: now, in: utc) == .unchecked)
+        }
+    }
+
+    @Test func afterAFailedConnectionNothingIsClaimed() throws {
+        let k = restarted()
+        k.reconcile(.failed, now: now)
+        #expect(k.page(at: now, in: utc) == .unchecked)
+        #expect(try k.take(result(5), now: now) && shows(k) == 5)
+        let again = restarted()
+        again.reconcile(.failed, now: now)
+        #expect(again.page(at: now, in: utc) == .unchecked)
+        again.reconcile(.message(try result(5)), now: now)
+        #expect(shows(again) == 5)
+        k.take(try deletion(6), now: now)
+        #expect(ready().page(at: now, in: utc) == .nothing)
     }
 
     /// A result that couldn't be saved comes back with the same message, but not after a deletion.
@@ -238,7 +305,7 @@ import Testing
         #expect(shows(k) == 5)
         watchFile.canSave = true
         let again = restarted()
-        again.reconcile(with: try result(5), now: now)
+        again.reconcile(.message(try result(5)), now: now)
         #expect(shows(again) == 5)
         again.take(try deletion(6), now: now)
         #expect(try !again.take(result(6), now: now))
@@ -249,8 +316,8 @@ import Testing
         ready().take(try deletion(6), now: now)
         placeFile.isLocked = true
         let k = restarted()
-        k.reconcile(with: try result(5), now: now)
-        #expect(k.page(at: now, in: utc) == .nothing)
+        k.reconcile(.message(try result(5)), now: now)
+        #expect(k.page(at: now, in: utc) == .unchecked)
         #expect(try !k.take(result(7), now: now) && k.snapshot == nil)
         placeFile.isLocked = false
         k.open(now: now)
@@ -261,7 +328,7 @@ import Testing
         old.take(try result(5), now: now)
         placeFile.isLocked = false
         old.open(now: now)
-        old.reconcile(with: nil, now: now)
+        old.reconcile(.message(try result(7)), now: now)
         #expect(shows(old) == 7)
     }
 
@@ -270,13 +337,13 @@ import Testing
         ready().take(try result(5), now: now)
         watchFile.isLocked = true
         let k = restarted()
-        k.reconcile(with: try result(6), now: now)
+        k.reconcile(.message(try result(6)), now: now)
         #expect(shows(k) == 6)
         watchFile.isLocked = false
         // The file still has the older one, which is never opened.
         let again = restarted()
         #expect(again.snapshot == nil)
-        again.reconcile(with: try result(6), now: now)
+        again.reconcile(.message(try result(6)), now: now)
         #expect(shows(again) == 6)
     }
 
@@ -337,7 +404,7 @@ import Testing
         ready().take(try result(5), now: now)
         let k = restarted()
         #expect(k.snapshot?.number == 5 && k.page(at: now, in: utc) == .starting)
-        k.reconcile(with: try result(5), now: now)
+        k.reconcile(.message(try result(5)), now: now)
         #expect(shows(k) == 5)
     }
 

@@ -17,6 +17,7 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 | A result | Which night, the result in words, whether the data is limited, the character, a button for the reasons, and when Health was read |
 | "There is no new night", from the same day | "No new night", and that opening the app on the iPhone looks again |
 | Nothing, a deletion, or something too old | "No result here", and where to turn it on. It isn't known which of these it is, so it isn't guessed |
+| Something that couldn't be compared with the last message of the iPhone | "Couldn't check", and to open the app on the iPhone. The result isn't shown, because a deletion may have been missed |
 | Something from a newer version of PulseMood | "Update needed". What was there before is taken away, because it may be wrong by now |
 
 - **The words come first.** The [character](character-and-tone.md) is small, repeats them, and can be turned off on the Watch, below the reasons. With the wrist down it stands still.
@@ -24,6 +25,7 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 - After midnight the night is shown with its date. At noon of the next day it goes, also if the Watch is offline or the app stays open.
 - If the Watch is set to hide sensitive content with the wrist down, every page shows only "Hidden" and a gray character without eyes.
 - What was saved on the Watch is shown only after the last message of the iPhone has been looked at. That takes a moment and needs no connection.
+- A moving character means: the newest result that has arrived, about last night. It doesn't mean that the iPhone has just read Health. That time is always shown.
 
 ## Four separate promises
 
@@ -38,7 +40,7 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 
 - Each message has the time its record began, a number that only goes up, the version of its content, and the content. The first three never change their form. So a Watch app that can't read the content still knows its order, and nothing older comes back.
 - iOS keeps only the newest message and delivers it when it reaches the Watch, also while neither app is open.
-- The Watch keeps the place of the newest message in a file of its own. That file says nothing about the user, stays readable while the Watch is locked, and is written first. A saved result is opened only if it belongs to that message. While the place can't be read, nothing is taken and nothing is shown.
+- The Watch keeps the place of the newest message in a file of its own. That file says nothing about the user, stays readable while the Watch is locked, and is written first. A saved result is opened only if it belongs to that message. While the place can't be read, nothing is shown, and only the newest message is held until it can. If that file is damaged, nothing on the disk is trusted, and the last message of the iPhone decides.
 - The iPhone stores a deletion before it sends it, and tries again after a restart, whether the switch is on or off.
 - iOS uses one Watch at a time. For each one the iPhone notes whether it may still hold something. A Watch that comes back later gets the deletion it missed.
 - **Delete saved data** also turns the switch off.

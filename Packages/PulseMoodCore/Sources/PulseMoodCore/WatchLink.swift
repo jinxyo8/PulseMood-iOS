@@ -155,14 +155,30 @@ public final class WatchKeeper {
         var needsUpdate = false
     }
 
+    /// What looking at the last message of the iPhone led to.
+    public enum Check: Hashable, Sendable {
+        /// Not looked yet.
+        case starting
+        case message(Data)
+        /// Connected, but there was none.
+        case noMessage
+        case failed
+    }
+
     /// Never a deletion.
     public private(set) var snapshot: RecoverySnapshot?
+    /// It comes from the disk, and no message has confirmed it since. It isn't shown then: a newer deletion may not have been saved.
+    private var isUnconfirmed = false
     /// Nil until it could be read. Before that nothing is shown and nothing is taken.
     private var place: Place?
-    /// The last message of the iPhone has been looked at since the start. What was saved isn't shown before.
-    private var isReconciled = false
-    /// Arrived before the place could be read.
-    private var held: Data?
+    /// Its file was damaged, so it isn't known what was the newest. Only the last message of the iPhone can say that.
+    private var isPlaceLost = false
+    /// Writing it failed. Tried again whenever the app is looked at.
+    private var isPlaceUnsaved = false
+    private var check = Check.starting
+    /// The newest that arrived before it could be taken, and whether something unreadable came after it.
+    private var held: (order: RecoverySnapshot.Order, data: Data)?
+    private var heldUnreadable: Data?
     private let file: any TodayFile
     private let placeFile: any TodayFile
 
@@ -172,42 +188,67 @@ public final class WatchKeeper {
     public func open(now: Date) {
         if place == nil {
             do {
-                // One that is damaged says nothing. Then what was saved can't be trusted either.
-                place = try placeFile.load().map { (try? JSONDecoder().decode(Place.self, from: $0)) ?? Place() } ?? Place()
+                if let data = try placeFile.load() {
+                    let saved = try? JSONDecoder().decode(Place.self, from: data)
+                    (place, isPlaceLost) = (saved ?? Place(), saved == nil)
+                } else {
+                    place = Place()
+                }
             } catch { return }
         }
+        if isPlaceUnsaved, let place { save(place) }
         if snapshot == nil, let place {
             if !place.hasContent || place.needsUpdate {
                 // It should be gone already.
-                try? file.delete()
+                removeFile()
             } else if let data = try? file.load() {
                 // Only if it is the one that belongs to the newest message.
-                if let saved = try? RecoverySnapshot.decode(data), saved.order == place.order { snapshot = saved } else { try? file.delete() }
+                if let saved = try? RecoverySnapshot.decode(data), saved.order == place.order { (snapshot, isUnconfirmed) = (saved, true) } else { removeFile() }
             }
         }
-        if let held {
-            self.held = nil
-            take(held, now: now)
-        }
+        takeHeld(now: now)
         expire(now: now)
     }
 
-    /// Once connected, with the last message of the iPhone, or nil if there never was one.
-    public func reconcile(with message: Data?, now: Date) {
-        if let message { take(message, now: now) }
-        isReconciled = true
+    /// Once connected, or when that failed.
+    public func reconcile(_ found: Check, now: Date) {
+        check = found
+        if case .message(let data) = found { take(data, now: now) }
+        takeHeld(now: now)
         expire(now: now)
+    }
+
+    /// Whether the order of a message can be judged.
+    private var canTake: Bool { place != nil && !(isPlaceLost && check == .starting) }
+
+    private func takeHeld(now: Date) {
+        guard canTake else { return }
+        let waiting = [held?.data, heldUnreadable].compactMap(\.self)
+        (held, heldUnreadable) = (nil, nil)
+        for data in waiting { take(data, now: now) }
     }
 
     /// Returns whether anything changed, so that the watch face is only asked to draw again then.
     @discardableResult public func take(_ data: Data, now: Date) -> Bool {
         if place == nil { open(now: now) }
-        guard let place else { held = data; return false }
-        guard let message = try? JSONDecoder().decode(WatchMessage.self, from: data) else {
+        let message = try? JSONDecoder().decode(WatchMessage.self, from: data)
+        guard canTake, let place else {
+            if let message {
+                if held.map({ $0.order < message.order }) ?? true { (held, heldUnreadable) = ((message.order, data), nil) }
+            } else {
+                heldUnreadable = data
+            }
+            return false
+        }
+        guard let message else {
             // Not even its order is known. What is here may be wrong by now, so it goes.
             guard !place.needsUpdate else { return false }
             keep(nil, Place(order: place.order, hasContent: false, needsUpdate: true))
             return true
+        }
+        if message.order == place.order, snapshot != nil {
+            defer { isUnconfirmed = false }
+            return isUnconfirmed
         }
         // The same message again counts only if its content was lost here, or couldn't be read before an update.
         let isMissing = place.hasContent && snapshot == nil && message.order == place.order
@@ -241,13 +282,18 @@ public final class WatchKeeper {
         case noNewNight(RecoverySnapshot)
         /// Never turned on, turned off, deleted or too old. Which of these isn't known here, so it isn't guessed.
         case nothing
+        /// It couldn't be found out what the newest is.
+        case unchecked
         case needsUpdate
     }
 
     public func page(at now: Date, in zone: TimeZone) -> Page {
-        guard isReconciled else { return .starting }
-        if place?.needsUpdate == true { return .needsUpdate }
-        guard let snapshot, !snapshot.isOver(at: now) else { return .nothing }
+        if check == .starting { return .starting }
+        guard let place, !isPlaceLost else { return .unchecked }
+        if place.needsUpdate { return .needsUpdate }
+        // `expire` may not have run yet.
+        if let snapshot, snapshot.isOver(at: now) { return .nothing }
+        guard let snapshot, !isUnconfirmed else { return snapshot != nil || place.hasContent || check == .failed ? .unchecked : .nothing }
         if snapshot.kind == .result { return .result(snapshot) }
         // Tomorrow there may be one that the iPhone hasn't looked for yet.
         return LocalDay(snapshot.madeAt, in: zone) == LocalDay(now, in: zone) ? .noNewNight(snapshot) : .nothing
@@ -255,12 +301,24 @@ public final class WatchKeeper {
 
     /// The place first: from then on, nothing older on the disk is opened, also if it can't be replaced or deleted.
     private func keep(_ next: RecoverySnapshot?, _ place: Place) {
-        (snapshot, self.place) = (next, place)
-        if let data = try? JSONEncoder().encode(place) { try? placeFile.save(data) }
-        guard let next, (try? file.save(next.encoded())) != nil else {
-            try? file.delete()
-            return
-        }
+        (snapshot, isUnconfirmed, self.place, isPlaceLost) = (next, false, place, false)
+        // Something has arrived, so there is a connection after all.
+        if check == .failed { check = .noMessage }
+        save(place)
+        if let next, let data = try? next.encoded(), (try? file.save(data)) != nil { return }
+        removeFile()
+    }
+
+    private func save(_ place: Place) {
+        do {
+            try placeFile.save(JSONEncoder().encode(place))
+            isPlaceUnsaved = false
+        } catch { isPlaceUnsaved = true }
+    }
+
+    private func removeFile() {
+        // Without its content it can't be opened either.
+        do { try file.delete() } catch { try? file.save(Data()) }
     }
 }
 

@@ -202,7 +202,7 @@ jobs:
           WAIT=30 watch watch-app-usual-en -madeUp usual -AppleLanguages "(en)"
           LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
           for LANGUAGE in en zh-Hans; do
-            for RESULT in more less one_signal not_enough_data none newer; do
+            for RESULT in more less one_signal not_enough_data none failed newer; do
               watch "watch-app-$RESULT-$LANGUAGE" -madeUp "$RESULT" -AppleLanguages "($LANGUAGE)"
             done
             watch "watch-app-dated-$LANGUAGE" -madeUp less -dated YES -AppleLanguages "($LANGUAGE)"

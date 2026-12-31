@@ -1,12 +1,32 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Couldn't check" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认"
+          }
+        }
+      }
+    },
     "Hidden" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已隐藏"
+          }
+        }
+      }
+    },
+    "It isn't known whether the last result still counts. Open PulseMood on your iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确定最近的结果是否仍然有效。请在 iPhone 上打开 PulseMood。"
           }
         }
       }

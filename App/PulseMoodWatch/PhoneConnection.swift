@@ -31,7 +31,10 @@ final class PhoneConnection: NSObject {
     }
 
     /// The result can't be read while the Watch is locked, and a deadline may have passed. So both are looked at again with the app.
-    func resume() { keeper.open(now: .now) }
+    func resume() {
+        keeper.open(now: .now)
+        if hasFailed { WCSession.default.activate() }
+    }
 
     /// watchOS gives the app time in the background until everything has arrived.
     func keep(_ task: WKWatchConnectivityRefreshBackgroundTask) {
@@ -56,8 +59,7 @@ extension PhoneConnection: WCSessionDelegate {
         let data = session.receivedApplicationContext[WatchMessage.key] as? Data, failed = state != .activated
         Task { @MainActor in
             hasFailed = failed
-            // Without a connection there is no newer message either.
-            keeper.reconcile(with: data, now: .now)
+            keeper.reconcile(failed ? .failed : data.map { .message($0) } ?? .noMessage, now: .now)
             finish()
         }
     }
@@ -68,7 +70,7 @@ extension PhoneConnection: WCSessionDelegate {
 }
 
 #if DEBUG && targetEnvironment(simulator)
-/// `-madeUp less`, `-madeUp none` or `-madeUp newer`, and `-dated YES`: for the pictures. Never on disk.
+/// `-madeUp less`, `none`, `failed` or `newer`, and `-dated YES`: for the pictures. Never on disk.
 @MainActor private enum MadeUp {
     final class NoFile: TodayFile {
         func load() throws -> Data? { nil }
@@ -76,17 +78,21 @@ extension PhoneConnection: WCSessionDelegate {
         func delete() throws {}
     }
 
+    private static func message(_ made: RecoverySnapshot) -> WatchKeeper.Check { (try? JSONEncoder().encode(WatchMessage(made))).map { .message($0) } ?? .failed }
+
     static let keeper: WatchKeeper? = {
         guard let name = UserDefaults.standard.string(forKey: "madeUp") else { return nil }
         let keeper = WatchKeeper(file: NoFile(), place: NoFile()), now = Date.now
         if let state = OvernightRecovery.State(rawValue: name) {
             let made = RecoverySnapshot.madeUp(state, isDated: UserDefaults.standard.bool(forKey: "dated"), now: now, zone: .current)
-            keeper.reconcile(with: try? JSONEncoder().encode(WatchMessage(made)), now: now)
+            keeper.reconcile(message(made), now: now)
         } else if name == "none" {
             let none = RecoverySnapshot(.nothingNew(nil), record: 0, number: 1, healthReadAt: now, now: now)
-            keeper.reconcile(with: try? JSONEncoder().encode(WatchMessage(none)), now: now)
+            keeper.reconcile(message(none), now: now)
+        } else if name == "failed" {
+            keeper.reconcile(.failed, now: now)
         } else if name == "newer" {
-            keeper.reconcile(with: Data("later".utf8), now: now)
+            keeper.reconcile(.message(Data("later".utf8)), now: now)
         }
         return keeper
     }()
