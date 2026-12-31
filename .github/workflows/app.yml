@@ -202,14 +202,14 @@ jobs:
           WAIT=30 watch watch-app-usual-en -madeUp usual -AppleLanguages "(en)"
           LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
           for LANGUAGE in en zh-Hans; do
-            for RESULT in more less one_signal not_enough_data none failed newer; do
+            for RESULT in more less one_signal not_enough_data none nothing failed newer; do
               watch "watch-app-$RESULT-$LANGUAGE" -madeUp "$RESULT" -AppleLanguages "($LANGUAGE)"
             done
             watch "watch-app-dated-$LANGUAGE" -madeUp less -dated YES -AppleLanguages "($LANGUAGE)"
             watch "watch-app-large-$LANGUAGE" -madeUp less -AppleLanguages "($LANGUAGE)" $LARGE
             watch "watch-app-reasons-$LANGUAGE" -madeUp less -reasons YES -AppleLanguages "($LANGUAGE)"
-            # Nothing was ever sent.
-            watch "watch-app-nothing-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
+            # With the real connection, but no iPhone.
+            WAIT=12 watch "watch-app-alone-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
           done
       - name: Add the pictures kept by the button tests
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only && !inputs.pictures }}

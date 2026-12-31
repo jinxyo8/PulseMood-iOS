@@ -77,7 +77,7 @@ private struct ResultPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 SmallCharacter(snapshot: snapshot, now: now)
-                Button("Reasons", action: showReasons)
+                Button("Reasons", action: showReasons).controlSize(.small)
                 Updated(snapshot: snapshot, now: now)
             }
         }
@@ -144,7 +144,7 @@ private struct SmallCharacter: View {
     var body: some View {
         if isShown {
             CompanionView(companion: Companion(snapshot, now: now))
-                .frame(width: 56, height: 56)
+                .frame(width: 48, height: 48)
                 .frame(maxWidth: .infinity)
         }
     }

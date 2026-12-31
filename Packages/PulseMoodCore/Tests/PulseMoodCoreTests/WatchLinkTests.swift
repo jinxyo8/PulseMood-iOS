@@ -283,11 +283,32 @@ import Testing
         }
     }
 
+    @Test(arguments: [WatchKeeper.Check.noMessage, .failed]) func aLostOrderIsOnlySetByTheLastMessage(_ found: WatchKeeper.Check) throws {
+        ready().take(try deletion(6), now: now)
+        placeFile.data = Data("no JSON".utf8)
+        let k = restarted()
+        #expect(try !k.take(result(5), now: now))
+        k.reconcile(found, now: now)
+        #expect(k.page(at: now, in: utc) == .unchecked)
+        // Also one that arrives after that, and one that can't be read.
+        #expect(try !k.take(result(4), now: now) && !k.take(Data("no JSON".utf8), now: now))
+        k.reconcile(.message(Data("no JSON".utf8)), now: now)
+        k.open(now: now)
+        #expect(k.page(at: now, in: utc) == .unchecked && k.snapshot == nil)
+        #expect(try !k.take(result(5), now: now))
+        k.reconcile(.message(try deletion(6)), now: now)
+        #expect(k.page(at: now, in: utc) == .nothing)
+        #expect(try !k.take(result(5), now: now) && k.take(result(7), now: now) && shows(k) == 7)
+        #expect(try !ready().take(result(6), now: now))
+    }
+
     @Test func afterAFailedConnectionNothingIsClaimed() throws {
         let k = restarted()
-        k.reconcile(.failed, now: now)
+        k.stopWaiting(now: now)
         #expect(k.page(at: now, in: utc) == .unchecked)
         #expect(try k.take(result(5), now: now) && shows(k) == 5)
+        k.stopWaiting(now: now)
+        #expect(shows(k) == 5)
         let again = restarted()
         again.reconcile(.failed, now: now)
         #expect(again.page(at: now, in: utc) == .unchecked)

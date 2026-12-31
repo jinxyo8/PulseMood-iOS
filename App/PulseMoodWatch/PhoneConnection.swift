@@ -28,12 +28,25 @@ final class PhoneConnection: NSObject {
         watchers = [session.observe(\.activationState) { [weak self] _, _ in Task { @MainActor in self?.finish() } },
                     session.observe(\.hasContentPending) { [weak self] _, _ in Task { @MainActor in self?.finish() } }]
         session.activate()
+        // Without the app on the iPhone there may never be an answer.
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            keeper.stopWaiting(now: .now)
+        }
     }
 
     /// The result can't be read while the Watch is locked, and a deadline may have passed. So both are looked at again with the app.
     func resume() {
+        #if DEBUG && targetEnvironment(simulator)
+        if MadeUp.keeper != nil { return }
+        #endif
         keeper.open(now: .now)
-        if hasFailed { WCSession.default.activate() }
+        let session = WCSession.default
+        if hasFailed {
+            session.activate()
+        } else if session.activationState == .activated {
+            keeper.reconcile(Self.check(session.receivedApplicationContext), now: .now)
+        }
     }
 
     /// watchOS gives the app time in the background until everything has arrived.
@@ -48,6 +61,9 @@ final class PhoneConnection: NSObject {
         tasks = []
     }
 
+    /// The newest message, which watchOS keeps also over a restart.
+    private nonisolated static func check(_ context: [String: Any]) -> WatchKeeper.Check { (context[WatchMessage.key] as? Data).map { .message($0) } ?? .noMessage }
+
     private func take(_ data: Data?) {
         if let data { keeper.take(data, now: .now) }
         finish()
@@ -56,10 +72,10 @@ final class PhoneConnection: NSObject {
 
 extension PhoneConnection: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: (any Error)?) {
-        let data = session.receivedApplicationContext[WatchMessage.key] as? Data, failed = state != .activated
+        let failed = state != .activated, found = failed ? WatchKeeper.Check.failed : Self.check(session.receivedApplicationContext)
         Task { @MainActor in
             hasFailed = failed
-            keeper.reconcile(failed ? .failed : data.map { .message($0) } ?? .noMessage, now: .now)
+            keeper.reconcile(found, now: .now)
             finish()
         }
     }
@@ -70,7 +86,7 @@ extension PhoneConnection: WCSessionDelegate {
 }
 
 #if DEBUG && targetEnvironment(simulator)
-/// `-madeUp less`, `none`, `failed` or `newer`, and `-dated YES`: for the pictures. Never on disk.
+/// `-madeUp less`, `none`, `nothing`, `failed` or `newer`, and `-dated YES`: for the pictures. Never on disk.
 @MainActor private enum MadeUp {
     final class NoFile: TodayFile {
         func load() throws -> Data? { nil }
@@ -89,6 +105,8 @@ extension PhoneConnection: WCSessionDelegate {
         } else if name == "none" {
             let none = RecoverySnapshot(.nothingNew(nil), record: 0, number: 1, healthReadAt: now, now: now)
             keeper.reconcile(message(none), now: now)
+        } else if name == "nothing" {
+            keeper.reconcile(.noMessage, now: now)
         } else if name == "failed" {
             keeper.reconcile(.failed, now: now)
         } else if name == "newer" {

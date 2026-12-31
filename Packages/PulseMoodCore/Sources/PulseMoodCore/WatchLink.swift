@@ -171,7 +171,7 @@ public final class WatchKeeper {
     private var isUnconfirmed = false
     /// Nil until it could be read. Before that nothing is shown and nothing is taken.
     private var place: Place?
-    /// Its file was damaged, so it isn't known what was the newest. Only the last message of the iPhone can say that.
+    /// Its file was damaged, so it isn't known what was the newest. Only the last message, as the system keeps it, can say that.
     private var isPlaceLost = false
     /// Writing it failed. Tried again whenever the app is looked at.
     private var isPlaceUnsaved = false
@@ -213,13 +213,20 @@ public final class WatchKeeper {
     /// Once connected, or when that failed.
     public func reconcile(_ found: Check, now: Date) {
         check = found
-        if case .message(let data) = found { take(data, now: now) }
+        if case .message(let data) = found {
+            // The system hands over its newest, so this may set the order anew. Nothing else may.
+            if (try? JSONDecoder().decode(WatchMessage.self, from: data)) != nil { (isPlaceLost, heldUnreadable) = (false, nil) }
+            take(data, now: now)
+        }
         takeHeld(now: now)
         expire(now: now)
     }
 
+    /// The connection takes too long. The page says so, until something comes after all.
+    public func stopWaiting(now: Date) { if check == .starting { reconcile(.failed, now: now) } }
+
     /// Whether the order of a message can be judged.
-    private var canTake: Bool { place != nil && !(isPlaceLost && check == .starting) }
+    private var canTake: Bool { place != nil && !isPlaceLost }
 
     private func takeHeld(now: Date) {
         guard canTake else { return }
