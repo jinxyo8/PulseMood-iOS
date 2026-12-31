@@ -2,7 +2,7 @@
 
 [简体中文](apple-watch.zh-CN.md)
 
-**Status: the app is built and runs on a simulated Watch. Not tried on a real one yet. The watch face comes later.**
+**Status: the app is built and runs on a simulated Watch, and the watch face is built. Neither has been tried on a real Watch yet.**
 
 The Watch app shows the last [recovery result](overnight-recovery.md) of the iPhone. It calculates nothing, reads nothing from Health and sends nothing back. It also has the [breathing exercise](breathing-and-reminders.md#the-exercise), which needs no result and no iPhone.
 
@@ -27,6 +27,24 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 - What was saved on the Watch is shown only after the last message of the iPhone has been looked at. That takes a moment and needs no connection.
 - A moving character means: the newest result that has arrived, about last night. It doesn't mean that the iPhone has just read Health. That time is always shown.
 
+## The watch face
+
+Others can see a watch face, so it has a switch of its own: **Watch face > Show on watch face** in PulseMood on the Watch, below the last result. It is off at first. PulseMood can be put on a watch face before that, and then shows only the gray character without eyes.
+
+| Place | What it shows |
+| --- | --- |
+| Round | The character and one or two words, such as "Less" |
+| Corner | The character, with the result around it |
+| Wide | The character, which night, the result, and whether the data is limited |
+| One line | The result |
+
+- It shows a result exactly when the Watch app would, and never more: no signals, no reasons, no time. If the app says "Couldn't check", the watch face is empty.
+- From midnight, only the wide place still shows the result, with its date. The others have no room for a date, so they show nothing. At noon it goes everywhere. Both moments are planned in advance, so this needs neither the iPhone nor the app.
+- Turned off, empty, too old and hidden look the same, so nobody can tell that there is something to hide.
+- It never moves. If the character is turned off on the Watch, the watch face shows only words.
+- The Watch app hands it these few words through the keychain of this Watch, because a free Apple account can't sign the usual shared folder. They never leave the Watch, and can be read while it is locked, after it was unlocked once since it started, because a watch face is drawn then too.
+- watchOS decides when a watch face is drawn again. How fast a new result or a deletion gets there, and what is seen on a dimmed or locked Watch, has to be checked on a real one.
+
 ## Four separate promises
 
 | | What holds |
@@ -47,4 +65,4 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 - There is no connection before the switch is turned on, and none once it is off and everything sent has expired.
 - The Watch changes only after PulseMood was open on the iPhone. There is no update in the background.
 
-On the Watch, the result is kept in a file that is encrypted while the Watch is locked and left out of backups.
+On the Watch, the result is kept in a file that is encrypted while the Watch is locked and left out of backups. Only the few words for the watch face can be read then, if that is turned on.

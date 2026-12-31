@@ -28,6 +28,7 @@
 - **“数据”>“角色与语气”**：简洁、温和或轻松，只改变昨晚结果下方的一句话，绝不改变结果（[规则](docs/algorithms/character-and-tone.zh-CN.md)）。
 - “心情”标签页：用五个词之一、标签和文字写下记录，保存在单独的文件中，可由你自行导出。每周回顾把记录和夜晚并排显示，绝不把它们联系起来（[规则](docs/algorithms/mood-notes.zh-CN.md)）。
 - Apple Watch 应用：以文字显示最近的结果，点按一次查看原因，并有一个小角色。默认关闭，在“数据”>“Apple Watch”中打开，不会收到任何测量值（[规则](docs/algorithms/apple-watch.zh-CN.md)）。
+- 表盘：用几个字显示最近的结果。它在手表上的 PulseMood 中有单独的开关，默认关闭，并在中午自行清空（[规则](docs/algorithms/apple-watch.zh-CN.md#表盘)）。
 - 一个命令行工具，用虚构数据生成报告。
 
 ### 值得了解的行为

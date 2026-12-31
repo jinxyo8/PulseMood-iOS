@@ -30,6 +30,8 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 
 **The last result on your Apple Watch, only if you turn it on.** The iPhone sends the saved result of the Today tab, without any measured value, over Apple's connection between your two devices. The Watch keeps only the newest one, encrypted while it is locked and left out of backups. It stops showing it at noon of the next day by itself. When you turn this off or delete a result, PulseMood asks the Watch to remove it. Delivery can take time, especially while the devices are disconnected, and PulseMood can't confirm when the Watch received the request ([details](docs/algorithms/apple-watch.md)).
 
+**The watch face, only if you also turn it on there.** Others can see it. It shows the result in a few words, and these are kept in the keychain of the Watch. Unlike everything else they can be read while the Watch is locked, because a watch face is drawn then too. They go together with the result in the Watch app.
+
 **Mood notes, if you write any.** The word, labels, text, time and time zone of each note, in a file of their own. They are never part of a report, a notification or the calibration summary. You can delete one, all, or everything, and export them yourself as a table that isn't encrypted ([details](docs/algorithms/mood-notes.md)). They aren't in backups, so without an export they are lost with the iPhone.
 
 **The reminder, if you turn it on.** Its time and weekdays are kept with the app's settings, which can be part of an iPhone backup. The iPhone shows the notifications itself. They say nothing about you, and nothing measured decides when they come. PulseMood doesn't keep that you did a breathing exercise, on the iPhone or on the Apple Watch.

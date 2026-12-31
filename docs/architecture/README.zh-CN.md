@@ -69,4 +69,4 @@
 
 以下内容影响了设计，但目前应用中没有运行相关代码：
 
-- **小组件和表盘**：[Apple Watch 应用](../algorithms/apple-watch.zh-CN.md)已实现，它只显示 iPhone 发来的内容。
+- **iPhone 上的小组件**：[Apple Watch 应用](../algorithms/apple-watch.zh-CN.md)及其表盘已实现，只显示 iPhone 发来的内容。

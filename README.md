@@ -30,8 +30,8 @@ The current release is a **data audit and calibration tool**. It doesn't score r
 | Keeps an on-device record of what it read, if you agree | Works |
 | English and Simplified Chinese | Works |
 | Shows personal baselines and trends from that record | Works. The rules are provisional |
-| Recovery results, breathing, reminders, mood notes, Apple Watch app | Built and tested on simulated devices. Not tried on real ones yet |
-| Daytime load, widgets, watch face | Planned later |
+| Recovery results, breathing, reminders, mood notes, Apple Watch app with watch face | Built and tested on simulated devices. Not tried on real ones yet |
+| Daytime load, widgets | Planned later |
 
 "Works" means that automated tests pass on a simulated iPhone and that it was tried on one real iPhone. What is still open is in the [roadmap](docs/roadmap/README.md#next).
 
@@ -66,6 +66,7 @@ The second command prints a report from made-up data. Add `--format zh` for Chin
 | `Packages/PulseMoodStore` | Keeps the on-device record with SwiftData. |
 | `App/PulseMood` | The SwiftUI app: Today, Trends, Mood and Data. |
 | `App/PulseMoodWatch` | The Apple Watch app. It shows the last result, if you turn that on. `App/Shared` holds what both apps use. |
+| `App/PulseMoodFace` | Its watch face, off until you turn it on there. `App/WatchShared` holds what the Watch app hands to it. |
 
 There are no third-party libraries. More in [architecture](docs/architecture/README.md).
 

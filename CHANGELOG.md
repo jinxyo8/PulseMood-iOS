@@ -28,6 +28,7 @@ The history of this repository starts with the version below. Earlier developmen
 - **Data > Character and tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).
 - Mood tab: notes with one of five words, labels and a text, in a file of their own, with an export you start yourself. A weekly look back shows notes and nights next to each other and never links them ([rules](docs/algorithms/mood-notes.md)).
 - Apple Watch app: the last result in words, its reasons one tap away, and the small character. It is off until you turn on **Data > Apple Watch**, and gets no measured value ([rules](docs/algorithms/apple-watch.md)).
+- Watch face: the last result in a few words. It has a switch of its own in PulseMood on the Watch, off at first, and empties itself at noon ([rules](docs/algorithms/apple-watch.md#the-watch-face)).
 - A command-line tool that prints a report from made-up data.
 
 ### Behaviour worth knowing

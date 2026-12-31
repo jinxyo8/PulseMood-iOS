@@ -69,4 +69,4 @@ The app follows the language set for it in the iPhone's Settings. `Localizable.x
 
 This shapes the design, but no code for it runs in the app today:
 
-- **Widgets and the watch face.** The [Apple Watch app](../algorithms/apple-watch.md) is built, and only shows what the iPhone sends it.
+- **Widgets on the iPhone.** The [Apple Watch app](../algorithms/apple-watch.md) and its watch face are built, and only show what the iPhone sends.
