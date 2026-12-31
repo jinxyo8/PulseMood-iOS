@@ -7,6 +7,14 @@ import Security
 struct FaceStore: TodayFile {
     private struct Failure: Error { let status: OSStatus }
 
+    /// For the watch face.
+    var reading: FaceContent.Reading {
+        do { return .found(try load()) } catch {
+            // This build may not use the keychain at all, so there is nothing to wait for.
+            return (error as? Failure)?.status == errSecMissingEntitlement ? .failed : .failedForNow
+        }
+    }
+
     private var item: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: "PulseMoodFace", kSecAttrAccount: "result", kSecUseDataProtectionKeychain: true]
     }

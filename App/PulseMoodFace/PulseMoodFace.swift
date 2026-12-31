@@ -32,14 +32,16 @@ private struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: .now, shown: nil) }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : entries()[0])
+        completion(context.isPreview ? placeholder(in: context) : plan().entries[0])
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        completion(Timeline(entries: entries(), policy: .never))
+        let plan = plan()
+        completion(Timeline(entries: plan.entries, policy: plan.again.map { .after($0) } ?? .never))
     }
 
-    private func entries() -> [Entry] {
-        FaceContent.plan((try? FaceStore().load()) ?? nil, from: .now).map { Entry(date: $0.from, shown: $0.shown) }
+    private func plan() -> (entries: [Entry], again: Date?) {
+        let plan = FaceContent.plan(FaceStore().reading, from: .now)
+        return (plan.moments.map { Entry(date: $0.from, shown: $0.shown) }, plan.again)
     }
 }

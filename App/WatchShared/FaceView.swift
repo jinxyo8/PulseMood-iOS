@@ -33,7 +33,7 @@ struct FaceView: View {
         let mood = Companion.mood(c.state)
         switch family {
         case .accessoryInline:
-            Text(verbatim: words.title(c.state))
+            Text(verbatim: words.line(c.state, isLimited: c.isLimited))
         case .accessoryRectangular:
             HStack(spacing: 6) {
                 if c.hasCharacter { StillCompanion(mood: mood).frame(width: 34, height: 34).widgetAccentable() }
@@ -46,7 +46,7 @@ struct FaceView: View {
             }
         case .accessoryCorner:
             Group { if c.hasCharacter { StillCompanion(mood: mood).widgetAccentable() } else { small(c) } }
-                .widgetLabel { Text(verbatim: words.title(c.state)) }
+                .widgetLabel { Text(verbatim: words.line(c.state, isLimited: c.isLimited)) }
         default:
             ZStack {
                 AccessoryWidgetBackground()
@@ -62,7 +62,7 @@ struct FaceView: View {
     }
 
     private func small(_ c: FaceContent) -> some View {
-        Text(verbatim: words.small(c.state)).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+        Text(verbatim: words.small(c.state, isLimited: c.isLimited)).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
     }
 
     @ViewBuilder private var plain: some View {

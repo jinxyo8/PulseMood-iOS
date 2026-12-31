@@ -15,7 +15,7 @@ final class PhoneConnection: NSObject {
         return WatchKeeper(file: TodayStore(), place: TodayStore(placeOfLastMessage: ()))
     }()
     static let showsOnFace = "showsOnWatchFace"
-    @ObservationIgnored private let face = FacePublisher(file: FaceStore()) { WidgetCenter.shared.reloadAllTimelines() }
+    @ObservationIgnored private let face = FacePublisher(file: FaceStore(), mark: TodayStore(markOfWatchFace: ())) { WidgetCenter.shared.reloadAllTimelines() }
     @ObservationIgnored private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     @ObservationIgnored private var watchers: [NSKeyValueObservation] = []
     @ObservationIgnored private var hasFailed = false

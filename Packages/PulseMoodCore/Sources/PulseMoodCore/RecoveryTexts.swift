@@ -19,9 +19,10 @@ public struct RecoveryTexts: Sendable {
         }
     }
 
-    /// For the smallest places on a watch face. VoiceOver reads the whole title.
-    public func small(_ s: OvernightRecovery.State) -> String {
-        switch s {
+    /// For the smallest places on a watch face. With limited data it becomes a question. VoiceOver reads the whole title.
+    public func small(_ s: OvernightRecovery.State, isLimited: Bool = false) -> String {
+        if isLimited { return small(s) + t("?", "？") }
+        return switch s {
         case .more: t("More", "较高")
         case .usual: t("Usual", "相近")
         case .less: t("Less", "较低")
@@ -30,6 +31,9 @@ public struct RecoveryTexts: Sendable {
         case .notEnoughData: t("Low data", "数据少")
         }
     }
+
+    /// For one line on a watch face.
+    public func line(_ s: OvernightRecovery.State, isLimited: Bool) -> String { isLimited ? small(s) + t(" · limited data", " · 依据有限") : title(s) }
 
     public func meaning(_ s: OvernightRecovery.State) -> String {
         switch s {

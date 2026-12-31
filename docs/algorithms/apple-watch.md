@@ -33,17 +33,18 @@ Others can see a watch face, so it has a switch of its own: **Watch face > Show 
 
 | Place | What it shows |
 | --- | --- |
-| Round | The character and one or two words, such as "Less" |
-| Corner | The character, with the result around it |
+| Round | The character and one or two words, such as "Less". With limited data it is a question: "Less?" |
+| Corner | The character, with the result around it. With limited data: "Less · limited data" |
 | Wide | The character, which night, the result, and whether the data is limited |
-| One line | The result |
+| One line | The result, with limited data as in the corner |
 
-- It shows a result exactly when the Watch app would, and never more: no signals, no reasons, no time. If the app says "Couldn't check", the watch face is empty.
+- It gets a result only when the Watch app would show it, and never more: no signals, no reasons, no time. If the app says "Couldn't check", the result is taken off the watch face.
 - From midnight, only the wide place still shows the result, with its date. The others have no room for a date, so they show nothing. At noon it goes everywhere. Both moments are planned in advance, so this needs neither the iPhone nor the app.
 - Turned off, empty, too old and hidden look the same, so nobody can tell that there is something to hide.
 - It never moves. If the character is turned off on the Watch, the watch face shows only words.
 - The Watch app hands it these few words through the keychain of this Watch, because a free Apple account can't sign the usual shared folder. They never leave the Watch, and can be read while it is locked, after it was unlocked once since it started, because a watch face is drawn then too.
-- watchOS decides when a watch face is drawn again. How fast a new result or a deletion gets there, and what is seen on a dimmed or locked Watch, has to be checked on a real one.
+- PulseMood asks for the watch face to be drawn again when the result changes or is removed, also at the next start if it was ended in between. watchOS decides when that happens, so an earlier result may stay visible for a while. If the watch face couldn't read anything, it stays plain and looks again after 15 minutes.
+- Sensitive content follows the privacy settings of the Watch. A result shouldn't be seen while the Watch is locked. Whether that holds, and how fast a deletion is seen, has to be checked on a real Watch before the watch face is released.
 
 ## Four separate promises
 

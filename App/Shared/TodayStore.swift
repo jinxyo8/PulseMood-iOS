@@ -11,6 +11,10 @@ struct TodayStore: TodayFile {
     init(placeOfLastMessage: Void) {
         file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Order", directoryHint: .isDirectory), name: "last.json", isAlwaysReadable: true)
     }
+    /// On the Watch, whether a change of the watch face was begun and not finished. It says nothing about the user either.
+    init(markOfWatchFace: Void) {
+        file = PrivateFile(folder: .applicationSupportDirectory.appending(path: "Order", directoryHint: .isDirectory), name: "face.txt", isAlwaysReadable: true)
+    }
 
     func load() throws -> Data? { try file.load() }
     func save(_ data: Data) throws { try file.save(data) }
