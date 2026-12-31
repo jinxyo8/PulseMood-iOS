@@ -32,7 +32,7 @@ The Health types you allow, for the last 90, 180 or 365 days, or up to 365 days 
 
 **Mood notes, if you write any.** The word, labels, text, time and time zone of each note, in a file of their own. They are never part of a report, a notification or the calibration summary. You can delete one, all, or everything, and export them yourself as a table that isn't encrypted ([details](docs/algorithms/mood-notes.md)). They aren't in backups, so without an export they are lost with the iPhone.
 
-**The reminder, if you turn it on.** Its time and weekdays are kept with the app's settings, which can be part of an iPhone backup. The iPhone shows the notifications itself. They say nothing about you, and nothing measured decides when they come. PulseMood doesn't keep that you did a breathing exercise.
+**The reminder, if you turn it on.** Its time and weekdays are kept with the app's settings, which can be part of an iPhone backup. The iPhone shows the notifications itself. They say nothing about you, and nothing measured decides when they come. PulseMood doesn't keep that you did a breathing exercise, on the iPhone or on the Apple Watch.
 
 The files are encrypted while the iPhone is locked and are left out of backups. **Delete saved data** in Data > Overview removes the report, the record, the saved result and your mood notes, and stops recording, reminders and showing the result on your Apple Watch. The originals stay in the Health app.
 

@@ -4,7 +4,7 @@
 
 **Status: the app is built and runs on a simulated Watch. Not tried on a real one yet. The watch face comes later.**
 
-The Watch app shows the last [recovery result](overnight-recovery.md) of the iPhone. It calculates nothing, reads nothing from Health and sends nothing back.
+The Watch app shows the last [recovery result](overnight-recovery.md) of the iPhone. It calculates nothing, reads nothing from Health and sends nothing back. It also has the [breathing exercise](breathing-and-reminders.md#the-exercise), which needs no result and no iPhone.
 
 ## Turning it on
 
@@ -23,7 +23,7 @@ The Watch app shows the last [recovery result](overnight-recovery.md) of the iPh
 - **The words come first.** The [character](character-and-tone.md) is small, repeats them, and can be turned off on the Watch, below the reasons. With the wrist down it stands still.
 - The reasons are one tap away: the direction of each signal in words, never its value.
 - After midnight the night is shown with its date. At noon of the next day it goes, also if the Watch is offline or the app stays open.
-- If the Watch is set to hide sensitive content with the wrist down, every page shows only "Hidden" and a gray character without eyes.
+- If the Watch is set to hide sensitive content with the wrist down, every page about the result shows only "Hidden" and a gray character without eyes.
 - What was saved on the Watch is shown only after the last message of the iPhone has been looked at. That takes a moment and needs no connection.
 - A moving character means: the newest result that has arrived, about last night. It doesn't mean that the iPhone has just read Health. That time is always shown.
 

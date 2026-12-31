@@ -15,7 +15,7 @@ struct BreatheView: View {
         List {
             Section {
                 VStack(spacing: 20) {
-                    BreathingShape(session: session)
+                    BreathingShape(session: session).frame(width: 180, height: 180)
                     words
                 }
                 .frame(maxWidth: .infinity)
@@ -23,7 +23,7 @@ struct BreatheView: View {
                 if session.isRunning {
                     Button("Stop", role: .cancel) { session.stop() }.frame(maxWidth: .infinity)
                 } else {
-                    Button(session.state == .ready ? "Start" : "Start again") { session.start(at: Self.time) }
+                    Button(session.state == .ready ? "Start" : "Start again") { session.start(at: BreathingSession.clock) }
                         .bold().frame(maxWidth: .infinity)
                 }
             } footer: {
@@ -45,7 +45,7 @@ struct BreatheView: View {
             switch session.state {
             case .running:
                 if let moment {
-                    Text(Self.name(moment.phase)).font(.title2.bold())
+                    Text(moment.phase.name).font(.title2.bold())
                     Text(verbatim: "\(moment.secondsLeft)").font(.title3).monospacedDigit().accessibilityHidden(true)
                     Text("Round \(moment.round) of \(session.pace.rounds)").font(.subheadline).foregroundStyle(Color.explanation)
                 }
@@ -66,38 +66,7 @@ struct BreatheView: View {
     private func run() async {
         UIApplication.shared.isIdleTimerDisabled = session.isRunning
         defer { UIApplication.shared.isIdleTimerDisabled = false }
-        while session.isRunning, !Task.isCancelled {
-            session.tick(at: Self.time)
-            let next = session.moment(at: Self.time)
-            if let next, next.step != moment?.step {
-                AccessibilityNotification.Announcement(String(localized: Self.name(next.phase))).post()
-            }
-            moment = next
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        if !session.isRunning { moment = nil }
-    }
-
-    private static func name(_ phase: BreathingPace.Phase) -> LocalizedStringResource { phase == .breatheIn ? "Breathe in" : "Breathe out" }
-    /// Since the iPhone was started. Setting the clock doesn't change it.
-    static var time: TimeInterval { ProcessInfo.processInfo.systemUptime }
-}
-
-/// Grows and shrinks with the breath. Still with Reduce Motion, where the words and the seconds are enough.
-private struct BreathingShape: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let session: BreathingSession
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !session.isRunning || reduceMotion)) { _ in
-            let openness = reduceMotion ? 0.5 : session.moment(at: BreatheView.time)?.openness ?? 0.5
-            ZStack {
-                Circle().fill(Color.accentColor.opacity(0.15))
-                Circle().fill(Color.accentColor.opacity(0.45)).scaleEffect(0.35 + 0.65 * openness)
-            }
-        }
-        .frame(width: 180, height: 180)
-        .accessibilityHidden(true)
+        await session.follow { moment = $0 }
     }
 }
 

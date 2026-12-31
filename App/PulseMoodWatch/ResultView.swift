@@ -9,7 +9,7 @@ struct ResultView: View {
     @Environment(\.redactionReasons) private var redaction
     @State private var path = ResultView.startPath
 
-    private struct Reasons: Hashable {}
+    private enum Page { case reasons, breathe }
 
     var body: some View {
         // Checked every minute, so that a night gets its date at midnight and goes at noon while the app stays open.
@@ -17,43 +17,53 @@ struct ResultView: View {
             let now = max(context.date, .now), page = phone.keeper.page(at: now, in: .current)
             NavigationStack(path: $path) {
                 ScrollView {
-                    Group {
-                        if redaction.contains(.privacy) { Hidden() } else { switch page {
-                        case .starting: ProgressView().frame(maxWidth: .infinity).padding(.top)
-                        case .result(let snapshot): ResultPage(snapshot: snapshot, now: now) { path.append(Reasons()) }
-                        case .noNewNight(let snapshot):
-                            Notice(title: RecoveryTexts.app.noNewNight, snapshot: snapshot, now: now) { Text("Open PulseMood on your iPhone to check again.") }
-                        case .nothing:
-                            Notice(title: String(localized: "No result here"), snapshot: nil, now: now) {
-                                Text("Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        if redaction.contains(.privacy) {
+                            Hidden()
+                        } else {
+                            switch page {
+                            case .starting: ProgressView().frame(maxWidth: .infinity).padding(.top)
+                            case .result(let snapshot): ResultPage(snapshot: snapshot, now: now) { path.append(.reasons) }
+                            case .noNewNight(let snapshot):
+                                Notice(title: RecoveryTexts.app.noNewNight, snapshot: snapshot, now: now) { Text("Open PulseMood on your iPhone to check again.") }
+                            case .nothing:
+                                Notice(title: String(localized: "No result here"), snapshot: nil, now: now) {
+                                    Text("Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch.")
+                                }
+                            case .unchecked:
+                                Notice(title: String(localized: "Couldn't check"), snapshot: nil, now: now) {
+                                    Text("It isn't known whether the last result still counts. Open PulseMood on your iPhone.")
+                                }
+                            case .needsUpdate:
+                                Notice(title: String(localized: "Update needed"), snapshot: nil, now: now) {
+                                    Text("Your iPhone has a newer PulseMood. Update it on this Watch to see the result.")
+                                }
                             }
-                        case .unchecked:
-                            Notice(title: String(localized: "Couldn't check"), snapshot: nil, now: now) {
-                                Text("It isn't known whether the last result still counts. Open PulseMood on your iPhone.")
-                            }
-                        case .needsUpdate:
-                            Notice(title: String(localized: "Update needed"), snapshot: nil, now: now) {
-                                Text("Your iPhone has a newer PulseMood. Update it on this Watch to see the result.")
-                            }
-                        } }
+                            // Always there, because it doesn't depend on any result.
+                            Button("Breathe") { path.append(.breathe) }.controlSize(.small)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .scenePadding(.horizontal)
                 }
-                .navigationDestination(for: Reasons.self) { _ in
-                    if redaction.contains(.privacy) { Hidden() } else if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
+                .navigationDestination(for: Page.self) { opened in
+                    if opened == .breathe { BreatheView() } else if redaction.contains(.privacy) { Hidden() } else if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
                 }
             }
             // The reasons go together with their result.
-            .onChange(of: page) { _, page in if case .result = page {} else { path = [] } }
+            .onChange(of: page) { _, page in if case .result = page {} else { path.removeAll { $0 == .reasons } } }
             .onChange(of: context.date) { phone.keeper.expire(now: .now) }
         }
         .onChange(of: phase, initial: true) { _, phase in if phase == .active { phone.resume() } }
     }
 
-    private static var startPath: [Reasons] {
+    private static var startPath: [Page] {
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "reasons") { return [Reasons()] }
+        switch UserDefaults.standard.string(forKey: "page") {
+        case "reasons": return [.reasons]
+        case "breathe", "breathing": return [.breathe]
+        default: break
+        }
         #endif
         return []
     }

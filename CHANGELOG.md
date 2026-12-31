@@ -22,7 +22,7 @@ The history of this repository starts with the version below. Earlier developmen
 - The rule for overnight recovery: six results in words, from HRV, sleeping heart rate and sleep duration ([ADR-0005](docs/decisions/ADR-0005-overnight-recovery.md)). The [simulation](docs/algorithms/overnight-recovery.md) says how often chance alone gives each result.
 - Today tab: last night's result, the signals behind it and how old it is ([rules](docs/algorithms/today-screen.md)). It opens at once with the last result, which is saved on the iPhone without any measured value.
 - **Data > Recovery results** counts the results on your past nights with four limits, to help choose one.
-- One minute of breathing, from the Today tab, and a reminder at a time you choose ([rules](docs/algorithms/breathing-and-reminders.md)). The reminder is off at first and doesn't depend on any measurement.
+- One minute of breathing, from the Today tab or on the Apple Watch with taps on the wrist, and a reminder at a time you choose ([rules](docs/algorithms/breathing-and-reminders.md)). The reminder is off at first and doesn't depend on any measurement.
 - **Data > Breathing suggestions** counts how often the app would have suggested a minute of breathing because of your nights. It never does.
 - A small character on Today repeats the result. It moves only for a new one, and **Data > Character and tone** turns it off.
 - **Data > Character and tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).

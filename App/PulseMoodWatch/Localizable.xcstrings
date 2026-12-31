@@ -1,12 +1,72 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "4 seconds in, 6 seconds out, for one minute. PulseMood doesn't save that you did it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气 4 秒，呼气 6 秒，持续一分钟。PulseMood 不会记录你做过练习。"
+          }
+        }
+      }
+    },
+    "Breathe" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸"
+          }
+        }
+      }
+    },
+    "Breathe comfortably. Follow the rhythm only if it feels natural. Stop at any time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舒服地呼吸。觉得自然时再跟随节奏，随时可以停止。"
+          }
+        }
+      }
+    },
+    "Breathe in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气"
+          }
+        }
+      }
+    },
+    "Breathe out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼气"
+          }
+        }
+      }
+    },
     "Couldn't check" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法确认"
+          }
+        }
+      }
+    },
+    "Follow the taps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随手腕上的轻触。"
           }
         }
       }
@@ -71,12 +131,72 @@
         }
       }
     },
+    "Round %lld of %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 轮，共 %2$lld 轮"
+          }
+        }
+      }
+    },
     "Show character" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示角色"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
+    "Start again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
+    "Stopped. You can start again whenever you like." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止。随时可以重新开始。"
+          }
+        }
+      }
+    },
+    "The minute is over." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一分钟结束了。"
           }
         }
       }
@@ -107,6 +227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhone 上的 PulseMood 版本较新。请更新这块手表上的 PulseMood 以查看结果。"
+          }
+        }
+      }
+    },
+    "Your wrist can stay down: one tap means in, another means out." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手腕可以放下：一种轻触表示吸气，另一种表示呼气。"
           }
         }
       }

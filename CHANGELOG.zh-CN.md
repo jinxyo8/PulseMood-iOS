@@ -22,7 +22,7 @@
 - 夜间恢复的规则：由 HRV、睡眠心率和睡眠时长得出六种文字结果（[ADR-0005](docs/decisions/ADR-0005-overnight-recovery.zh-CN.md)）。[模拟](docs/algorithms/overnight-recovery.zh-CN.md)说明了每种结果仅凭偶然出现的频率。
 - “今天”标签页：昨晚的结果、依据的信号以及结果的新旧（[规则](docs/algorithms/today-screen.zh-CN.md)）。打开时立即显示最近的结果，它保存在 iPhone 上，不含任何测量值。
 - **“数据”>“恢复结果”**：用四个阈值统计你过去夜晚的结果，帮助选择阈值。
-- 从“今天”标签页开始的一分钟呼吸练习，以及在你选择的时间提醒（[规则](docs/algorithms/breathing-and-reminders.zh-CN.md)）。提醒默认关闭，不依据任何测量数据。
+- 从“今天”标签页开始、或在 Apple Watch 上跟随手腕轻触进行的一分钟呼吸练习，以及在你选择的时间提醒（[规则](docs/algorithms/breathing-and-reminders.zh-CN.md)）。提醒默认关闭，不依据任何测量数据。
 - **“数据”>“呼吸建议统计”**：统计应用本来会因为你的夜间数据建议多少次一分钟呼吸，但绝不真的建议。
 - “今天”里有一个小角色，只重复结果，只有新结果时才会动，可在**“数据”>“角色与语气”**中关闭。
 - **“数据”>“角色与语气”**：简洁、温和或轻松，只改变昨晚结果下方的一句话，绝不改变结果（[规则](docs/algorithms/character-and-tone.zh-CN.md)）。

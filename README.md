@@ -30,7 +30,8 @@ The current release is a **data audit and calibration tool**. It doesn't score r
 | Keeps an on-device record of what it read, if you agree | Works |
 | English and Simplified Chinese | Works |
 | Shows personal baselines and trends from that record | Works. The rules are provisional |
-| Recovery, mood logging, daytime load, alerts, Apple Watch app, widgets | Planned later. No code yet |
+| Recovery results, breathing, reminders, mood notes, Apple Watch app | Built and tested on simulated devices. Not tried on real ones yet |
+| Daytime load, widgets, watch face | Planned later |
 
 "Works" means that automated tests pass on a simulated iPhone and that it was tried on one real iPhone. What is still open is in the [roadmap](docs/roadmap/README.md#next).
 
