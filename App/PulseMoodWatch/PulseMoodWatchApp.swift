@@ -6,7 +6,17 @@ struct PulseMoodWatchApp: App {
     @WKApplicationDelegateAdaptor private var delegate: Delegate
 
     var body: some Scene {
-        WindowGroup { ResultView().environment(delegate.phone) }
+        WindowGroup {
+            #if DEBUG && targetEnvironment(simulator)
+            switch UserDefaults.standard.string(forKey: "page") {
+            case "facesSmall": FacePictures(isWide: false)
+            case "facesWide": FacePictures(isWide: true)
+            default: ResultView().environment(delegate.phone)
+            }
+            #else
+            ResultView().environment(delegate.phone)
+            #endif
+        }
     }
 
     /// Starts here, because a delivery may open the app in the background without any screen.

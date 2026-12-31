@@ -39,6 +39,15 @@ struct CompanionView: View {
     }
 }
 
+/// For the watch face, where nothing moves. Without its colour the eyes still tell the looks apart.
+struct StillCompanion: View {
+    let mood: Companion.Mood
+
+    var body: some View {
+        PulseBlobMark(pose: .still(mood.look), tint: mood.look.tint(onDark: true), hasEyes: mood.look.hasEyes).accessibilityHidden(true)
+    }
+}
+
 /// One drawing. The eyes are cut out and show the ground behind.
 private struct PulseBlobMark: View {
     let pose: PulseBlob.Pose

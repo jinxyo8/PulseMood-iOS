@@ -3,6 +3,7 @@ import Observation
 import PulseMoodCore
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 
 /// Takes what the iPhone sends. The Watch asks for nothing, reads nothing from Health and sends nothing back.
 @MainActor @Observable
@@ -13,6 +14,8 @@ final class PhoneConnection: NSObject {
         #endif
         return WatchKeeper(file: TodayStore(), place: TodayStore(placeOfLastMessage: ()))
     }()
+    static let showsOnFace = "showsOnWatchFace"
+    @ObservationIgnored private let face = FacePublisher(file: FaceStore()) { WidgetCenter.shared.reloadAllTimelines() }
     @ObservationIgnored private var tasks: [WKWatchConnectivityRefreshBackgroundTask] = []
     @ObservationIgnored private var watchers: [NSKeyValueObservation] = []
     @ObservationIgnored private var hasFailed = false
@@ -22,6 +25,7 @@ final class PhoneConnection: NSObject {
         if MadeUp.keeper != nil { return }
         #endif
         keeper.open(now: .now)
+        updateFace()
         let session = WCSession.default
         session.delegate = self
         // What was delivered has been queued for the main actor before these change, so `finish` always comes after it.
@@ -32,6 +36,7 @@ final class PhoneConnection: NSObject {
         Task {
             try? await Task.sleep(for: .seconds(5))
             keeper.stopWaiting(now: .now)
+            updateFace()
         }
     }
 
@@ -47,6 +52,22 @@ final class PhoneConnection: NSObject {
         } else if session.activationState == .activated {
             keeper.reconcile(Self.check(session.receivedApplicationContext), now: .now)
         }
+        updateFace()
+    }
+
+    /// Every minute while the app is open.
+    func expire() {
+        keeper.expire(now: .now)
+        updateFace()
+    }
+
+    /// After everything that may have changed what the app shows. Before a task in the background ends, so that watchOS still hears of it.
+    func updateFace() {
+        #if DEBUG && targetEnvironment(simulator)
+        if MadeUp.keeper != nil { return }
+        #endif
+        let settings = UserDefaults.standard
+        face.update(keeper.page(at: .now, in: .current), isOn: settings.bool(forKey: Self.showsOnFace), hasCharacter: settings.object(forKey: "showsCharacter") as? Bool ?? true)
     }
 
     /// watchOS gives the app time in the background until everything has arrived.
@@ -63,11 +84,6 @@ final class PhoneConnection: NSObject {
 
     /// The newest message, which watchOS keeps also over a restart.
     private nonisolated static func check(_ context: [String: Any]) -> WatchKeeper.Check { (context[WatchMessage.key] as? Data).map { .message($0) } ?? .noMessage }
-
-    private func take(_ data: Data?) {
-        if let data { keeper.take(data, now: .now) }
-        finish()
-    }
 }
 
 extension PhoneConnection: WCSessionDelegate {
@@ -76,15 +92,18 @@ extension PhoneConnection: WCSessionDelegate {
         Task { @MainActor in
             hasFailed = failed
             keeper.reconcile(found, now: .now)
+            updateFace()
             finish()
         }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
         let data = context[WatchMessage.key] as? Data, newest = Self.check(session.receivedApplicationContext)
         Task { @MainActor in
-            take(data)
+            if let data { keeper.take(data, now: .now) }
             // In case the order was lost, which only this can set anew.
             keeper.reconcile(newest, now: .now)
+            updateFace()
+            finish()
         }
     }
 }

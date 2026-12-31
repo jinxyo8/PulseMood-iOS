@@ -161,6 +161,16 @@
         }
       }
     },
+    "Show on watch face" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在表盘上显示"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "zh-Hans" : {
@@ -211,6 +221,26 @@
         }
       }
     },
+    "The watch face then shows the last result in a few words. Others can see it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开后，表盘会用几个字显示最近的结果。其他人也能看到。"
+          }
+        }
+      }
+    },
+    "To add it, hold your finger on the watch face, tap Edit and choose PulseMood." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加方法：按住表盘，轻点“编辑”，然后选择 PulseMood。"
+          }
+        }
+      }
+    },
     "Update needed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -227,6 +257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新于 %@"
+          }
+        }
+      }
+    },
+    "Watch face" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表盘"
           }
         }
       }

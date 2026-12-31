@@ -9,7 +9,7 @@ struct ResultView: View {
     @Environment(\.redactionReasons) private var redaction
     @State private var path = ResultView.startPath
 
-    private enum Page { case reasons, breathe }
+    private enum Page { case reasons, breathe, watchFace }
 
     var body: some View {
         // Checked every minute, so that a night gets its date at midnight and goes at noon while the app stays open.
@@ -41,18 +41,23 @@ struct ResultView: View {
                             }
                             // Always there, because it doesn't depend on any result.
                             Button("Breathe") { path.append(.breathe) }.controlSize(.small)
+                            Button("Watch face") { path.append(.watchFace) }.controlSize(.small)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .scenePadding(.horizontal)
                 }
                 .navigationDestination(for: Page.self) { opened in
-                    if opened == .breathe { BreatheView() } else if redaction.contains(.privacy) { Hidden() } else if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
+                    switch opened {
+                    case .breathe: BreatheView()
+                    case .watchFace: WatchFaceView()
+                    case .reasons: if redaction.contains(.privacy) { Hidden() } else if case .result(let snapshot) = page { ReasonsView(snapshot: snapshot) }
+                    }
                 }
             }
             // The reasons go together with their result.
             .onChange(of: page) { _, page in if case .result = page {} else { path.removeAll { $0 == .reasons } } }
-            .onChange(of: context.date) { phone.keeper.expire(now: .now) }
+            .onChange(of: context.date) { phone.expire() }
         }
         .onChange(of: phase, initial: true) { _, phase in if phase == .active { phone.resume() } }
     }
@@ -62,6 +67,7 @@ struct ResultView: View {
         switch UserDefaults.standard.string(forKey: "page") {
         case "reasons": return [.reasons]
         case "breathe", "breathing": return [.breathe]
+        case "watchFace": return [.watchFace]
         default: break
         }
         #endif
@@ -96,6 +102,7 @@ private struct ResultPage: View {
 
 /// Which signals say so. Directions only, because the Watch gets no measured value.
 private struct ReasonsView: View {
+    @Environment(PhoneConnection.self) private var phone
     @AppStorage("showsCharacter") private var showsCharacter = true
     let snapshot: RecoverySnapshot
 
@@ -113,6 +120,7 @@ private struct ReasonsView: View {
             }
             Section { Toggle("Show character", isOn: $showsCharacter) }
         }
+        .onChange(of: showsCharacter) { phone.updateFace() }
         .navigationTitle("Reasons")
     }
 }

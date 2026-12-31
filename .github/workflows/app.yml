@@ -190,6 +190,7 @@ jobs:
           WATCH=$(xcrun simctl create "Small Watch" "$TYPE" "$RUNTIME")
           xcrun simctl bootstatus "$WATCH" -b > /dev/null
           ID=io.github.jinxyo8.PulseMood.watchkitapp
+          ls build/Build/Products/Debug-iphonesimulator/PulseMood.app/Watch/PulseMoodWatch.app/PlugIns
           xcrun simctl install "$WATCH" build/Build/Products/Debug-iphonesimulator/PulseMood.app/Watch/PulseMoodWatch.app
           watch() {
             NAME=$1; shift
@@ -208,6 +209,9 @@ jobs:
             watch "watch-app-dated-$LANGUAGE" -madeUp less -dated YES -AppleLanguages "($LANGUAGE)"
             watch "watch-app-large-$LANGUAGE" -madeUp less -AppleLanguages "($LANGUAGE)" $LARGE
             watch "watch-app-reasons-$LANGUAGE" -madeUp less -page reasons -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-face-switch-$LANGUAGE" -madeUp less -page watchFace -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-faces-small-$LANGUAGE" -madeUp less -page facesSmall -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-faces-wide-$LANGUAGE" -madeUp less -page facesWide -AppleLanguages "($LANGUAGE)"
             watch "watch-app-breathe-$LANGUAGE" -madeUp less -page breathe -AppleLanguages "($LANGUAGE)"
             watch "watch-app-breathing-raised-$LANGUAGE" -madeUp less -page breathing -refuses YES -AppleLanguages "($LANGUAGE)"
             # watchOS starts an app again that was ended during an exercise, and leaves out what it was started with.
