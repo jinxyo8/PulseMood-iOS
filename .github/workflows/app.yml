@@ -8,7 +8,9 @@ on:
         description: One button test to run, such as test4_LanguageFromSettings. Skips the pictures.
       pictures:
         description: Only take the pictures, and also print them in the log, smaller
-        type: boolean
+        type: choice
+        default: ''
+        options: ['', all, watch]
   pull_request:
 permissions:
   contents: read
@@ -67,12 +69,14 @@ jobs:
         if: ${{ !inputs.only && !inputs.pictures }}
         run: swift test --package-path Packages/PulseMoodStore
       - name: Build for the simulator
+        id: app
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project PulseMood.xcodeproj -scheme PulseMood \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 | grep -E "error:|warning:|BUILD|note:"
       - name: Start a simulated iPhone
+        if: ${{ inputs.pictures != 'watch' }}
         run: |
           set -euo pipefail
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for r in sorted(d) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone") and x["name"].endswith(" Pro")][-1])')
@@ -145,17 +149,27 @@ jobs:
           # The Trends screen: its pages, then the narrowest iPhone and large text.
           trends() {
             NAME=$1; shift
-            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES -screen trends "$@" > /dev/null
+            xcrun simctl launch --terminate-running-process "$DEVICE" "$ID" -sampleData YES "$@" > /dev/null
             sleep 14
             xcrun simctl io "$DEVICE" screenshot "screenshots/$NAME.png"
           }
           LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
           for LANGUAGE in en zh-Hans; do
-            trends "trends-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
-            trends "trend-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
-            trends "trend-day-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
-            trends "trends-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
-            trends "trend-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE -trend sleepDuration -trendLength 365
+            trends "trends-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)"
+            trends "trend-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -trend restingHeartRate -trendLength 90
+            trends "trend-day-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -trend overnightHRV -trendDay 4
+            for PAGE in today data recovery suggestions tone watch; do
+              trends "$PAGE-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -screen "$PAGE"
+              trends "$PAGE-narrow-$LANGUAGE" -AppleLanguages "($LANGUAGE)" -screen "$PAGE" -narrow YES $LARGE
+            done
+            trends "mood-$LANGUAGE" -screen mood -sampleNotes YES -AppleLanguages "($LANGUAGE)"
+            trends "mood-narrow-$LANGUAGE" -screen mood -sampleNotes YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "week-$LANGUAGE" -screen mood -week YES -sampleNotes YES -AppleLanguages "($LANGUAGE)"
+            trends "week-narrow-$LANGUAGE" -screen mood -week YES -sampleNotes YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "breathe-$LANGUAGE" -screen today -breathe YES -AppleLanguages "($LANGUAGE)"
+            trends "breathe-narrow-$LANGUAGE" -screen today -breathe YES -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "trends-narrow-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE
+            trends "trend-narrow-$LANGUAGE" -screen trends -AppleLanguages "($LANGUAGE)" -narrow YES $LARGE -trend sleepDuration -trendLength 365
           done
           # What a read that found nothing, and one that lost types, leave behind.
           for STATE in "lastReport full,none overview" "partialData full,partial feasibility"; do
@@ -164,12 +178,55 @@ jobs:
             sleep 12
             xcrun simctl io "$DEVICE" screenshot "screenshots/$1.png"
           done
+      - name: Open each screen of the Watch app with made-up data
+        # On the smallest simulated Watch, by itself and without the iPhone.
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && !inputs.only }}
+        run: |
+          set -euo pipefail
+          [ -z "${DEVICE:-}" ] || xcrun simctl shutdown "$DEVICE" || true
+          mkdir -p screenshots
+          read -r RUNTIME TYPE <<< "$(xcrun simctl list runtimes available -j | python3 -c 'import json,re,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["name"].startswith("watchOS")][-1]; t=[x["identifier"] for x in r["supportedDeviceTypes"] if re.search(r"\d\dmm", x["identifier"])]; print(r["identifier"], min(t, key=lambda x: int(re.search(r"(\d\d)mm", x)[1])))')"
+          echo "$RUNTIME $TYPE"
+          WATCH=$(xcrun simctl create "Small Watch" "$TYPE" "$RUNTIME")
+          xcrun simctl bootstatus "$WATCH" -b > /dev/null
+          ID=io.github.jinxyo8.PulseMood.watchkitapp
+          ls build/Build/Products/Debug-iphonesimulator/PulseMood.app/Watch/PulseMoodWatch.app/PlugIns
+          xcrun simctl install "$WATCH" build/Build/Products/Debug-iphonesimulator/PulseMood.app/Watch/PulseMoodWatch.app
+          watch() {
+            NAME=$1; shift
+            PID=$(xcrun simctl launch --terminate-running-process "$WATCH" "$ID" "$@" | awk '{print $NF}')
+            sleep "${WAIT:-6}"
+            kill -0 "$PID" || { echo "::error::The Watch app stopped on $NAME"; exit 1; }
+            xcrun simctl io "$WATCH" screenshot "screenshots/$NAME.png"
+          }
+          # The first start takes longer.
+          WAIT=30 watch watch-app-usual-en -madeUp usual -AppleLanguages "(en)"
+          LARGE="-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL"
+          for LANGUAGE in en zh-Hans; do
+            for RESULT in more less one_signal not_enough_data none nothing failed newer; do
+              watch "watch-app-$RESULT-$LANGUAGE" -madeUp "$RESULT" -AppleLanguages "($LANGUAGE)"
+            done
+            watch "watch-app-dated-$LANGUAGE" -madeUp less -dated YES -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-large-$LANGUAGE" -madeUp less -AppleLanguages "($LANGUAGE)" $LARGE
+            watch "watch-app-reasons-$LANGUAGE" -madeUp less -page reasons -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-face-switch-$LANGUAGE" -madeUp less -page watchFace -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-faces-small-$LANGUAGE" -madeUp less -page facesSmall -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-faces-wide-$LANGUAGE" -madeUp less -page facesWide -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-breathe-$LANGUAGE" -madeUp less -page breathe -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-breathing-raised-$LANGUAGE" -madeUp less -page breathing -refuses YES -AppleLanguages "($LANGUAGE)"
+            # watchOS starts an app again that was ended during an exercise, and leaves out what it was started with.
+            watch "watch-app-breathing-$LANGUAGE" -madeUp less -page breathing -AppleLanguages "($LANGUAGE)"
+            # With the real connection, but no iPhone.
+            WAIT=12 watch "watch-app-alone-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
+          done
+          # The whole minute.
+          WAIT=68 watch watch-app-breathing-over -madeUp less -page breathing -AppleLanguages "(en)"
       - name: Add the pictures kept by the button tests
         if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only && !inputs.pictures }}
         run: xcrun xcresulttool export attachments --path build/Logs/Test/*.xcresult --output-path screenshots/button-tests
       - name: Print the pictures
         # Text to turn back into pictures, for tools that can read the log but not the artifact.
-        if: ${{ !cancelled() && env.DEVICE != '' && inputs.pictures }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && inputs.pictures }}
         run: |
           mkdir small
           for PICTURE in screenshots/*.png; do
@@ -178,7 +235,7 @@ jobs:
             echo "PICTURE $NAME $(base64 -i "small/$NAME.jpg" | tr -d '\n')"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() && env.DEVICE != '' && !inputs.only }}
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && !inputs.only }}
         with:
           name: screenshots
           path: screenshots

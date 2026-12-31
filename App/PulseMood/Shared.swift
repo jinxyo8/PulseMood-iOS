@@ -10,20 +10,18 @@ struct ReportScreen<Content: View>: View {
     @ViewBuilder let content: (AuditReport) -> Content
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let report = model.report {
-                    List {
-                        ReportStatusSection(report: report)
-                        content(report)
-                    }
-                } else {
-                    ContentUnavailableView("No audit yet", systemImage: "heart.text.square",
-                                           description: Text("Read your Health data from the Overview tab first."))
+        Group {
+            if let report = model.report {
+                List {
+                    ReportStatusSection(report: report)
+                    content(report)
                 }
+            } else {
+                ContentUnavailableView("No audit yet", systemImage: "heart.text.square",
+                                       description: Text("Read your Health data in Data > Overview first."))
             }
-            .navigationTitle(title)
         }
+        .navigationTitle(title)
     }
 }
 
@@ -59,13 +57,6 @@ enum Show {
     static func minutes(_ x: Double?) -> String { x.map { String(localized: "\(number($0)) min") } ?? "–" }
     static func samples(_ start: String, _ count: Int) -> String {
         count == 0 ? String(localized: "No samples") : String(localized: "\(start), \(count) samples")
-    }
-}
-
-extension ReportLanguage {
-    /// The language iOS picked for the app: Settings > Apps > PulseMood > Language.
-    static var app: ReportLanguage {
-        Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? .chinese : .english
     }
 }
 

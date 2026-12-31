@@ -1,22 +1,31 @@
 import PulseMoodCore
 import SwiftUI
+import UserNotifications
 
 @main
 struct PulseMoodApp: App {
-    enum Screen: String { case overview, trends, sampling, coverage, feasibility }
+    enum Screen: String { case today, trends, mood, data }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AuditModel()
+    private let taps = ReminderTaps.shared
     @State private var screen = PulseMoodApp.startScreen
+    @State private var dataPath = PulseMoodApp.startPage.map { [$0] } ?? []
+
+    init() {
+        // Before the start is over, so that a tap that opened the app isn't missed.
+        UNUserNotificationCenter.current().delegate = ReminderTaps.shared
+    }
 
     var body: some Scene {
         WindowGroup {
             TabView(selection: $screen) {
-                Tab("Overview", systemImage: "heart.text.square", value: Screen.overview) { OverviewView() }
+                Tab("Today", systemImage: "sun.horizon", value: Screen.today) {
+                    TodayView { (screen, dataPath) = (.data, [.overview]) }
+                }
                 Tab("Trends", systemImage: "chart.xyaxis.line", value: Screen.trends) { TrendsView() }
-                Tab("Sampling", systemImage: "waveform.path.ecg", value: Screen.sampling) { SamplingView() }
-                Tab("Coverage", systemImage: "clock", value: Screen.coverage) { CoverageView() }
-                Tab("Feasibility", systemImage: "checklist", value: Screen.feasibility) { FeasibilityView() }
+                Tab("Mood", systemImage: "square.and.pencil", value: Screen.mood) { MoodView() }
+                Tab("Data", systemImage: "heart.text.square", value: Screen.data) { DataView(path: $dataPath) }
             }
             .sheet(item: $model.explaining) { topic in
                 if let report = model.report {
@@ -24,6 +33,8 @@ struct PulseMoodApp: App {
                 }
             }
             .environment(model)
+            .environment(model.reminders)
+            .environment(taps)
             #if DEBUG
             // The narrowest iPhone, for the screenshot step.
             .frame(width: UserDefaults.standard.bool(forKey: "narrow") ? 320 : nil)
@@ -32,7 +43,12 @@ struct PulseMoodApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // Inactive counts as away: the iPhone may be about to lock.
                 if phase == .active { model.resume() } else { model.pause() }
+                if phase == .active { Task { await model.reminders.refresh() } }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                Task { await model.reminders.refresh() }
+            }
+            .onChange(of: taps.wantsToBreathe) { _, wants in if wants { screen = .today } }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
                 model.lock()
             }
@@ -46,6 +62,7 @@ struct PulseMoodApp: App {
         #if DEBUG
         // Set by the screenshot step in .github/workflows/app.yml.
         if UserDefaults.standard.bool(forKey: "sampleData") {
+            model.moods.open()
             await model.useSampleData()
             model.explaining = UserDefaults.standard.string(forKey: "explain").flatMap(ExplanationTopic.init)
             model.previewingCalibration = UserDefaults.standard.bool(forKey: "calibration")
@@ -63,6 +80,14 @@ struct PulseMoodApp: App {
         #if DEBUG
         if let name = UserDefaults.standard.string(forKey: "screen"), let screen = Screen(rawValue: name) { return screen }
         #endif
-        return .overview
+        return startPage == nil ? .today : .data
+    }
+
+    /// The tests can also start with one of the pages in Data.
+    private static var startPage: DataPage? {
+        #if DEBUG
+        if let name = UserDefaults.standard.string(forKey: "screen") { return DataPage(rawValue: name) }
+        #endif
+        return nil
     }
 }

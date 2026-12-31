@@ -25,7 +25,7 @@ Follow "Run it" in the [README](../../README.md). Then:
 
 | ID | Do this | Expected |
 | --- | --- | --- |
-| B1 | Open the app and look at all five tabs | Overview offers **Read Health data**. Trends says "No on-device record". The others say "No audit yet" |
+| B1 | Open the app and look at the four tabs and the pages in Data | Today and Trends say "No on-device record". Data > Overview offers **Read Health data**. Sampling, Coverage and Feasibility say "No audit yet" |
 | B2 | Tap **Use sample data** | Results appear, every tab says the data is made up, and no Health permission is asked for |
 | B3 | Scroll each tab to the end | Nothing is cut off, overlapping or hidden behind the tab bar |
 | B4 | Repeat with 180 and 365 days | Both finish, and the dates get longer |
@@ -78,6 +78,44 @@ Start with a saved report from the version before, if you can.
 | R8 | Turn off one type in the Health permissions and reopen PulseMood | The record says that this type can't be read now. Turn it on again and reopen: the note goes away |
 | R9 | Repeat R5 and R6. While the record updates after the deletion, look at the share buttons in Feasibility | They are off or the report is already without the entry. This may be too quick to see. If so, note "too quick" |
 | R10 | Tap **Delete saved data**, then close the app fully and reopen it, twice | No report, no "On-device record", and no update starts by itself |
+
+## Today
+
+These need the on-device record. Note pass or fail, never the result itself.
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| TD1 | In the morning, open **Today** after a night with the watch | "Last night" with a result, or "Not enough data" with the reason |
+| TD2 | Tap each of the three signals | The page of that day opens and doesn't contradict the word on Today |
+| TD3 | Close the app fully and reopen it | The same result is there at once |
+| TD4 | Open it on a day after a night without the watch, before and after noon | Before noon, the night before with its date. After noon, "No new night" |
+| TD5 | Tap **Delete saved data**, close the app fully and reopen it | "No on-device record". The result doesn't come back |
+| TD6 | Open **Data > Recovery results** and look at 30, 90 and 365 days | Counts for four limits. Nothing can be shared |
+
+## Breathing and the reminder
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| BR1 | In **Today**, tap **Breathe for a minute**, then **Start** | A light tap at each change. It ends by itself after a minute |
+| BR2 | Start again and lock the iPhone after 10 seconds. Unlock it | "Stopped". It doesn't go on by itself |
+| BR3 | Turn on **Remind me**, allow notifications, and choose a time two minutes from now. Lock the iPhone | One quiet notification at that time, with nothing about you |
+| BR4 | Tap the notification | The exercise is open but hasn't started |
+| BR5 | Choose a time two minutes from now, then turn the reminder off and lock the iPhone | No notification |
+| BR8 | Turn the reminder off and close the app fully at once. Open it again, then wait for the time | No notification |
+| BR6 | Turn it on, then turn off notifications for PulseMood in Settings and go back | The app says that the iPhone doesn't let it |
+| BR7 | Open **Data > Breathing suggestions** and look at 30, 90 and 365 days | Counts for two rules. No suggestion is ever shown |
+
+## Tone and mood notes
+
+| ID | Do this | Expected |
+| --- | --- | --- |
+| M1 | In **Data > Character and tone**, choose another tone and open **Today** in the morning. Then turn off **Show character** | One line below the result changes, nothing else. Beside a result with a date there is no such line, and the character stands still. Turned off, it is gone and the words stay |
+| M2 | In **Mood**, write a note with a label and a text. Close the app fully and reopen it | The note is there |
+| M3 | Open the app switcher from the list, an open note and the export | The page is covered each time |
+| M4 | **Export notes**, save the file and open it in Files | It matches the preview, without your texts unless you turned them on |
+| M5 | After a finished week with a missing night, open **Weekly look back** | Two separate parts. Nights with a result, without one and not calculated add up to 7. With fewer than 4 days or nights, a part only says so |
+| M6 | Leave **Export notes** open, go to **Data > Overview** and tap **Delete saved data** | The question names the mood notes. Afterwards the Mood tab is empty and the export is closed |
+| M7 | Write a note, lock the iPhone for a minute, unlock it and change the note | The change is saved. This doesn't check the encryption or the backup, which stay open |
 
 ## Trends
 

@@ -13,6 +13,10 @@ final class AuditModel {
         case failed(String)
     }
 
+    private struct RemindersLeft: LocalizedError {
+        var errorDescription: String? { String(localized: "A reminder couldn't be removed yet.") }
+    }
+
     struct DeletionUnfinished: LocalizedError {
         let reason: any Error
         var errorDescription: String? {
@@ -57,7 +61,32 @@ final class AuditModel {
 
     /// Made from the record. Calculated only while the Trends screen is open, and never saved.
     let trends = TrendsKeeper()
+    /// What Today shows. Saved, so that it is there at once the next time.
+    let today = TodayKeeper(file: TodayStore(), last: UserDefaults.standard.decoded("snapshotPlace") ?? .init()) {
+        UserDefaults.standard.encode($0, "snapshotPlace")
+    }
+    /// Sends that to the Apple Watch, once the user has turned it on.
+    let watch = WatchConnection()
     private var sampleHistory: RecordHistory?
+
+    /// Separate from everything about Health. It is here only because "Delete saved data" ends it too.
+    let reminders: ReminderKeeper = {
+        #if DEBUG && targetEnvironment(simulator)
+        let fake: (any ReminderCenter)? = FakeReminders()
+        let center = fake ?? SystemReminders()
+        #else
+        let center: any ReminderCenter = SystemReminders()
+        #endif
+        return ReminderKeeper(UserDefaults.standard.decoded("reminder") ?? .init(), center: center) { UserDefaults.standard.encode($0, "reminder") }
+    }()
+
+    /// What the user writes down. It has its own file and touches nothing that is measured.
+    let moods: MoodKeeper = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "sampleNotes") { return MoodKeeper(SampleNotes(), isMadeUp: true) }
+        #endif
+        return MoodKeeper(MoodStore())
+    }()
 
     private var snapshot: HealthSnapshot?
     private let parameters = AuditParameters()
@@ -75,12 +104,35 @@ final class AuditModel {
     private var fakeReads = FakeReads()
     #endif
 
+    init() {
+        today.onChange = { [watch] in watch.sender.offer($0, now: .now) }
+        watch.current = { [weak self] in self?.ownResult }
+    }
+
+    /// Never sample data, and nothing while everything is being deleted.
+    private var ownResult: RecoverySnapshot? { isSampleData || isDeletionPending || store.isDeleting ? nil : today.snapshot }
+
+    func showOnWatch(_ on: Bool) {
+        if on {
+            // The switch may have been off since this result was made. With a new number it counts as newer than the deletion.
+            watch.turnOn(sending: ownResult == nil ? nil : today.renewed(now: .now))
+        } else {
+            watch.turnOff(today.cleared(now: .now))
+        }
+    }
+
     var isWorking: Bool { if case .working = phase { true } else { false } }
     var isUpdatingRecord: Bool { updates.isRunning }
-    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending }
+    var hasSavedData: Bool { report != nil || recordInfo != nil || recordFailed || isDeletionPending || reminders.hasSettings || watch.sender.isOn || moods.hasSomething }
 
     func loadSaved() async {
         guard report == nil, !isWorking else { return }
+        // Not before an unfinished deletion is done.
+        if !store.isDeleting {
+            today.open(now: .now)
+            moods.open()
+        }
+        watch.startIfNeeded()
         await showLastReport()
         hasStarted = true
         trends.invalidate()
@@ -164,6 +216,8 @@ final class AuditModel {
         // At once, not in the task: the app may be left again before that runs.
         updates.update(isActive: true, isUnlocked: UIApplication.shared.isProtectedDataAvailable)
         trends.resume(now: .now, zone: .current)
+        // The file can't be read while the iPhone is locked.
+        if hasStarted, !store.isDeleting { moods.open() }
         Task { await catchUp() }
     }
 
@@ -265,11 +319,18 @@ final class AuditModel {
     }
 
     /// Before a deletion is stored. An open preview closes, because its share buttons hold a finished copy.
-    private func pauseSharing(for deleted: Set<UUID>) {
-        if !isSampleData { trends.hold() }
+    private func pauseSharing(for deleted: Set<UUID>) throws {
+        try discardToday()
         guard saved?.snapshot.records.contains(where: { deleted.contains($0.id) }) == true else { return }
         isSharingPaused = true
         if !isSampleData { previewingCalibration = false }
+    }
+
+    /// Before the record changes. It must be gone from the disk by then, or a restart could bring it back.
+    /// Nothing is calculated until the update ends, so an old one can't be saved again either.
+    private func discardToday() throws {
+        if !isSampleData { trends.hold() }
+        try today.discard(keepingScreen: isSampleData)
     }
 
     private var changeSource: any ChangeSource {
@@ -282,7 +343,8 @@ final class AuditModel {
     private func synchronize(from source: some ChangeSource) async throws {
         try await RecordSync(source: source, storage: records).run(
             progress: { await self.showRecordProgress($0) },
-            willDelete: { await self.pauseSharing(for: $0) })
+            willDelete: { try await self.pauseSharing(for: $0) },
+            willChangeAccess: { if TodayKeeper.inputs.contains($0) { try await self.discardToday() } })
     }
 
     private func showRecordProgress(_ metric: MetricType) {
@@ -340,6 +402,10 @@ final class AuditModel {
             if UserDefaults.standard.bool(forKey: "failNotes") { throw CocoaError(.fileWriteUnknown) }
             #endif
             guard updates.mayRun else { throw CancellationError() }
+            // Until it is stored, a calculation would still use the watch from before.
+            if !isSampleData { trends.hold(.watchChoice) }
+            defer { if trends.isOnHold { trends.release(.watchChoice) } }
+            try today.discard(keepingScreen: isSampleData)
             try await records.note(made)
             unsavedChoices.remove(made)
             choiceSaveFailed = false
@@ -353,6 +419,7 @@ final class AuditModel {
         guard let snapshot, !isWorking else { return }
         // A choice made on sample data only changes what is on screen.
         if !isSampleData {
+            try? today.discard()
             watchChoice = choice
             isChoiceRestored = true
             unsavedChoices.add(choice, at: .now)
@@ -374,6 +441,8 @@ final class AuditModel {
             do { try self.cleaner.startDeleting() } catch { throw DeletionUnfinished(reason: error) }
             self.isDeletionPending = true
             self.trends.hold()
+            self.moods.close()
+            try? self.today.discard()
             self.clearReport()
             self.updates.cancel()
             try await self.finishDeletion()
@@ -385,7 +454,11 @@ final class AuditModel {
         guard store.isDeleting else { return }
         isDeletionPending = true
         trends.hold()
+        moods.close()
+        try? today.discard()
         startsRecord = false
+        showOnWatch(false)
+        let remindersAreGone = await reminders.deleteAll()
         do {
             // The record first: from here on, an update that is still running can't store anything. Its last
             // step may still write the report, so wait for it before deleting that.
@@ -394,6 +467,8 @@ final class AuditModel {
             recordInfo = nil
             unavailableInRecord = []
             recordFailed = false
+            // Only then is the mark removed that makes the app try again after a restart.
+            guard remindersAreGone else { throw RemindersLeft() }
             try await cleaner.finishDeleting()
         } catch {
             throw DeletionUnfinished(reason: error)
@@ -404,6 +479,7 @@ final class AuditModel {
         choiceSaveFailed = false
         isSharingPaused = false
         isDeletionPending = false
+        moods.open()
         trends.release()
     }
 
@@ -423,6 +499,7 @@ final class AuditModel {
         isSampleData = false
         sampleHistory = nil
         trends.invalidate(clearing: true)
+        today.leave()
     }
 
     // MARK: Trends
@@ -431,6 +508,19 @@ final class AuditModel {
     func updateTrends() async {
         guard isSampleData || (hasStarted && !isDeletionPending && updates.mayRun) else { return }
         await trends.update(now: .now, zone: .current, from: loadHistory)
+        refreshToday()
+    }
+
+    /// After a calculation, and at noon and midnight, when another night or none may be the latest.
+    func refreshToday() {
+        guard !isDeletionPending, !trends.isOnHold else { return }
+        if trends.isCurrent, let made = trends.trends, isSampleData || recordInfo != nil {
+            today.update(made, record: isSampleData ? nil : recordInfo, now: .now, zone: .current)
+        } else if trends.isCurrent, trends.problem == .noRecord, !isSampleData {
+            try? today.discard()
+        } else {
+            today.expire(now: .now)
+        }
     }
 
     /// At midnight, or when the clock was changed, with the screen still open.
@@ -444,8 +534,16 @@ final class AuditModel {
         await trends.known(signal, on: day, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
     }
 
+    /// Which suggestions could have been made on their own day. Nil as above.
+    func suggestionTimings(_ days: [LocalDay]) async -> Result<[SuggestionCount.Timing], any Error>? {
+        await trends.timings(of: days, .proposed, now: .now, mayRun: isSampleData || updates.mayRun, from: loadHistory)
+    }
+
     private var loadHistory: @Sendable () async throws -> RecordHistory? {
         let records = records, sample = isSampleData ? sampleHistory : nil
+        #if DEBUG && targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "failTrends") { return { throw CocoaError(.fileReadUnknown) } }
+        #endif
         return {
             if let sample { return sample }
             return try await records.history()
@@ -465,6 +563,7 @@ final class AuditModel {
             self.isSampleData = true
             self.sampleHistory = history
             self.trends.invalidate(clearing: true)
+            self.today.leave()
         }
     }
     #endif

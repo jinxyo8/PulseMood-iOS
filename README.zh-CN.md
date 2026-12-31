@@ -30,7 +30,8 @@ Apple Watch 只是偶尔记录一次心率变异性（HRV）。许多应用却�
 | 在你同意后，在设备上保存读取过的数据 | 可用 |
 | 英文和简体中文 | 可用 |
 | 根据这份记录显示个人基线与趋势 | 可用，规则是暂定的 |
-| 恢复评估、心情记录、日间负荷、提醒、Apple Watch 应用、小组件 | 计划在之后实现，目前没有代码 |
+| 恢复结果、呼吸练习、提醒、心情记录、带表盘的 Apple Watch 应用 | 已实现，并在模拟设备上测试；尚未在真实设备上试用 |
+| 日间负荷、小组件 | 计划在之后实现 |
 
 “可用”表示自动化测试在模拟的 iPhone 上通过，并且已在一台真实 iPhone 上试用。尚待检查的内容见[路线图](docs/roadmap/README.zh-CN.md#接下来)。
 
@@ -63,17 +64,19 @@ HRV（SDNN）、心率、静息心率、睡眠、运动、睡眠手腕温度、�
 | `Packages/PulseMoodCore` | 全部计算，纯 Swift。不依赖 Apple 框架，因此可在 Linux 上测试。 |
 | `Packages/PulseMoodIngestion` | 读取 HealthKit 数据，生成固定快照，或分小步读取。 |
 | `Packages/PulseMoodStore` | 用 SwiftData 保存设备上的记录。 |
-| `App/PulseMood` | SwiftUI 应用：概览、趋势、采样、覆盖和可行性。 |
+| `App/PulseMood` | SwiftUI 应用：今天、趋势和数据。 |
+| `App/PulseMoodWatch` | Apple Watch 应用。在你打开相应选项后显示最近的结果。两个应用共用的部分在 `App/Shared`。 |
+| `App/PulseMoodFace` | 手表的表盘，需在手表上打开。手表应用交给它的内容由 `App/WatchShared` 处理。 |
 
 没有使用任何第三方库。详见[架构](docs/architecture/README.zh-CN.md)。
 
 ## 方法公开
 
-每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)和[趋势页面](docs/algorithms/trends-screen.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
+每条规则和每个阈值都有文档：[数据审计](docs/algorithms/data-audit.zh-CN.md)、[校准摘要](docs/algorithms/calibration-summary.zh-CN.md)、[基线与趋势](docs/algorithms/baselines-and-trends.zh-CN.md)、[趋势页面](docs/algorithms/trends-screen.zh-CN.md)、仍在试用的[夜间恢复](docs/algorithms/overnight-recovery.zh-CN.md)、[“今天”页面](docs/algorithms/today-screen.zh-CN.md)、[呼吸练习与提醒](docs/algorithms/breathing-and-reminders.zh-CN.md)、[角色与语气](docs/algorithms/character-and-tone.zh-CN.md)，以及[心情记录](docs/algorithms/mood-notes.zh-CN.md)。主要决策的理由见[决策记录](docs/decisions/README.zh-CN.md)。相同的输入总是得到相同的报告。
 
 ## 隐私
 
-应用没有服务器、账户、统计分析，也没有联网代码。你的数据留在 iPhone 上，锁屏时加密，且不进入备份。除非你自己分享报告，否则任何内容都不会离开手机。详见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
+应用没有服务器、账户、统计分析，也没有联网代码。你的数据留在 iPhone 上，锁屏时加密，且不进入备份。除非你自己分享报告，或在 Apple Watch 上显示最近的结果，否则任何内容都不会离开手机。详见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)。
 
 ## 局限
 

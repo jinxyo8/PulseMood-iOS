@@ -434,6 +434,58 @@ actor MemoryStorage: RecordStorage {
         #expect(await storage.ledger.entries.isEmpty)
     }
 
+    /// Losing a type, losing only its older history, and getting either back all change what results are made from.
+    @Test func changedAccessIsAnnouncedFirst() async throws {
+        await health.add([reading(55, daysAgo: 200), reading(56, daysAgo: 5), reading(70, daysAgo: 5, .heartRate)])
+        try await sync()
+        let limit = Self.start.addingTimeInterval(-30 * 86_400), storage = storage
+        func run() async throws -> [MetricType] {
+            let heard = Heard()
+            try await RecordSync(source: health, storage: storage).run(willChangeAccess: { metric in
+                await heard.add(metric, await storage.state(of: metric))
+            })
+            for (metric, before) in await heard.all {
+                let after = await storage.state(of: metric)
+                #expect((before.readableFrom, before.unavailableSince) != (after.readableFrom, after.unavailableSince), "Not stored before it was announced")
+            }
+            return await heard.all.map(\.0)
+        }
+        #expect(try await run().isEmpty)
+        await health.limit([.restingHeartRate: limit])
+        #expect(try await run() == [.restingHeartRate])
+        await health.hide([.heartRate])
+        #expect(try await run() == [.heartRate])
+        #expect(try await run().isEmpty, "Once is enough")
+        await health.limit([:])
+        await health.hide([])
+        #expect(Set(try await run()) == [.restingHeartRate, .heartRate])
+    }
+    private actor Heard {
+        var all: [(MetricType, RecordState)] = []
+        func add(_ metric: MetricType, _ state: RecordState) { all.append((metric, state)) }
+    }
+
+    /// The saved result of Today couldn't be removed, or the app was stopped there. The record stays as it was, and the next run asks again.
+    @Test(arguments: [true, false]) func nothingIsStoredWhileAnOldResultIsLeft(byDeletion: Bool) async throws {
+        let a = reading(55, daysAgo: 1), b = reading(56, daysAgo: 40)
+        await health.add([a, b])
+        try await sync()
+        if byDeletion { await health.delete(a.id) } else { await health.limit([.restingHeartRate: Self.start.addingTimeInterval(-30 * 86_400)]) }
+        let before = await storage.state(of: .restingHeartRate), synced = await storage.info()?.lastSync
+        for _ in 0..<2 {
+            await #expect(throws: CocoaError.self) {
+                try await RecordSync(source: health, storage: storage).run(willDelete: { _ in throw CocoaError(.fileWriteUnknown) },
+                                                                           willChangeAccess: { _ in throw CocoaError(.fileWriteUnknown) })
+            }
+            #expect(await ids() == [a.id, b.id])
+            #expect(await storage.state(of: .restingHeartRate) == before)
+            #expect(await storage.info()?.lastSync == synced)
+        }
+        try await sync()
+        #expect(await storage.state(of: .restingHeartRate) != before)
+        #expect(await ids() == (byDeletion ? [b.id] : [a.id, b.id]))
+    }
+
     @Test func aGapCountsOnlyIfTheReadingWasKnown() {
         let day = LocalDay(Self.start, in: utc), seen = Self.start, deleted = seen.addingTimeInterval(86_400)
         let mark = SampleLedger.Tombstone(metric: .hrvSDNN, day: day, firstObservedAt: seen, deletedAt: deleted)

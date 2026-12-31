@@ -275,6 +275,22 @@ import Testing
         #expect(try beside(newer, day: "2026-02-05", seen: "2026-02-05 12:00").doubt == .lost)
     }
 
+    /// A main watch is being saved while a deletion is applied. The end of one doesn't end the other.
+    @Test @MainActor func twoReasonsToWait() async {
+        let keeper = TrendsKeeper()
+        keeper.hold()
+        keeper.hold(.watchChoice)
+        keeper.hold()
+        keeper.release(.watchChoice)
+        #expect(keeper.isOnHold)
+        await keeper.update(now: .now, zone: utc) { Issue.record("Asked while on hold"); return nil }
+        keeper.hold(.watchChoice)
+        keeper.release()
+        #expect(keeper.isOnHold)
+        keeper.release(.watchChoice)
+        #expect(!keeper.isOnHold)
+    }
+
     /// Whatever arrives after the day, and wherever the iPhone is by then, the answer about it stays the same.
     @Test func laterReadingsNeverChangeAnOldAnswer() throws {
         let now = at("2026-11-20 14:30", "America/New_York"), all = SyntheticData.history(on: now, zone: TimeZone(identifier: "America/New_York")!)

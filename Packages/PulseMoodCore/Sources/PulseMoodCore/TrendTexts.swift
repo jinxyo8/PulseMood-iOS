@@ -90,8 +90,8 @@ public struct TrendTexts: Sendable {
         switch p {
         case .noRecord:
             (t("No on-device record", "没有设备上的记录"),
-             t("Trends need a record on this iPhone. In Overview, tap the button that reads Health data and choose to keep a record.",
-               "趋势需要这台 iPhone 上的记录。请在“概览”中点按读取健康数据的按钮，并选择保存记录。"))
+             t("PulseMood needs a record on this iPhone. In Data > Overview, tap the button that reads Health data and choose to keep a record.",
+               "PulseMood 需要这台 iPhone 上的记录。请在“数据”>“概览”中点按读取健康数据的按钮，并选择保存记录。"))
         case .firstImportUnfinished:
             (t("The first import isn't finished", "首次导入尚未完成"),
              t("Results would be wrong while part of your history is missing. Keep PulseMood open until the record is up to date.",

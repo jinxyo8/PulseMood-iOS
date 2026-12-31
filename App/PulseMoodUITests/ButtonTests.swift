@@ -4,21 +4,46 @@ import XCTest
 @MainActor
 final class ButtonTests: XCTestCase {
     private var app: XCUIApplication!
+    /// Only the test of the iPhone's own Language setting uses it. If that test fails, the others still run in English.
+    private var usesLanguageSetting = false
 
     override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
     }
 
+    /// Starts with the page where data is read, unless another screen was asked for.
+    private func launchApp() {
+        if !app.launchArguments.contains("-screen") { app.launchArguments += ["-screen", "overview"] }
+        if !usesLanguageSetting, !app.launchArguments.contains("-AppleLanguages") { app.launchArguments += ["-AppleLanguages", "(en)"] }
+        app.launch()
+    }
+
+    /// A tab, or one of the pages in the last tab.
+    private func show(_ name: String) {
+        let tab = app.tabBars.buttons[name]
+        XCTAssert(app.tabBars.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        if tab.exists { return tab.tap() }
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'data-' AND label == %@", name)).firstMatch
+        if !row.waitForExistence(timeout: 2) {
+            // The last rows may be below the edge of the screen. Otherwise a page is open on top.
+            if app.navigationBars["Data"].exists { app.swipeUp() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+            if !row.waitForExistence(timeout: 2) { app.swipeUp() }
+        }
+        XCTAssert(row.waitForExistence(timeout: 5), name + app.debugDescription)
+        row.tap()
+    }
+
     /// Empty at first, then made-up data, then deleting with and without a change of mind.
     func test1_EmptyThenSampleThenDelete() {
-        app.launch()
+        launchApp()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
         for tab in ["Sampling", "Coverage", "Feasibility"] {
-            app.tabBars.buttons[tab].tap()
+            show(tab)
             XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5), tab)
         }
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         loadSampleData()
 
         openDeleteDialog()
@@ -30,13 +55,13 @@ final class ButtonTests: XCTestCase {
         app.alerts.buttons["Delete saved data"].tap()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Delete saved data"].exists)
-        app.tabBars.buttons["Sampling"].tap()
+        show("Sampling")
         XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5))
     }
 
     /// Refusing Health access explains itself and keeps the report already on screen.
     func test2_RefusedAccessKeepsTheReport() {
-        app.launch()
+        launchApp()
         loadSampleData()
         app.buttons["Read Health data"].tap()
         answerRecordQuestion(keep: false)
@@ -44,48 +69,49 @@ final class ButtonTests: XCTestCase {
 
         let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'No readable data'")).firstMatch
         XCTAssert(notice.waitForExistence(timeout: 30), app.debugDescription)
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         XCTAssertFalse(app.staticTexts["No audit yet"].exists)
 
         // Neither the sample nor the empty read may be saved.
         app.terminate()
-        app.launch()
+        launchApp()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
-        app.tabBars.buttons["Sampling"].tap()
+        show("Sampling")
         XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5))
     }
 
     /// Rows and section titles open the right explanation.
     func test3_Explanations() {
-        app.launch()
+        launchApp()
         loadSampleData()
         tapRow("Resting Heart Rate")
         XCTAssert(app.navigationBars["Resting heart rate"].waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["In this made-up data"].exists)
         app.buttons["Done"].tap()
 
-        app.tabBars.buttons["Coverage"].tap()
+        show("Coverage")
         app.buttons["Explain Waking time with a recent HRV sample"].tap()
         XCTAssert(app.navigationBars["Waking time with a recent reading"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
 
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         tapRow("Daily overnight recovery")
         XCTAssert(app.navigationBars["Daily overnight recovery"].waitForExistence(timeout: 5))
     }
 
     /// The iPhone's Language setting for PulseMood changes every screen and explanation.
     func test4_LanguageFromSettings() {
-        app.launch()
+        usesLanguageSetting = true
+        launchApp()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
         chooseLanguage(["简体中文", "Chinese, Simplified"])
 
-        app.launch()
+        launchApp()
         app.buttons["使用虚构数据"].tap()
         XCTAssert(app.staticTexts["这是虚构数据，不是你的数据。"].waitForExistence(timeout: 30))
-        for tab in ["概览", "采样", "覆盖", "可行性"] {
-            app.tabBars.buttons[tab].tap()
-            for _ in 0..<5 {
+        for tab in ["今天", "趋势", "数据", "概览", "采样", "覆盖", "可行性"] {
+            show(tab)
+            for _ in 0..<(["今天", "数据"].contains(tab) ? 2 : 5) {
                 expectNoEnglish(on: tab)
                 app.swipeUp()
             }
@@ -97,7 +123,7 @@ final class ButtonTests: XCTestCase {
             app.swipeUp()
         }
         app.buttons["完成"].tap()
-        app.tabBars.buttons["概览"].tap()
+        show("概览")
         for _ in 0..<6 { app.swipeDown() }
         tapRow("静息心率")
         XCTAssert(app.navigationBars["静息心率"].waitForExistence(timeout: 5))
@@ -105,7 +131,7 @@ final class ButtonTests: XCTestCase {
         app.buttons["完成"].tap()
 
         chooseLanguage(["English"])
-        app.launch()
+        launchApp()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
     }
 
@@ -132,13 +158,21 @@ final class ButtonTests: XCTestCase {
         sleep(3)
     }
 
+    /// All texts at one moment. Asking for them one by one fails when a text such as "Calculating" goes away meanwhile.
+    private func visibleTexts() -> [String] {
+        func texts(in element: any XCUIElementSnapshot) -> [String] {
+            (element.elementType == .staticText ? [element.label] : []) + element.children.flatMap(texts)
+        }
+        do { return texts(in: try app.snapshot()) } catch { XCTFail("The screen can't be read. \(error)"); return [] }
+    }
+
     private func expectNoEnglish(on screen: String) {
-        let labels = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        let labels = visibleTexts()
         // Model names and Apple's own identifiers stay as they are.
         let english = labels.filter { label in
             label.range(of: "\\p{Han}", options: .regularExpression) == nil
                 && label.range(of: "[a-z]{3,}", options: .regularExpression) != nil
-                && label != "PulseMood" && !label.hasPrefix("com.apple.")
+                && !["PulseMood", "Apple Watch"].contains(label) && !label.hasPrefix("com.apple.")
                 && label.range(of: "^(Watch|iPhone)[0-9]", options: .regularExpression) == nil
         }
         XCTAssertEqual(english, [], screen)
@@ -181,9 +215,9 @@ final class ButtonTests: XCTestCase {
         read()
         expectOnEveryTab("Partial data")
         XCTAssert(text(containing: "Main data: Heart Rate. Other data: Workouts.").exists)
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         XCTAssert(text(containing: "Can't be judged. This read is missing: Heart Rate").waitForExistence(timeout: 5))
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
 
         // Still partial after a restart, until a full read.
         launch(reads: "partial,full")
@@ -200,7 +234,7 @@ final class ButtonTests: XCTestCase {
     func test7_CalibrationSummary() {
         launch(reads: "full")
         read()
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         openCalibration()
         let toggle = app.switches["Include night-to-night HRV variation"]
         XCTAssert(toggle.waitForExistence(timeout: 5))
@@ -221,11 +255,11 @@ final class ButtonTests: XCTestCase {
         app.buttons["Done"].tap()
 
         // Made-up numbers must not leave the app as if they were real.
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         for _ in 0..<8 where !app.buttons["Use sample data"].isHittable { app.swipeUp() }
         app.buttons["Use sample data"].tap()
         XCTAssert(text(containing: "This is made-up sample data").waitForExistence(timeout: 30))
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         openCalibration()
         scrollToShareButtons()
         XCTAssertFalse(app.buttons["Share as text"].isEnabled || app.buttons["Share as JSON"].isEnabled)
@@ -237,11 +271,11 @@ final class ButtonTests: XCTestCase {
         launch(reads: "full,full")
         read()
         XCTAssert(text(containing: "Read from Health on").waitForExistence(timeout: 20))
-        XCTAssertFalse(scrollTo("Recording since"), "Reading alone must not start a record")
+        XCTAssertFalse(scrollTo("Recording since", andBack: false), "Reading alone must not start a record")
         // An upgrade looks the same: a saved report and no record.
         launch(reads: "full")
         expectOnEveryTab("Saved report, read from Health on")
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
 
         read(keepingRecord: true)
         XCTAssert(scrollTo("Last updated"), app.debugDescription)
@@ -250,9 +284,9 @@ final class ButtonTests: XCTestCase {
         // Reopened after all workouts were deleted in Health: no read, and they leave the saved report.
         app.terminate()
         app.launchArguments = ["-fakeReads", "error", "-fakeDeletes", "workouts"]
-        app.launch()
+        launchApp()
         expectNoWorkouts()
-        app.tabBars.buttons["Sampling"].tap()
+        show("Sampling")
         XCTAssert(text(containing: "Saved report").waitForExistence(timeout: 20))
         XCTAssertFalse(text(containing: "Partial data").exists, "Deleted on purpose isn't missing")
         launch(reads: "error")
@@ -271,7 +305,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
         launch(reads: "full")
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
 
         launch(reads: "full", language: "zh-Hans")
         app.buttons["读取健康数据"].tap()
@@ -288,14 +322,14 @@ final class ButtonTests: XCTestCase {
         for deletes in [["-fakeDeletes", "workouts"], []] {
             app.terminate()
             app.launchArguments = ["-fakeReads", "error", "-failSaves", "YES"] + deletes
-            app.launch()
-            app.tabBars.buttons["Feasibility"].tap()
+            launchApp()
+            show("Feasibility")
             XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 40), app.debugDescription)
             XCTAssertFalse(app.buttons["Report in English"].exists || app.buttons["Preview calibration summary"].exists)
             // A failed read must not bring it back either.
-            app.tabBars.buttons["Overview"].tap()
+            show("Overview")
             read()
-            app.tabBars.buttons["Feasibility"].tap()
+            show("Feasibility")
             XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 5), app.debugDescription)
         }
         launch(reads: "error")
@@ -314,7 +348,7 @@ final class ButtonTests: XCTestCase {
         for isFirst in [true, false] {
             app.terminate()
             app.launchArguments = ["-fakeReads", "error,full", "-failDeletes", "YES"]
-            app.launch()
+            launchApp()
             if isFirst {
                 XCTAssert(text(containing: "Saved report").waitForExistence(timeout: 20))
                 openDeleteDialog()
@@ -328,7 +362,7 @@ final class ButtonTests: XCTestCase {
         launch(reads: "error")
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
         XCTAssertFalse(text(containing: "Couldn't delete the saved data").exists)
-        XCTAssertFalse(scrollTo("Recording since") || app.buttons["Delete saved data"].exists, app.debugDescription)
+        XCTAssertFalse(scrollTo("Recording since", andBack: false) || app.buttons["Delete saved data"].exists, app.debugDescription)
         read()
         XCTAssertFalse(text(containing: "Last report").exists)
     }
@@ -342,7 +376,7 @@ final class ButtonTests: XCTestCase {
         // A choice that can't be saved says so, and isn't there after a restart.
         app.terminate()
         app.launchArguments = ["-fakeReads", "error", "-failNotes", "YES"]
-        app.launch()
+        launchApp()
         tapRow("Watch6,1")
         expectWatch("Watch6,1", "Main watch, chosen by you")
         XCTAssert(text(containing: "Your choice of watch isn't saved yet.").waitForExistence(timeout: 10), app.debugDescription)
@@ -382,15 +416,15 @@ final class ButtonTests: XCTestCase {
 
     /// Every page of the Trends screen, in both languages. The made-up year has one gradual change.
     func test12_Trends() {
-        app.launch()
-        app.tabBars.buttons["Trends"].tap()
+        launchApp()
+        show("Trends")
         XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
         XCTAssert(text(containing: "This isn't medical advice.").exists)
         XCTAssertFalse(app.buttons["restingHeartRate"].exists, "No numbers without a record")
 
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         loadSampleData()
-        app.tabBars.buttons["Trends"].tap()
+        show("Trends")
         XCTAssert(app.buttons["overnightHRV"].waitForExistence(timeout: 40), app.debugDescription)
         XCTAssert(app.staticTexts["This is made-up sample data, not yours."].exists)
         for signal in ["overnightHRV", "sleepingHeartRate", "restingHeartRate", "sleepDuration", "sleepRegularity"] {
@@ -428,24 +462,24 @@ final class ButtonTests: XCTestCase {
         XCTAssert(app.staticTexts["Before this day"].waitForExistence(timeout: 40) || scrollTo("Median of 7 days"), app.debugDescription)
 
         // Leaving the made-up data takes its results away.
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         for _ in 0..<8 { app.swipeUp() }
         openDeleteDialog()
         app.alerts.buttons["Delete saved data"].tap()
-        app.tabBars.buttons["Trends"].tap()
+        show("Trends")
         XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(app.staticTexts["Before this day"].exists)
 
         app.terminate()
         app.launchArguments = ["-sampleData", "YES", "-screen", "trends", "-AppleLanguages", "(zh-Hans)"]
-        app.launch()
+        launchApp()
         XCTAssert(app.buttons["overnightHRV"].waitForExistence(timeout: 60), app.debugDescription)
         for _ in 0..<4 { expectNoEnglish(on: "trends"); app.swipeUp() }
         for page in [["-trend", "restingHeartRate", "-trendLength", "90"], ["-trend", "sleepRegularity"],
                      ["-trend", "overnightHRV", "-trendDay", "4"]] {
             app.terminate()
             app.launchArguments = ["-sampleData", "YES", "-screen", "trends", "-AppleLanguages", "(zh-Hans)"] + page
-            app.launch()
+            launchApp()
             XCTAssert(text(containing: "根据健康数据今天的内容得出").waitForExistence(timeout: 60) || scrollTo("根据健康数据今天的内容得出"), app.debugDescription)
             for _ in 0..<3 { expectNoEnglish(on: page[1]); app.swipeUp() }
         }
@@ -455,7 +489,7 @@ final class ButtonTests: XCTestCase {
     func test13_TrendsFollowTheRecord() {
         launch(reads: "full")
         read(keepingRecord: true)
-        app.tabBars.buttons["Trends"].tap()
+        show("Trends")
         let row = app.buttons["restingHeartRate"]
         XCTAssert(row.waitForExistence(timeout: 60), app.debugDescription)
         for _ in 0..<8 where !row.isHittable { app.swipeUp() }
@@ -464,18 +498,343 @@ final class ButtonTests: XCTestCase {
         // After a restart they are calculated again. Then every resting heart rate is deleted in Health.
         app.terminate()
         app.launchArguments = ["-fakeReads", "error", "-fakeDeletes", "restingHeartRate", "-screen", "trends"]
-        app.launch()
+        launchApp()
         let gone = expectation(for: NSPredicate(format: "exists == true AND label CONTAINS 'No value in the last 365 days.'"), evaluatedWith: row)
         wait(for: [gone], timeout: 60)
         XCTAssertFalse(row.label.contains("bpm"), row.label)
 
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         openDeleteDialog()
         app.alerts.buttons["Delete saved data"].tap()
         XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Trends"].tap()
+        show("Trends")
         XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertFalse(row.exists)
+    }
+
+    /// Counting the recovery results of past nights, in both languages.
+    func test14_RecoveryResults() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
+        launchApp()
+        show("Recovery results")
+        XCTAssert(app.navigationBars["Recovery results"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(text(containing: "How often each result").waitForExistence(timeout: 60), app.debugDescription)
+        XCTAssert(app.staticTexts["This is made-up sample data, not yours."].exists)
+        func expectNights(_ count: String) {
+            XCTAssert(app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", count, "All nights, \(count)")).firstMatch
+                .waitForExistence(timeout: 5), count + app.debugDescription)
+        }
+        for (days, nights) in [("30 days", "30"), ("90 days", "90")] {
+            let button = app.buttons[days]
+            for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeDown() }
+            button.tap()
+            XCTAssert(scrollTo("All nights"))
+            expectNights(nights)
+        }
+        for part in ["All limits side by side", "Another result than the night before", "One limit in detail", "When one signal changed", "Nights with another result"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        XCTAssert(scrollTo("doesn't choose a limit"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Share as").exists, "Nothing can be shared from here")
+
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "recovery", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        XCTAssert(text(containing: "全部夜晚").waitForExistence(timeout: 60) || scrollTo("全部夜晚"), app.debugDescription)
+        for _ in 0..<7 { expectNoEnglish(on: "recovery results"); app.swipeUp() }
+    }
+
+    /// Counting suggestions that are never made, in both languages.
+    func test17_SuggestionCount() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
+        launchApp()
+        show("Breathing suggestions")
+        XCTAssert(app.navigationBars["Breathing suggestions"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(text(containing: "You never get such a suggestion").waitForExistence(timeout: 60), app.debugDescription)
+        app.buttons["365 days"].tap()
+        for part in ["Nights that could be judged", "Before any pause", "Suggestions left", "Most nights in a row without one"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        // The newest suggestions, each with an answer.
+        XCTAssert(scrollTo("doesn't show that breathing helps"), app.debugDescription)
+        let answer = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'met then' OR label CONTAINS 'be determined' OR label CONTAINS 'Before the record began'"))
+        XCTAssert(answer.firstMatch.waitForExistence(timeout: 90), app.debugDescription)
+
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "suggestions", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        XCTAssert(text(containing: "不会真的收到").waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<4 { expectNoEnglish(on: "breathing suggestions"); app.swipeUp() }
+    }
+
+    /// The tone changes one line on Today, only for a new night. It and the switch for the character are kept after a restart.
+    func test18_Tone() {
+        app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
+        launchApp()
+        show("Character and tone")
+        let playful = text(containing: "A little morning check-in.")
+        XCTAssert(playful.waitForExistence(timeout: 5), app.debugDescription)
+        playful.tap()
+        let character = app.switches["Show character"]
+        XCTAssertEqual(character.value as? String, "1")
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "today"]
+        launchApp()
+        expectResult()
+        // VoiceOver only gets the words, so the character itself shows only in the pictures.
+        keepPicture("today-character")
+        let isNew = result.label.hasPrefix("Last night") && !result.label.contains("Not enough data")
+        XCTAssertEqual(result.label.contains("A little morning check-in."), isNew, result.label)
+        XCTAssertFalse(result.label.contains("Your overnight readings are ready."), result.label)
+
+        app.terminate()
+        app.launchArguments = ["-screen", "tone", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        XCTAssert(text(containing: "早上来打个招呼").waitForExistence(timeout: 10), app.debugDescription)
+        expectNoEnglish(on: "tone")
+        app.switches["显示角色"].switches.firstMatch.tap()
+
+        app.terminate()
+        app.launchArguments = ["-screen", "tone"]
+        launchApp()
+        XCTAssert(character.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(character.value as? String, "0")
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "today"]
+        launchApp()
+        expectResult()
+        keepPicture("today-no-character")
+        app.terminate()
+        app.launchArguments = ["-screen", "tone"]
+        launchApp()
+        XCTAssert(character.waitForExistence(timeout: 10), app.debugDescription)
+        character.switches.firstMatch.tap()
+        XCTAssertEqual(character.value as? String, "1")
+    }
+
+    /// Writing, changing and exporting a note. It survives a restart, and goes with everything else.
+    func test19_MoodNotes() {
+        app.launchArguments = ["-screen", "mood"]
+        launchApp()
+        let calm = app.buttons["mood-calm"]
+        XCTAssert(calm.waitForExistence(timeout: 20), app.debugDescription)
+        calm.tap()
+        XCTAssert(app.navigationBars["New note"].waitForExistence(timeout: 5), app.debugDescription)
+        app.switches["Work"].firstMatch.tap()
+        XCTAssert(scrollTo("Up to 500 characters."))
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Text, if you like'")).firstMatch
+        XCTAssert(field.waitForExistence(timeout: 5), app.debugDescription)
+        field.tap()
+        field.typeText("Own words 7")
+        app.buttons["Save"].tap()
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Own words 7'")).firstMatch
+        XCTAssert(note.waitForExistence(timeout: 5) || scrollTo("Own words 7"), app.debugDescription)
+
+        // Changed after a restart.
+        app.terminate()
+        launchApp()
+        XCTAssert(calm.waitForExistence(timeout: 20))
+        XCTAssert(scrollTo("Own words 7"), app.debugDescription)
+        note.tap()
+        XCTAssert(app.navigationBars["Change note"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.navigationBars["Change note"].waitForNonExistence(timeout: 5))
+
+        // The export leaves the text out until it is asked for.
+        app.swipeDown()
+        tapRow("Export notes")
+        XCTAssert(app.navigationBars["Export notes"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(scrollTo("Preview: 1 note"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+        app.swipeDown()
+        app.switches["Include what you wrote yourself"].switches.firstMatch.tap()
+        XCTAssert(scrollTo("Own words 7"), app.debugDescription)
+
+        // Another tab and back is a new export.
+        show("Today")
+        show("Mood")
+        XCTAssert(app.navigationBars["Export notes"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssert(scrollTo("Preview: 1 note"), app.debugDescription)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+        app.swipeDown()
+        app.switches["Include what you wrote yourself"].switches.firstMatch.tap()
+
+        // There are only notes, and "Delete saved data" reaches them while the export is still open in its tab.
+        show("Overview")
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(dialogText.waitForNonExistence(timeout: 5))
+        show("Mood")
+        XCTAssert(calm.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.navigationBars["Export notes"].exists)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+        app.terminate()
+        app.launchArguments = ["-screen", "mood"]
+        launchApp()
+        XCTAssert(calm.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Export notes"].exists)
+        XCTAssertFalse(text(containing: "Own words 7").exists)
+    }
+
+    /// Off at first, kept over a restart, and turned off with everything else. What the Watch does with it isn't tested here.
+    func test21_AppleWatch() {
+        app.launchArguments = ["-screen", "watch"]
+        launchApp()
+        let shows = app.switches["Show on Apple Watch"]
+        XCTAssert(shows.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(shows.value as? String, "0")
+        shows.switches.firstMatch.tap()
+        XCTAssertEqual(shows.value as? String, "1")
+
+        app.terminate()
+        app.launchArguments = ["-screen", "watch", "-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        let inChinese = app.switches["在 Apple Watch 上显示"]
+        XCTAssert(inChinese.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(inChinese.value as? String, "1")
+        expectNoEnglish(on: "watch")
+
+        app.terminate()
+        app.launchArguments = []
+        launchApp()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 20))
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Delete saved data"].waitForNonExistence(timeout: 20), app.debugDescription)
+        show("Apple Watch")
+        XCTAssert(shows.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(shows.value as? String, "0")
+    }
+
+    /// A week in two parts, with made-up notes and nights, in both languages.
+    func test20_WeeklyLookBack() {
+        app.launchArguments = ["-sampleData", "YES", "-sampleNotes", "YES", "-screen", "mood"]
+        launchApp()
+        tapRow("Weekly look back")
+        XCTAssert(app.navigationBars["Weekly look back"].waitForExistence(timeout: 5), app.debugDescription)
+        for part in ["What you noted", "Days with a note", "What your watch measured", "Nights without a result", "shown next to each other"] {
+            XCTAssert(scrollTo(part), part + app.debugDescription)
+        }
+        app.terminate()
+        app.launchArguments += ["-AppleLanguages", "(zh-Hans)"]
+        launchApp()
+        let row = app.buttons["每周回顾"]
+        XCTAssert(row.waitForExistence(timeout: 20), app.debugDescription)
+        expectNoEnglish(on: "mood")
+        row.tap()
+        XCTAssert(text(containing: "你记下的").waitForExistence(timeout: 60), app.debugDescription)
+        for _ in 0..<4 { expectNoEnglish(on: "week"); app.swipeUp() }
+    }
+
+    /// Last night in words: from sample data, then from the record, also right after a restart, and gone with the record.
+    func test15_Today() {
+        app.launchArguments = ["-screen", "today"]
+        launchApp()
+        XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["todayResult"].exists)
+        app.buttons["Go to Overview"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 5), app.debugDescription)
+
+        loadSampleData()
+        show("Today")
+        expectResult()
+        XCTAssert(app.staticTexts["This is made-up sample data, not yours."].exists)
+        XCTAssert(scrollTo("This isn't medical advice."), app.debugDescription)
+        keepPicture("today-sample")
+
+        launch(reads: "full", screen: "overview")
+        read(keepingRecord: true)
+        show("Today")
+        expectResult()
+        XCTAssertFalse(app.staticTexts["This is made-up sample data, not yours."].exists)
+        let before = words
+        launch(reads: "error", screen: "today")
+        expectResult()
+        XCTAssertEqual(words, before, "The same after a restart")
+        if !before.contains("No new night") {
+            tapRow("Overnight HRV")
+            XCTAssert(app.buttons["Known that day"].waitForExistence(timeout: 5), app.debugDescription)
+
+            // The saved result stays, says that it is the previous one, and offers another try.
+            launch(reads: "error", screen: "today", failing: ["-failTrends", "1"])
+            XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertEqual(words, before)
+            app.buttons["Try again"].tap()
+            XCTAssert(text(containing: "Showing the previous result.").waitForExistence(timeout: 20), app.debugDescription)
+            launch(reads: "error", screen: "today")
+            expectResult()
+        }
+
+        show("Overview")
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+        launch(reads: "error", screen: "today")
+        XCTAssert(text(containing: "No on-device record").waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertFalse(result.exists)
+    }
+
+    /// The exercise stops when asked and when the app is left. The reminder is off until it is turned on, and goes with everything else.
+    func test16_BreatheAndRemind() {
+        func open(_ notifications: String) {
+            app.terminate()
+            app.launchArguments = ["-screen", "today", "-fakeReads", "full", "-fakeNotifications", notifications]
+            launchApp()
+            let row = app.buttons["Breathe for a minute"]
+            XCTAssert(row.waitForExistence(timeout: 20), app.debugDescription)
+            for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+            row.tap()
+            XCTAssert(app.buttons["Start"].waitForExistence(timeout: 5), app.debugDescription)
+        }
+        open("deny")
+        XCTAssert(text(containing: "Breathe comfortably.").exists, app.debugDescription)
+        app.buttons["Start"].tap()
+        XCTAssert(text(containing: "Round 1 of 6").waitForExistence(timeout: 5), app.debugDescription)
+        keepPicture("breathe-running")
+        XCTAssertFalse(app.switches["Remind me"].exists, "Nothing else while it runs")
+        app.buttons["Stop"].tap()
+        XCTAssert(text(containing: "Stopped.").waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Start again"].tap()
+        XCTAssert(text(containing: "Round 1 of 6").waitForExistence(timeout: 5), app.debugDescription)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssert(text(containing: "Stopped.").waitForExistence(timeout: 10), "It doesn't go on by itself. " + app.debugDescription)
+
+        let remind = app.switches["Remind me"]
+        XCTAssertEqual(remind.value as? String, "0")
+        remind.switches.firstMatch.tap()
+        XCTAssert(text(containing: "The iPhone doesn't let PulseMood show notifications.").waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(remind.value as? String, "0")
+
+        open("allow")
+        remind.switches.firstMatch.tap()
+        XCTAssert(app.switches["Not today"].waitForExistence(timeout: 5), app.debugDescription)
+        keepPicture("breathe-reminder")
+        open("allow")
+        XCTAssertEqual(remind.value as? String, "1", "Kept after a restart")
+
+        show("Overview")
+        read()
+        openDeleteDialog()
+        app.alerts.buttons["Delete saved data"].tap()
+        XCTAssert(app.buttons["Read Health data"].waitForExistence(timeout: 10))
+        open("allow")
+        XCTAssertEqual(remind.value as? String, "0", "Gone with everything else")
+    }
+
+    /// Without the note that it is from before the restart, which goes once it has been calculated again, and the line that comes then.
+    private var words: String {
+        result.label.replacingOccurrences(of: "Previous result, ", with: "").replacingOccurrences(of: ", Your overnight readings are ready.", with: "")
+    }
+    private var result: XCUIElement { app.descendants(matching: .any)["todayResult"].firstMatch }
+
+    /// Which one depends on the time of day: before the made-up night is over, it is the one before or none.
+    private func expectResult() {
+        XCTAssert(result.waitForExistence(timeout: 60), app.debugDescription)
+        let label = result.label
+        XCTAssert(label.contains("Last night") || label.contains("Night to ") || label.contains("No new night"), label)
+        XCTAssert(["More than usual", "About usual", "Less than usual", "One signal changed", "Signals disagree", "Not enough data", "No new night"]
+            .contains(where: label.contains), label)
     }
 
     /// The list starts with today, which may not have a value yet.
@@ -497,11 +856,11 @@ final class ButtonTests: XCTestCase {
     }
 
     private func expectUnfinishedDeletion() {
-        app.tabBars.buttons["Feasibility"].tap()
+        show("Feasibility")
         XCTAssert(app.staticTexts["No audit yet"].waitForExistence(timeout: 20), app.debugDescription)
-        app.tabBars.buttons["Overview"].tap()
+        show("Overview")
         XCTAssert(text(containing: "Couldn't delete the saved data").waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertFalse(scrollTo("Recording since"))
+        XCTAssertFalse(scrollTo("Recording since", andBack: false))
         XCTAssert(app.buttons["Delete saved data"].exists, "It can be tried again")
     }
 
@@ -519,10 +878,12 @@ final class ButtonTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 40), app.debugDescription)
     }
 
-    private func scrollTo(_ part: String) -> Bool {
+    private func scrollTo(_ part: String, andBack: Bool = true) -> Bool {
         let row = text(containing: part)
         _ = row.waitForExistence(timeout: 3)
         for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeUp() }
+        // A fast swipe can pass it. A list keeps only the rows near the screen, so look for it on the way back.
+        for _ in 0..<(andBack ? 12 : 0) where !row.exists { app.swipeDown(velocity: .slow) }
         return row.exists
     }
 
@@ -537,10 +898,10 @@ final class ButtonTests: XCTestCase {
         XCTAssert(last.exists, app.debugDescription)
     }
 
-    private func launch(reads: String, language: String? = nil) {
+    private func launch(reads: String, language: String? = nil, screen: String = "overview", failing: [String] = []) {
         app.terminate()
-        app.launchArguments = ["-fakeReads", reads] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? [])
-        app.launch()
+        app.launchArguments = ["-fakeReads", reads, "-screen", screen] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []) + failing
+        launchApp()
     }
 
     /// Taps "Read Health data" or "Read again" and waits for the read to end.
@@ -573,7 +934,7 @@ final class ButtonTests: XCTestCase {
 
     private func expectOnEveryTab(_ part: String) {
         for tab in ["Overview", "Sampling", "Coverage", "Feasibility", "Overview"] {
-            app.tabBars.buttons[tab].tap()
+            show(tab)
             XCTAssert(text(containing: part).waitForExistence(timeout: 20), "\(part) on \(tab). " + app.debugDescription)
         }
     }
@@ -593,7 +954,7 @@ final class ButtonTests: XCTestCase {
         XCTAssert(sheet.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
-    private var dialogText: XCUIElement { text(containing: "The originals stay in the Health app.") }
+    private var dialogText: XCUIElement { text(containing: "Your Health data stays in the Health app.") }
 
     private func loadSampleData() {
         XCTAssert(app.buttons["Use sample data"].waitForExistence(timeout: 20))

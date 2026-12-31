@@ -5,6 +5,300 @@
 	};
 	objectVersion = 77;
 	objects = {
+		50554C534500000000000090 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/WatchShared;
+			sourceTree = "<group>";
+		};
+		50554C534500000000000091 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/PulseMoodFace;
+			sourceTree = "<group>";
+		};
+		50554C534500000000000092 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PulseMoodFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		50554C534500000000000093 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = App/Config/Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "App/Config/Face-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PulseMood;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jinxyo8.PulseMood.watchkitapp.face;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		50554C534500000000000094 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = App/Config/Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "App/Config/Face-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PulseMood;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jinxyo8.PulseMood.watchkitapp.face;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		50554C534500000000000095 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				50554C534500000000000093,
+				50554C534500000000000094,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		50554C534500000000000096 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PulseMoodCore;
+		};
+		50554C534500000000000097 = {isa = PBXBuildFile; productRef = 50554C534500000000000096; };
+		50554C534500000000000098 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C534500000000000099 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50554C534500000000000097,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000009A = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000009B = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 50554C534500000000000095;
+			buildPhases = (
+				50554C534500000000000098,
+				50554C534500000000000099,
+				50554C53450000000000009A,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				50554C534500000000000080,
+				50554C534500000000000090,
+				50554C534500000000000091,
+			);
+			name = PulseMoodFace;
+			packageProductDependencies = (
+				50554C534500000000000096,
+			);
+			productName = PulseMoodFace;
+			productReference = 50554C534500000000000092;
+			productType = "com.apple.product-type.app-extension";
+		};
+		50554C53450000000000009C = {isa = PBXBuildFile; fileRef = 50554C534500000000000092; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		50554C53450000000000009D = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				50554C53450000000000009C,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000009E = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 50554C534500000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 50554C53450000000000009B;
+			remoteInfo = PulseMoodFace;
+		};
+		50554C53450000000000009F = {
+			isa = PBXTargetDependency;
+			target = 50554C53450000000000009B;
+			targetProxy = 50554C53450000000000009E;
+		};
+		50554C534500000000000080 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/Shared;
+			sourceTree = "<group>";
+		};
+		50554C534500000000000081 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App/PulseMoodWatch;
+			sourceTree = "<group>";
+		};
+		50554C534500000000000082 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseMoodWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		50554C534500000000000083 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Config/Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "App/Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PulseMood;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.jinxyo8.PulseMood;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jinxyo8.PulseMood.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		50554C534500000000000084 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Config/Watch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "App/Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = PulseMood;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.github.jinxyo8.PulseMood;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.jinxyo8.PulseMood.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		50554C534500000000000085 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				50554C534500000000000083,
+				50554C534500000000000084,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		50554C534500000000000086 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PulseMoodCore;
+		};
+		50554C534500000000000087 = {isa = PBXBuildFile; productRef = 50554C534500000000000086; };
+		50554C534500000000000088 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C534500000000000089 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50554C534500000000000087,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000008A = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000008B = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 50554C534500000000000085;
+			buildPhases = (
+				50554C534500000000000088,
+				50554C534500000000000089,
+				50554C53450000000000008A,
+				50554C53450000000000009D,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				50554C53450000000000009F,
+			);
+			fileSystemSynchronizedGroups = (
+				50554C534500000000000080,
+				50554C534500000000000081,
+				50554C534500000000000090,
+			);
+			name = PulseMoodWatch;
+			packageProductDependencies = (
+				50554C534500000000000086,
+			);
+			productName = PulseMoodWatch;
+			productReference = 50554C534500000000000082;
+			productType = "com.apple.product-type.application";
+		};
+		50554C53450000000000008C = {isa = PBXBuildFile; fileRef = 50554C534500000000000082; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		50554C53450000000000008D = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				50554C53450000000000008C,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50554C53450000000000008E = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 50554C534500000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 50554C53450000000000008B;
+			remoteInfo = PulseMoodWatch;
+		};
+		50554C53450000000000008F = {
+			isa = PBXTargetDependency;
+			target = 50554C53450000000000008B;
+			targetProxy = 50554C53450000000000008E;
+		};
 		50554C534500000000000068 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PulseMoodUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		50554C534500000000000064 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -127,6 +421,10 @@
 			isa = PBXGroup;
 			children = (
 				50554C534500000000000009,
+				50554C534500000000000081,
+				50554C534500000000000091,
+				50554C534500000000000090,
+				50554C534500000000000080,
 				50554C534500000000000064,
 				50554C534500000000000003,
 			);
@@ -136,6 +434,8 @@
 			isa = PBXGroup;
 			children = (
 				50554C534500000000000004,
+				50554C534500000000000082,
+				50554C534500000000000092,
 				50554C534500000000000068,
 			);
 			name = Products;
@@ -148,13 +448,16 @@
 				50554C534500000000000006,
 				50554C534500000000000007,
 				50554C534500000000000008,
+				50554C53450000000000008D,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				50554C53450000000000008F,
 			);
 			fileSystemSynchronizedGroups = (
 				50554C534500000000000009,
+				50554C534500000000000080,
 			);
 			name = PulseMood;
 			packageProductDependencies = (
@@ -196,6 +499,8 @@
 			projectRoot = "";
 			targets = (
 				50554C534500000000000005,
+				50554C53450000000000008B,
+				50554C53450000000000009B,
 				50554C534500000000000065,
 			);
 		};
@@ -246,7 +551,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Nothing leaves this iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Everything is calculated on this iPhone. Only the last result can also go to your Apple Watch, if you turn that on.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -271,7 +576,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Config/Info.plist;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Nothing leaves this iPhone.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Everything is calculated on this iPhone. Only the last result can also go to your Apple Watch, if you turn that on.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

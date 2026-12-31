@@ -7,13 +7,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Nothing leaves this iPhone."
+            "value" : "PulseMood reads your heart, sleep and activity history to check how much of it can support personal health trends. Everything is calculated on this iPhone. Only the last result can also go to your Apple Watch, if you turn that on."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PulseMood 会读取你的心脏、睡眠和活动历史，检查其中有多少能用于了解个人健康趋势。任何内容都不会离开这台 iPhone。"
+            "value" : "PulseMood 会读取你的心脏、睡眠和活动历史，检查其中有多少能用于了解个人健康趋势。所有计算都在这台 iPhone 上完成。只有在你打开相应选项后，最近的结果才会发送到你的 Apple Watch。"
           }
         }
       }

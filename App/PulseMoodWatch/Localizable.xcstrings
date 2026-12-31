@@ -1,0 +1,296 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "4 seconds in, 6 seconds out, for one minute. PulseMood doesn't save that you did it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气 4 秒，呼气 6 秒，持续一分钟。PulseMood 不会记录你做过练习。"
+          }
+        }
+      }
+    },
+    "Breathe" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼吸"
+          }
+        }
+      }
+    },
+    "Breathe comfortably. Follow the rhythm only if it feels natural. Stop at any time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舒服地呼吸。觉得自然时再跟随节奏，随时可以停止。"
+          }
+        }
+      }
+    },
+    "Breathe in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸气"
+          }
+        }
+      }
+    },
+    "Breathe out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "呼气"
+          }
+        }
+      }
+    },
+    "Couldn't check" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确认"
+          }
+        }
+      }
+    },
+    "Follow the taps." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跟随手腕上的轻触。"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隐藏"
+          }
+        }
+      }
+    },
+    "It isn't known whether the last result still counts. Open PulseMood on your iPhone." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法确定最近的结果是否仍然有效。请在 iPhone 上打开 PulseMood。"
+          }
+        }
+      }
+    },
+    "Keep your wrist raised to follow this exercise." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请抬着手腕跟随这次练习。"
+          }
+        }
+      }
+    },
+    "No result here" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有结果"
+          }
+        }
+      }
+    },
+    "Open PulseMood on your iPhone to check again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 iPhone 上打开 PulseMood 重新查看。"
+          }
+        }
+      }
+    },
+    "Open PulseMood on your iPhone to check your latest result and the settings in Data > Apple Watch." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 iPhone 上打开 PulseMood，查看最近的结果，以及“数据”>“Apple Watch”中的设置。"
+          }
+        }
+      }
+    },
+    "Reasons" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原因"
+          }
+        }
+      }
+    },
+    "Round %lld of %lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 轮，共 %2$lld 轮"
+          }
+        }
+      }
+    },
+    "Show character" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示角色"
+          }
+        }
+      }
+    },
+    "Show on watch face" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在表盘上显示"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
+    "Start again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新开始"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        }
+      }
+    },
+    "Stopped. You can start again whenever you like." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止。随时可以重新开始。"
+          }
+        }
+      }
+    },
+    "The minute is over." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一分钟结束了。"
+          }
+        }
+      }
+    },
+    "The watch face then shows the last result in a few words. Others can see it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开后，表盘会用几个字显示最近的结果。其他人也能看到。"
+          }
+        }
+      }
+    },
+    "To add it, hold your finger on the watch face, tap Edit and choose PulseMood." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加方法：按住表盘，轻点“编辑”，然后选择 PulseMood。"
+          }
+        }
+      }
+    },
+    "Update needed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要更新"
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新于 %@"
+          }
+        }
+      }
+    },
+    "Watch face" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表盘"
+          }
+        }
+      }
+    },
+    "Your iPhone has a newer PulseMood. Update it on this Watch to see the result." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 上的 PulseMood 版本较新。请更新这块手表上的 PulseMood 以查看结果。"
+          }
+        }
+      }
+    },
+    "Your wrist can stay down: one tap means in, another means out." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手腕可以放下：一种轻触表示吸气，另一种表示呼气。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
