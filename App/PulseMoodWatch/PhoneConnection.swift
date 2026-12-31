@@ -80,8 +80,12 @@ extension PhoneConnection: WCSessionDelegate {
         }
     }
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
-        let data = context[WatchMessage.key] as? Data
-        Task { @MainActor in take(data) }
+        let data = context[WatchMessage.key] as? Data, newest = Self.check(session.receivedApplicationContext)
+        Task { @MainActor in
+            take(data)
+            // In case the order was lost, which only this can set anew.
+            keeper.reconcile(newest, now: .now)
+        }
     }
 }
 
