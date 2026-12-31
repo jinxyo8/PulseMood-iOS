@@ -69,6 +69,23 @@ public final class BreathingSession {
         if case .running(let start) = state { pace.moment(at: time - start) } else { nil }
     }
 
+    /// Follows the exercise that runs now to its end, and never a later one. True if its minute was completed.
+    /// `show` gets nil at the end, unless another exercise has begun by then.
+    public func follow(clock: () -> TimeInterval, pause: @MainActor () async -> Void, show: (BreathingPace.Moment?) -> Void) async -> Bool {
+        guard isRunning else { return false }
+        let mine = state
+        var isCompleted = false
+        while state == mine, !Task.isCancelled {
+            let time = clock()
+            tick(at: time)
+            guard state == mine else { isCompleted = state == .finished; break }
+            show(moment(at: time))
+            await pause()
+        }
+        if !isRunning { show(nil) }
+        return isCompleted
+    }
+
     /// At least once a second.
     public func tick(at time: TimeInterval) {
         guard case .running(let start) = state else { return }

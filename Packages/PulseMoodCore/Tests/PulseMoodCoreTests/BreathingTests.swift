@@ -46,4 +46,46 @@ import Testing
             #expect(s.state == .stopped)
         }
     }
+
+    @Test func isFollowedToItsEnd() async {
+        let s = BreathingSession()
+        var time = 0.0, steps: [Int?] = []
+        s.start(at: 0)
+        let isCompleted = await s.follow(clock: { time }, pause: { time += 0.5 }) { if steps.last != $0?.step { steps.append($0?.step) } }
+        #expect(isCompleted)
+        #expect(steps == Array(0..<12) + [nil])
+        // Nothing runs any more.
+        #expect(await !s.follow(clock: { time }, pause: {}) { _ in Issue.record() })
+    }
+
+    /// Stop and Start again, before the first one has noticed.
+    @Test func anEndedExerciseLeavesTheNextOneAlone() async {
+        let s = BreathingSession()
+        var time = 0.0, first: [Int?] = [], second: [Int?] = []
+        s.start(at: 0)
+        let isFirstCompleted = await s.follow(clock: { time }, pause: {
+            time += 0.5
+            if time == 5 {
+                s.stop()
+                s.start(at: time)
+            }
+        }) { first.append($0?.step) }
+        #expect(!isFirstCompleted)
+        #expect(first.last == 1)
+        #expect(!first.contains(nil))
+        #expect(s.isRunning)
+        let isSecondCompleted = await s.follow(clock: { time }, pause: { time += 0.5 }) { if second.last != $0?.step { second.append($0?.step) } }
+        #expect(isSecondCompleted)
+        #expect(second == Array(0..<12) + [nil])
+        #expect(time == 65)
+    }
+
+    @Test func stoppingIsNoCompletion() async {
+        let s = BreathingSession()
+        var time = 0.0, last: BreathingPace.Moment?
+        s.start(at: 0)
+        #expect(await !s.follow(clock: { time }, pause: { time += 0.5; if time == 3 { s.stop() } }) { last = $0 })
+        #expect(last == nil)
+        #expect(s.state == .stopped)
+    }
 }

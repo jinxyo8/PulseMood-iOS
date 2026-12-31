@@ -23,7 +23,10 @@ struct BreatheView: View {
                 if session.isRunning {
                     Button("Stop", role: .cancel) { session.stop() }.frame(maxWidth: .infinity)
                 } else {
-                    Button(session.state == .ready ? "Start" : "Start again") { session.start(at: BreathingSession.clock) }
+                    Button(session.state == .ready ? "Start" : "Start again") {
+                        moment = nil
+                        session.start(at: BreathingSession.clock)
+                    }
                         .bold().frame(maxWidth: .infinity)
                 }
             } footer: {
@@ -33,7 +36,7 @@ struct BreatheView: View {
         }
         .navigationTitle("Breathe")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: session.isRunning) { await run() }
+        .task(id: session.state) { await run() }
         .sensoryFeedback(.impact(weight: .light), trigger: moment?.step) { _, new in new != nil }
         // It doesn't go on in the background, and it doesn't come back by itself.
         .onChange(of: scenePhase) { _, phase in if phase != .active { session.stop() } }
@@ -66,7 +69,7 @@ struct BreatheView: View {
     private func run() async {
         UIApplication.shared.isIdleTimerDisabled = session.isRunning
         defer { UIApplication.shared.isIdleTimerDisabled = false }
-        await session.follow { moment = $0 }
+        _ = await session.follow { moment = $0 }
     }
 }
 

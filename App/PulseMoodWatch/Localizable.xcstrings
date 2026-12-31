@@ -91,6 +91,16 @@
         }
       }
     },
+    "Keep your wrist raised to follow this exercise." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请抬着手腕跟随这次练习。"
+          }
+        }
+      }
+    },
     "No result here" : {
       "localizations" : {
         "zh-Hans" : {

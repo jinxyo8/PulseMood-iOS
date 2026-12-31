@@ -210,6 +210,7 @@ jobs:
             watch "watch-app-reasons-$LANGUAGE" -madeUp less -page reasons -AppleLanguages "($LANGUAGE)"
             watch "watch-app-breathe-$LANGUAGE" -madeUp less -page breathe -AppleLanguages "($LANGUAGE)"
             watch "watch-app-breathing-$LANGUAGE" -madeUp less -page breathing -AppleLanguages "($LANGUAGE)"
+            watch "watch-app-breathing-raised-$LANGUAGE" -madeUp less -page breathing -refuses YES -AppleLanguages "($LANGUAGE)"
             # With the real connection, but no iPhone.
             WAIT=12 watch "watch-app-alone-$LANGUAGE" -AppleLanguages "($LANGUAGE)"
           done

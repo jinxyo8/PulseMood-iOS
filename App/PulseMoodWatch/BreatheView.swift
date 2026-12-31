@@ -23,7 +23,7 @@ struct BreatheView: View {
                 }
                 words
                 if session.isRunning {
-                    Button("Stop", role: .cancel) { session.stop() }.controlSize(.small)
+                    Button("Stop", role: .cancel, action: stop).controlSize(.small)
                 } else {
                     Button(session.state == .ready ? "Start" : "Start again", action: start)
                     if session.state == .ready {
@@ -41,10 +41,10 @@ struct BreatheView: View {
             .scenePadding(.horizontal)
         }
         .navigationTitle("Breathe")
-        .task(id: session.isRunning) { await run() }
+        .task(id: session.state) { await run() }
         // With the wrist down it goes on, as long as watchOS keeps the app in front. It ends when the app is left.
-        .onChange(of: scenePhase) { _, phase in if phase == .background, !stayingOn.isOn { session.stop() } }
-        .onDisappear { session.stop() }
+        .onChange(of: scenePhase) { _, phase in if phase == .background, !stayingOn.isOn { stop() } }
+        .onDisappear(perform: stop)
         .onAppear {
             #if DEBUG
             if UserDefaults.standard.string(forKey: "page") == "breathing", session.state == .ready { start() }
@@ -57,11 +57,15 @@ struct BreatheView: View {
         case .running:
             // A dimmed screen changes too rarely to show the rhythm.
             if isDimmed {
-                Text("Follow the taps.")
+                if stayingOn.isRefused { raised } else { Text("Follow the taps.") }
             } else if let moment {
                 VStack(spacing: 0) {
                     Text(moment.phase.name).font(.title3.bold())
-                    Text("Round \(moment.round) of \(session.pace.rounds)").font(.footnote).foregroundStyle(Color.explanation)
+                    if stayingOn.isRefused {
+                        raised.font(.footnote)
+                    } else {
+                        Text("Round \(moment.round) of \(session.pace.rounds)").font(.footnote).foregroundStyle(Color.explanation)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -74,35 +78,52 @@ struct BreatheView: View {
         }
     }
 
+    /// watchOS didn't keep the app running, so there would be no taps with the wrist down.
+    private var raised: some View { Text("Keep your wrist raised to follow this exercise.") }
+
     private func start() {
         guard session.start(at: BreathingSession.clock) else { return }
+        moment = nil
         stayingOn.start { session.stop() }
+    }
+
+    private func stop() {
+        session.stop()
+        stayingOn.end()
     }
 
     private func run() async {
         guard session.isRunning else { return }
         let watch = WKInterfaceDevice.current()
-        await session.follow { next in
-            if let next, next.step != moment?.step { watch.play(next.phase == .breatheIn ? .directionUp : .directionDown) }
+        var step: Int?
+        let isCompleted = await session.follow { next in
+            if let next, next.step != step { watch.play(next.phase == .breatheIn ? .directionUp : .directionDown) }
+            step = next?.step
             moment = next
         }
         // Without this, a lowered wrist would never learn that the minute is over.
-        if session.state == .finished { watch.play(.stop) }
-        stayingOn.end()
+        if isCompleted { watch.play(.stop) }
+        // If another exercise has begun by now, watchOS keeps the app in front for that one.
+        if !session.isRunning { stayingOn.end() }
     }
 }
 
 /// Asks watchOS to keep the app in front with the wrist down, for the length of the exercise.
 /// If watchOS refuses, the exercise still works while the screen is on.
-@MainActor
+@MainActor @Observable
 private final class StayingOn: NSObject, WKExtendedRuntimeSessionDelegate {
-    private var session: WKExtendedRuntimeSession?
-    private var left: () -> Void = {}
+    @ObservationIgnored private var session: WKExtendedRuntimeSession?
+    @ObservationIgnored private var left: () -> Void = {}
+    /// Known only once watchOS has answered.
+    private(set) var isRefused = false
 
     var isOn: Bool { session?.state == .running }
 
     func start(left: @escaping () -> Void) {
         end()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "refuses") { return isRefused = true }
+        #endif
         self.left = left
         let session = WKExtendedRuntimeSession()
         session.delegate = self
@@ -112,6 +133,7 @@ private final class StayingOn: NSObject, WKExtendedRuntimeSessionDelegate {
 
     func end() {
         left = {}
+        isRefused = false
         session?.invalidate()
         session = nil
     }
@@ -125,7 +147,7 @@ private final class StayingOn: NSObject, WKExtendedRuntimeSessionDelegate {
             // An older one says nothing about the exercise that runs now.
             guard let current = self.session, ObjectIdentifier(current) == ended else { return }
             self.session = nil
-            if isLeft || WKApplication.shared().applicationState == .background { left() }
+            if isLeft || WKApplication.shared().applicationState == .background { left() } else { isRefused = true }
         }
     }
 }
