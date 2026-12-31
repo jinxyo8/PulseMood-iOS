@@ -27,8 +27,11 @@ struct BreatheView: View {
                 } else {
                     Button(session.state == .ready ? "Start" : "Start again", action: start)
                     if session.state == .ready {
-                        Text("4 seconds in, 6 seconds out, for one minute. PulseMood doesn't save that you did it.")
-                            .font(.footnote).foregroundStyle(Color.explanation)
+                        Group {
+                            Text("Your wrist can stay down: one tap means in, another means out.")
+                            Text("4 seconds in, 6 seconds out, for one minute. PulseMood doesn't save that you did it.")
+                        }
+                        .font(.footnote).foregroundStyle(Color.explanation)
                     }
                 }
             }
@@ -64,7 +67,6 @@ struct BreatheView: View {
             }
         case .ready:
             Text("Breathe comfortably. Follow the rhythm only if it feels natural. Stop at any time.")
-            Text("Your wrist can stay down: one tap means in, another means out.").font(.footnote).foregroundStyle(Color.explanation)
         case .stopped:
             Text("Stopped. You can start again whenever you like.")
         case .finished:
