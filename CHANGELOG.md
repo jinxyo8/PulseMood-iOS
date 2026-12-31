@@ -24,7 +24,8 @@ The history of this repository starts with the version below. Earlier developmen
 - **Data > Recovery results** counts the results on your past nights with four limits, to help choose one.
 - One minute of breathing, from the Today tab, and a reminder at a time you choose ([rules](docs/algorithms/breathing-and-reminders.md)). The reminder is off at first and doesn't depend on any measurement.
 - **Data > Breathing suggestions** counts how often the app would have suggested a minute of breathing because of your nights. It never does.
-- **Data > Tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).
+- A small character on Today repeats the result. It moves only for a new one, and **Data > Character and tone** turns it off.
+- **Data > Character and tone**: plain, gentle or playful, for one line below last night's result. It never changes the result ([rules](docs/algorithms/character-and-tone.md)).
 - Mood tab: notes with one of five words, labels and a text, in a file of their own, with an export you start yourself. A weekly look back shows notes and nights next to each other and never links them ([rules](docs/algorithms/mood-notes.md)).
 - A command-line tool that prints a report from made-up data.
 
@@ -37,5 +38,5 @@ The history of this repository starts with the version below. Earlier developmen
 - If the main watch you chose has no data in a report, the report says so and uses the watch that recorded last. Before, no watch was the main one then. The algorithm version is now 0.1.2. Other results are the same.
 
 ### Tests
-- 272 tests of the calculations and rules, 16 of the storage, and 20 button tests on a simulated iPhone.
+- 278 tests of the calculations and rules, 16 of the storage, and 20 button tests on a simulated iPhone.
 - One session on a real iPhone with 22 checks: 18 passed, none failed, 3 were skipped because they weren't timed, and 1 didn't apply. What is still open is in the [roadmap](docs/roadmap/README.md#next).

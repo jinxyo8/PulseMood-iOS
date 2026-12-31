@@ -109,7 +109,7 @@ These need the on-device record. Note pass or fail, never the result itself.
 
 | ID | Do this | Expected |
 | --- | --- | --- |
-| M1 | In **Data > Tone**, choose another tone and open **Today** in the morning | One line below the result changes, nothing else. Beside a result with a date there is no such line |
+| M1 | In **Data > Character and tone**, choose another tone and open **Today** in the morning. Then turn off **Show character** | One line below the result changes, nothing else. Beside a result with a date there is no such line, and the character stands still. Turned off, it is gone and the words stay |
 | M2 | In **Mood**, write a note with a label and a text. Close the app fully and reopen it | The note is there |
 | M3 | Open the app switcher from the list, an open note and the export | The page is covered each time |
 | M4 | **Export notes**, save the file and open it in Files | It matches the preview, without your texts unless you turned them on |

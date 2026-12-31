@@ -2621,12 +2621,42 @@
         }
       }
     },
-    "How PulseMood says the line below last night's result." : {
+    "The small character on Today, and how the line below the result is said." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "昨晚结果下方那句话的说法。"
+            "value" : "“今天”里的小角色，以及结果下方那句话的说法。"
+          }
+        }
+      }
+    },
+    "Character and tone" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "角色与语气"
+          }
+        }
+      }
+    },
+    "Show character" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示角色"
+          }
+        }
+      }
+    },
+    "A small character on Today that repeats the result. It says nothing the words don't say, and moves only when the result is new." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“今天”里的小角色，只重复结果。它不会表达文字以外的内容，只有新结果时才会动。"
           }
         }
       }

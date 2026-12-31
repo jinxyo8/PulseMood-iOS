@@ -11,6 +11,17 @@ public struct Companion: Hashable, Sendable {
         case waiting
         /// Nothing about the user: turned off, deleted, or never started.
         case generic
+
+        /// `neutral` stands in for both: the words beside it say which.
+        public var look: PulseBlob.Look {
+            switch self {
+            case .doingWell: .good
+            case .calm: .calm
+            case .resting: .resting
+            case .attentive, .waiting: .neutral
+            case .generic: .blank
+            }
+        }
     }
 
     public let mood: Mood

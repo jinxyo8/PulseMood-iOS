@@ -34,9 +34,9 @@ struct DataView: View {
                     Text("How often PulseMood would have suggested a minute of breathing. It only counts.")
                 }
                 Section {
-                    link("Tone", "text.bubble", .tone)
+                    link("Character and tone", "text.bubble", .tone)
                 } footer: {
-                    Text("How PulseMood says the line below last night's result.")
+                    Text("The small character on Today, and how the line below the result is said.")
                 }
             }
             .navigationTitle("Data")

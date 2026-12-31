@@ -567,18 +567,22 @@ final class ButtonTests: XCTestCase {
         for _ in 0..<4 { expectNoEnglish(on: "breathing suggestions"); app.swipeUp() }
     }
 
-    /// The tone changes one line on Today, only for a new night, and is still there after a restart.
+    /// The tone changes one line on Today, only for a new night. It and the switch for the character are kept after a restart.
     func test18_Tone() {
         app.launchArguments = ["-sampleData", "YES", "-screen", "data"]
         launchApp()
-        show("Tone")
+        show("Character and tone")
         let playful = text(containing: "A little morning check-in.")
         XCTAssert(playful.waitForExistence(timeout: 5), app.debugDescription)
         playful.tap()
+        let character = app.switches["Show character"]
+        XCTAssertEqual(character.value as? String, "1")
         app.terminate()
         app.launchArguments = ["-sampleData", "YES", "-screen", "today"]
         launchApp()
         expectResult()
+        // VoiceOver only gets the words, so the character itself shows only in the pictures.
+        keepPicture("today-character")
         let isNew = result.label.hasPrefix("Last night") && !result.label.contains("Not enough data")
         XCTAssertEqual(result.label.contains("A little morning check-in."), isNew, result.label)
         XCTAssertFalse(result.label.contains("Your overnight readings are ready."), result.label)
@@ -588,6 +592,24 @@ final class ButtonTests: XCTestCase {
         launchApp()
         XCTAssert(text(containing: "早上来打个招呼").waitForExistence(timeout: 10), app.debugDescription)
         expectNoEnglish(on: "tone")
+        app.switches["显示角色"].switches.firstMatch.tap()
+
+        app.terminate()
+        app.launchArguments = ["-screen", "tone"]
+        launchApp()
+        XCTAssert(character.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(character.value as? String, "0")
+        app.terminate()
+        app.launchArguments = ["-sampleData", "YES", "-screen", "today"]
+        launchApp()
+        expectResult()
+        keepPicture("today-no-character")
+        app.terminate()
+        app.launchArguments = ["-screen", "tone"]
+        launchApp()
+        XCTAssert(character.waitForExistence(timeout: 10), app.debugDescription)
+        character.switches.firstMatch.tap()
+        XCTAssertEqual(character.value as? String, "1")
     }
 
     /// Writing, changing and exporting a note. It survives a restart, and goes with everything else.

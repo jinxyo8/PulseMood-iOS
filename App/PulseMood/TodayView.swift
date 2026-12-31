@@ -20,7 +20,7 @@ struct TodayView: View {
                     if snapshot.phase(at: clock) != .nothingNew {
                         ResultSection(snapshot: snapshot, now: clock)
                     } else {
-                        NothingNewSection()
+                        NothingNewSection(snapshot: snapshot, now: clock)
                     }
                     if let trends = model.trends.trends { BackgroundSection(trends: trends, now: clock) }
                     UpdateSection(snapshot: snapshot)
@@ -72,6 +72,7 @@ private struct ResultSection: View {
         if let state = snapshot.state, let night = snapshot.night {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
+                    ResultCharacter(snapshot: snapshot, now: now)
                     Text(verbatim: words.night(night, isLast: snapshot.phase(at: now) == .lastNight, locale: .current))
                         .font(.subheadline).foregroundStyle(Color.explanation)
                     Text(verbatim: words.title(state)).font(.title.bold())
@@ -106,6 +107,22 @@ private struct ResultSection: View {
     }
 }
 
+/// Above the words, unless it is turned off.
+private struct ResultCharacter: View {
+    @Environment(AuditModel.self) private var model
+    @AppStorage("showsCharacter") private var isShown = true
+    let snapshot: RecoverySnapshot
+    let now: Date
+
+    var body: some View {
+        if isShown {
+            CompanionView(companion: Companion(snapshot, isEarlier: model.today.isFromEarlier, now: now))
+                .frame(width: 96, height: 96)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 private struct ReadingRow: View {
     let reading: RecoverySnapshot.Reading
 
@@ -136,10 +153,13 @@ private struct ReadingRow: View {
 /// Never "all normal": what is missing, and since when.
 private struct NothingNewSection: View {
     @Environment(AuditModel.self) private var model
+    let snapshot: RecoverySnapshot
+    let now: Date
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
+                ResultCharacter(snapshot: snapshot, now: now)
                 Text(verbatim: RecoveryTexts.app.noNewNight).font(.title.bold())
                 if let trends = model.trends.trends, let today = trends[.sleepDuration, trends.today], today.baseline.observation.missing != nil {
                     Text(verbatim: TrendTexts.app.noValue(today.baseline.observation))
