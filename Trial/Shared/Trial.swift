@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// In the language of the device.
 func t(_ en: String, _ zh: String) -> String { Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en }
@@ -56,14 +57,28 @@ struct FaceRequest: Codable, Hashable, Sendable {
     var at: Date
 }
 
-/// Shared by the Watch app and its watch face, if the Apple account allows that.
+/// Shared by the Watch app and its watch face through the Watch's keychain. A free Apple account can't sign an App Group.
+/// Both name the same keychain group first, so it is used without being named here.
 enum Shared {
-    static let group = "group.io.github.jinxyo8.PulseMoodTrial"
-    static var isAllowed: Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil }
-    /// Without sharing, each of the two still remembers its own, so that a restart changes nothing.
-    private static var store: UserDefaults { isAllowed ? UserDefaults(suiteName: group) ?? .standard : .standard }
-    private static func read<T: Decodable>(_ key: String) -> T? { store.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
-    private static func write<T: Encodable>(_ value: T?, _ key: String) { store.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key) }
+    /// Whether this build may use the keychain at all. That the watch face reads it shows only when it asks.
+    static var isAllowed: Bool { SecItemCopyMatching(item("snapshot") as CFDictionary, nil) != errSecMissingEntitlement }
+
+    private static func item(_ key: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "PulseMoodTrial", kSecAttrAccount: key, kSecUseDataProtectionKeychain: true]
+    }
+    private static func read<T: Decodable>(_ key: String) -> T? {
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(item(key).merging([kSecReturnData: true]) { $1 } as CFDictionary, &result) == errSecSuccess else { return nil }
+        return (result as? Data).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+    private static func write<T: Encodable>(_ value: T?, _ key: String) {
+        guard let value, let data = try? JSONEncoder().encode(value) else { SecItemDelete(item(key) as CFDictionary); return }
+        // Never leaves this Watch, and the watch face can also read it while the Watch is locked.
+        let content: [CFString: Any] = [kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        if SecItemUpdate(item(key) as CFDictionary, content as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(item(key).merging(content) { $1 } as CFDictionary, nil)
+        }
+    }
 
     /// Also a deletion, which keeps older results out.
     static var snapshot: Snapshot? {

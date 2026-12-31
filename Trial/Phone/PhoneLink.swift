@@ -13,10 +13,14 @@ final class PhoneLink: NSObject {
     private(set) var lastSent: Snapshot?
     private(set) var problem: String?
     /// Newest first.
-    private(set) var answers: [Answer] = []
+    private(set) var answers: [Answer] = (PhoneLink.kept("answers") ?? []) { didSet { Self.keep(answers, "answers") } }
     /// When the watch face first asked for each number, and when somebody saw it there.
-    private(set) var asked: [Int: Date] = [:]
-    private(set) var seen: [Int: Date] = [:]
+    private(set) var asked: [Int: Date] = (PhoneLink.kept("asked") ?? [:]) { didSet { Self.keep(asked, "asked") } }
+    private(set) var seen: [Int: Date] = (PhoneLink.kept("seen") ?? [:]) { didSet { Self.keep(seen, "seen") } }
+
+    /// Kept over a restart, so that nothing of a trial is lost.
+    private static func kept<T: Decodable>(_ key: String) -> T? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+    private static func keep<T: Encodable>(_ value: T, _ key: String) { UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key) }
 
     func start() {
         guard WCSession.isSupported() else { problem = "WatchConnectivity isn't supported"; return }

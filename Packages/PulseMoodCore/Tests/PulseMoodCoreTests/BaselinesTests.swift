@@ -173,7 +173,11 @@ import Testing
 
     /// Cut the days off after each one. What was calculated for it must stay the same.
     @Test func laterDaysChangeNothing() throws {
-        let x: [Double?] = (0..<150).map { $0 % 11 == 0 ? nil : 50 + Double(($0 * 7) % 13) + ($0 > 100 ? 20 : 0) }
+        // Written out in steps: Xcode 27.3 took too long to work out the types in one line.
+        let x: [Double?] = (0..<150).map { (i: Int) -> Double? in
+            let value = 50 + (i * 7) % 13 + (i > 100 ? 20 : 0)
+            return i % 11 == 0 ? nil : Double(value)
+        }
         for signal in Signal.allCases {
             let days = first...first.advanced(by: 149), all = Baselines(daily(signal, x), days, .init())
             #expect(all.values.count == 150 * 5)
